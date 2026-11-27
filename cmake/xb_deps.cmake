@@ -38,6 +38,9 @@ set(re2_GIT_TAG "2025-11-05"
     CACHE STRING "Pinned RE2 release tag" FORCE)
 set(absl_GIT_TAG "20250814.2"
     CACHE STRING "Pinned Abseil release tag (RE2's only dependency)" FORCE)
+# RapidCheck publishes no release tags, so the pin is a commit of master.
+set(rapidcheck_GIT_TAG "2c3c4365aca21ef4e612768fdc95b1ce8b39a651"
+    CACHE STRING "Pinned RapidCheck revision (test-time only)" FORCE)
 
 find_package(CMakeUtilities)
 find_package(CTestDeps REQUIRED)

@@ -35,6 +35,17 @@
       "comment": "Pinned via CACHE variable in cmake/xb_deps.cmake. Build- and test-time only."
     },
     {
+      "SPDXID": "SPDXRef-Package-rapidcheck",
+      "name": "rapidcheck",
+      "versionInfo": "@xb_SBOM_RAPIDCHECK_VERSION@",
+      "downloadLocation": "https://github.com/emil-e/rapidcheck.git",
+      "filesAnalyzed": false,
+      "licenseConcluded": "BSD-2-Clause",
+      "licenseDeclared": "BSD-2-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "Pinned via CACHE variable in cmake/xb_deps.cmake to a specific commit hash (no upstream tags). Test-time only."
+    },
+    {
       "SPDXID": "SPDXRef-Package-json-schema-validator",
       "name": "nlohmann_json_schema_validator",
       "versionInfo": "@xb_SBOM_VALIDATOR_VERSION@",
@@ -144,6 +155,11 @@
       "spdxElementId": "SPDXRef-Package-xb",
       "relationshipType": "BUILD_DEPENDENCY_OF",
       "relatedSpdxElement": "SPDXRef-Package-catch2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-xb",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-Package-rapidcheck"
     },
     {
       "spdxElementId": "SPDXRef-Package-xb",

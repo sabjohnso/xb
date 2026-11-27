@@ -578,3 +578,9 @@ target_link_libraries(xb_bes_value_generator_test
 target_compile_features(xb_bes_value_generator_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 add_dependencies(xb_bes_value_generator_test xb_bootstrap_generate)
 ctest_deps_add_test(NAME xb_bes_value_generator_test TARGET xb_bes_value_generator_test)
+
+add_executable(xb_validation_content_model_test validation_content_model_test.cpp)
+target_link_libraries(xb_validation_content_model_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_content_model_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_content_model_test TARGET xb_validation_content_model_test)
