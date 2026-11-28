@@ -2,9 +2,11 @@
 
 #include "parse_limits.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace xb {
 
@@ -39,6 +41,82 @@ namespace xb {
       }
     }
 
+    // -- The text of a decimal
+
+    // The sign, the digits before the point, and the digits after it.
+    struct text_parts {
+      bool negative;
+      std::string_view whole;
+      std::string_view fraction;
+    };
+
+    text_parts
+    split_decimal_text(std::string_view str) {
+      const bool has_sign = !str.empty() && (str[0] == '-' || str[0] == '+');
+      const bool negative = has_sign && str[0] == '-';
+      const std::string_view rest = str.substr(has_sign ? 1 : 0);
+      const auto point = rest.find('.');
+      return {negative, rest.substr(0, point),
+              point == std::string_view::npos ? std::string_view()
+                                              : rest.substr(point + 1)};
+    }
+
+    bool
+    all_decimal_digits(std::string_view text) {
+      return std::ranges::all_of(text,
+                                 [](char c) { return c >= '0' && c <= '9'; });
+    }
+
+    // Throws when the text is not a decimal number.
+    void
+    require_decimal_text(std::string_view str, const text_parts& parts) {
+      if (str.empty()) { throw std::invalid_argument("decimal: empty string"); }
+      if (parts.fraction.find('.') != std::string_view::npos) {
+        throw std::invalid_argument("decimal: multiple decimal points in '" +
+                                    std::string(str) + "'");
+      }
+      if (parts.whole.empty() && parts.fraction.empty()) {
+        throw std::invalid_argument("decimal: no digits in '" +
+                                    std::string(str) + "'");
+      }
+      if (!all_decimal_digits(parts.whole) ||
+          !all_decimal_digits(parts.fraction)) {
+        throw std::invalid_argument("decimal: invalid character in '" +
+                                    std::string(str) + "'");
+      }
+    }
+
+    // Throws when the counted digits are too many.
+    void
+    require_digit_count(std::size_t count) {
+      if (count > max_decimal_digits) {
+        throw std::length_error(
+            "decimal: digit count exceeds the configured limit (" +
+            std::to_string(max_decimal_digits) + ")");
+      }
+    }
+
+    std::string_view
+    without_leading_zeros(std::string_view digits) {
+      const auto first = digits.find_first_not_of('0');
+      return first == std::string_view::npos ? std::string_view()
+                                             : digits.substr(first);
+    }
+
+    std::string_view
+    without_trailing_zeros(std::string_view digits) {
+      const auto last = digits.find_last_not_of('0');
+      return last == std::string_view::npos ? std::string_view()
+                                            : digits.substr(0, last + 1);
+    }
+
+    std::size_t
+    count_trailing_zeros(std::string_view digits) {
+      const auto last = digits.find_last_not_of('0');
+      return last == std::string_view::npos ? digits.size()
+                                            : digits.size() - last - 1;
+    }
+
     // Align two decimal values to the same exponent (the smaller one).
     // Returns the aligned significands and the common exponent.
     struct aligned {
@@ -60,70 +138,35 @@ namespace xb {
   } // namespace
 
   decimal::decimal(std::string_view str) {
-    if (str.empty()) { throw std::invalid_argument("decimal: empty string"); }
+    const text_parts parts = split_decimal_text(str);
+    require_decimal_text(str, parts);
 
-    auto dot_pos = str.find('.');
-    if (dot_pos == std::string_view::npos) {
-      significand_ = integer(str);
+    // The digit cap counts the digits that set the size of the significand
+    // and of the exponent: the whole part without its leading zeros, and the
+    // fraction without its trailing zeros.  (The zeros after the point and
+    // before the first digit set the exponent, so they count.)  The trailing
+    // zeros do not go into the significand: they raise the exponent.  (A
+    // division by 10 for each of them costs time that grows with the cube of
+    // the number of digits.)
+    const std::string_view fraction_kept =
+        without_trailing_zeros(parts.fraction);
+    require_digit_count(without_leading_zeros(parts.whole).size() +
+                        fraction_kept.size());
+    const std::string all_digits =
+        std::string(parts.whole) + std::string(fraction_kept);
+    const std::string_view significant = without_leading_zeros(all_digits);
+    const std::size_t zeros = count_trailing_zeros(significant);
+    const std::string_view kept =
+        significant.substr(0, significant.size() - zeros);
+
+    if (kept.empty()) {
+      significand_ = integer();
       exponent_ = 0;
     } else {
-      if (str.find('.', dot_pos + 1) != std::string_view::npos) {
-        throw std::invalid_argument("decimal: multiple decimal points in '" +
-                                    std::string(str) + "'");
-      }
-
-      std::string_view before = str.substr(0, dot_pos);
-      std::string_view after = str.substr(dot_pos + 1);
-
-      if (before.empty() && after.empty()) {
-        throw std::invalid_argument("decimal: no digits in '" +
-                                    std::string(str) + "'");
-      }
-
-      bool negative = false;
-      std::string_view before_trimmed = before;
-      if (!before_trimmed.empty() &&
-          (before_trimmed[0] == '-' || before_trimmed[0] == '+')) {
-        if (before_trimmed[0] == '-') { negative = true; }
-        before_trimmed = before_trimmed.substr(1);
-      }
-
-      if (before_trimmed.empty() && after.empty()) {
-        throw std::invalid_argument("decimal: no digits in '" +
-                                    std::string(str) + "'");
-      }
-
-      if (before_trimmed.size() + after.size() > max_decimal_digits) {
-        throw std::length_error(
-            "decimal: digit count exceeds the configured limit (" +
-            std::to_string(max_decimal_digits) + ")");
-      }
-
-      for (char c : before_trimmed) {
-        if (c < '0' || c > '9') {
-          throw std::invalid_argument("decimal: invalid character in '" +
-                                      std::string(str) + "'");
-        }
-      }
-      for (char c : after) {
-        if (c < '0' || c > '9') {
-          throw std::invalid_argument("decimal: invalid character in '" +
-                                      std::string(str) + "'");
-        }
-      }
-
-      std::string digits = std::string(before_trimmed) + std::string(after);
-      if (digits.empty()) {
-        throw std::invalid_argument("decimal: no digits in '" +
-                                    std::string(str) + "'");
-      }
-
-      std::string sig_str = (negative ? "-" : "") + digits;
-      significand_ = integer(sig_str);
-      exponent_ = -static_cast<int>(after.size());
+      significand_ = integer((parts.negative ? "-" : "") + std::string(kept));
+      exponent_ =
+          static_cast<int>(zeros) - static_cast<int>(fraction_kept.size());
     }
-
-    normalize(significand_, exponent_);
   }
 
   decimal::decimal(double value) {

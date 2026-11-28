@@ -96,11 +96,35 @@ namespace xb {
       return result;
     }
 
+    using divmod_result =
+        std::pair<std::vector<uint32_t>, std::vector<uint32_t>>;
+
+    // Division by a divisor of one limb: one pass from the top limb.  This
+    // is the fast path (division by 10 happens for each trailing zero of a
+    // decimal).  The simple reference for any divisor is the function below.
+    // Returns {quotient, remainder}.
+    divmod_result
+    magnitude_divmod_limb(const std::vector<uint32_t>& a, uint32_t divisor) {
+      std::vector<uint32_t> quotient(a.size(), 0);
+      uint64_t remainder = 0;
+      for (auto i = a.size(); i-- > 0;) {
+        const uint64_t current = (remainder << 32) | a[i];
+        quotient[i] = static_cast<uint32_t>(current / divisor);
+        remainder = current % divisor;
+      }
+      while (!quotient.empty() && quotient.back() == 0) {
+        quotient.pop_back();
+      }
+      std::vector<uint32_t> rest;
+      if (remainder != 0) { rest.push_back(static_cast<uint32_t>(remainder)); }
+      return {std::move(quotient), std::move(rest)};
+    }
+
     // Shift-and-subtract binary long division.
     // Returns {quotient, remainder}.
-    std::pair<std::vector<uint32_t>, std::vector<uint32_t>>
-    magnitude_divmod(const std::vector<uint32_t>& a,
-                     const std::vector<uint32_t>& b) {
+    divmod_result
+    magnitude_divmod_bitwise(const std::vector<uint32_t>& a,
+                             const std::vector<uint32_t>& b) {
       if (b.empty()) { throw std::domain_error("integer: division by zero"); }
 
       auto cmp = magnitude_compare(a, b);
@@ -151,6 +175,17 @@ namespace xb {
       return {quotient, remainder};
     }
 
+    // Returns {quotient, remainder}.
+    divmod_result
+    magnitude_divmod(const std::vector<uint32_t>& a,
+                     const std::vector<uint32_t>& b) {
+      if (b.size() == 1) {
+        return magnitude_divmod_limb(a, b[0]);
+      } else {
+        return magnitude_divmod_bitwise(a, b);
+      }
+    }
+
   } // namespace
 
   integer::integer(std::string_view str) {
@@ -167,13 +202,19 @@ namespace xb {
                                   "'");
     }
 
-    if (str.size() - pos > max_decimal_digits) {
+    // The leading zeros do not count against the digit cap.
+    const auto first_significant = str.find_first_not_of('0', pos);
+    const std::size_t start = first_significant == std::string_view::npos
+                                  ? str.size()
+                                  : first_significant;
+
+    if (str.size() - start > max_decimal_digits) {
       throw std::length_error(
           "integer: digit count exceeds the configured limit (" +
           std::to_string(max_decimal_digits) + ")");
     }
 
-    for (std::size_t i = pos; i < str.size(); ++i) {
+    for (std::size_t i = start; i < str.size(); ++i) {
       if (str[i] < '0' || str[i] > '9') {
         throw std::invalid_argument("integer: invalid character in '" +
                                     std::string(str) + "'");

@@ -49,12 +49,12 @@ target_compile_features(xb_xml_writer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_xml_writer_test TARGET xb_xml_writer_test)
 
 add_executable(xb_integer_test integer_test.cpp)
-target_link_libraries(xb_integer_test PRIVATE Catch2::Catch2WithMain xb::library)
+target_link_libraries(xb_integer_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_integer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_integer_test TARGET xb_integer_test)
 
 add_executable(xb_decimal_test decimal_test.cpp)
-target_link_libraries(xb_decimal_test PRIVATE Catch2::Catch2WithMain xb::library)
+target_link_libraries(xb_decimal_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_decimal_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_decimal_test TARGET xb_decimal_test)
 
