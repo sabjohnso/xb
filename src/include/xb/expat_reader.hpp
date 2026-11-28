@@ -40,6 +40,22 @@ namespace xb {
     /// applied. Avoids false positives for small documents that
     /// legitimately use entities.
     std::size_t billion_laughs_activation_threshold = 1024UL * 1024UL;
+
+    /// Maximum permitted nesting depth of elements. A document with a
+    /// deeper element makes the reader throw std::runtime_error. The root
+    /// element has depth 1.
+    std::size_t max_depth = 10000;
+
+    /// Maximum number of bytes that the reader gives to expat in one call.
+    /// Expat takes the length as an int and copies each chunk into an
+    /// internal buffer. A chunk of more than 1 GiB makes expat fail with
+    /// "out of memory". Thus the reader lowers a value above the cap to the
+    /// cap. The value 0 is invalid and makes the constructor throw
+    /// std::invalid_argument. The default is 1 MiB: the events do not depend
+    /// on the chunk size, and expat does not hold a second copy of a large
+    /// input. Tests set a small value to check the chunk logic without a
+    /// huge input.
+    std::size_t parse_chunk_size = 1024UL * 1024UL;
   };
 
   class expat_reader : public xml_reader {

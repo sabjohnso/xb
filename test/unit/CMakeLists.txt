@@ -19,7 +19,7 @@ target_compile_features(xb_xml_reader_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_xml_reader_test TARGET xb_xml_reader_test)
 
 add_executable(xb_expat_reader_test expat_reader_test.cpp)
-target_link_libraries(xb_expat_reader_test PRIVATE Catch2::Catch2WithMain xb::library)
+target_link_libraries(xb_expat_reader_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_expat_reader_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_expat_reader_test TARGET xb_expat_reader_test)
 
