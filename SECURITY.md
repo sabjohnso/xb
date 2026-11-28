@@ -109,6 +109,15 @@ error rather than a silent downgrade.
   naming-config file using `re2::RE2::GlobalReplace` when xb is
   built with RE2.  Falls back to `std::regex_replace` when RE2 is
   not available.
+- `src/lib/validation/pattern_matcher.cpp` — checks the `xs:pattern`
+  facets of the optional document validator (`xb::validation`, and
+  `xb validate`).  The text comes from the document, so it can be
+  hostile.  `xb::validation::default_pattern_engine()` is RE2 when xb is
+  built with RE2.  A caller can still select `std::regex` through
+  `simple_type_options::pattern_engine` (or `--pattern-engine
+  std-regex`), but only for trusted documents: a pattern with nested
+  repetition, such as `(.*)*c`, makes `std::regex` take exponential
+  time.
 
 A second call site in `src/lib/codegen.cpp` emits regex calls into
 *generated* code, which then runs at the consumer's runtime.  By

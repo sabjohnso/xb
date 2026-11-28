@@ -41,6 +41,9 @@ target_compile_definitions(xb_cli_test PRIVATE
   XB_CLI=$<TARGET_FILE:xb::cli>
   XB_SCHEMA_DIR=${PROJECT_SOURCE_DIR}/schema)
 # The test invokes the xb CLI at runtime — ensure it is built first.
+if(xb_HAVE_RE2)
+  target_compile_definitions(xb_cli_test PRIVATE XB_TEST_HAS_RE2)
+endif()
 add_dependencies(xb_cli_test xb)
 ctest_deps_add_test(NAME xb_cli_test TARGET xb_cli_test)
 

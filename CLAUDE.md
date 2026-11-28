@@ -102,13 +102,14 @@ scripts/                # Utility scripts (formatting, etc.)
 
 ## CLI Subcommands
 
-| Subcommand     | Description                                      |
-|----------------|--------------------------------------------------|
-| `generate`     | Generate C++ types and serialization from XSD    |
-| `generate-xsd` | Generate XSD from a BES file (synthetic schema)  |
-| `sample-doc`   | Generate a sample XML document from a schema     |
-| `fetch`        | Fetch XSD schemas and transitive dependencies    |
-| `convert`      | Convert between schema formats (XSD/DTD/RNG/RNC) |
+| Subcommand     | Description                                              |
+|----------------|----------------------------------------------------------|
+| `generate`     | Generate C++ types and serialization from XSD            |
+| `generate-xsd` | Generate XSD from a BES file (synthetic schema)          |
+| `sample-doc`   | Generate a sample XML document from a schema             |
+| `fetch`        | Fetch XSD schemas and transitive dependencies            |
+| `convert`      | Convert between schema formats (XSD/DTD/RNG/RNC)         |
+| `validate`     | Validate XML documents against schemas (exit 5: invalid) |
 
 ## Namespaces
 

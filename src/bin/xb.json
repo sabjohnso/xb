@@ -533,6 +533,52 @@
           "required": true
         }
       ]
+    },
+    {
+      "name": "validate",
+      "doc": [
+        "Validate XML documents against schemas.",
+        "Reads schema files (XSD, RNG, RNC, or DTD) and checks each document. Prints one line per error on stderr: DOCUMENT:LINE:COLUMN: PATH: MESSAGE. Exit status 5 means that a document is invalid."
+      ],
+      "args": [
+        {
+          "kind": "option",
+          "names": ["schema", "s"],
+          "doc": ["Schema file (XSD, RNG, RNC, or DTD). Repeat the option for more files."],
+          "type": "file",
+          "docv": "SCHEMA",
+          "repeated": true,
+          "required": true
+        },
+        {
+          "kind": "option",
+          "names": ["max-errors"],
+          "doc": ["Stop the report for a document after N errors (default: 100). N must be 1 or more. A document with many errors can use much time and memory without a limit."],
+          "type": "int",
+          "docv": "N"
+        },
+        {
+          "kind": "flag",
+          "names": ["no-error-limit"],
+          "doc": ["Report all errors of a document. Use this option only for trusted documents. Do not use it together with --max-errors."]
+        },
+        {
+          "kind": "option",
+          "names": ["pattern-engine"],
+          "doc": ["Engine for pattern facets: re2 (the default when this build has RE2) or std-regex. Use std-regex only for trusted documents: its time can grow exponentially with the text."],
+          "type": "string",
+          "docv": "ENGINE"
+        },
+        {
+          "kind": "positional",
+          "name": "documents",
+          "doc": ["XML documents to validate."],
+          "type": "file",
+          "docv": "DOCUMENT",
+          "repeated": true,
+          "required": true
+        }
+      ]
     }
   ],
   "exits": [
@@ -540,6 +586,7 @@
     {"code": 1, "doc": ["Usage error (invalid arguments)."]},
     {"code": 2, "doc": ["I/O error (cannot read/write file)."]},
     {"code": 3, "doc": ["Schema parse error."]},
-    {"code": 4, "doc": ["Code generation error."]}
+    {"code": 4, "doc": ["Code generation error."]},
+    {"code": 5, "doc": ["A document is not valid."]}
   ]
 }

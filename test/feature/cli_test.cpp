@@ -6,7 +6,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -449,6 +451,313 @@ TEST_CASE("generate --list-outputs works with .rnc", "[cli][generate][rng]") {
   CHECK(rc == 0);
   CHECK(!out.empty());
   CHECK(out.find(".hpp") != std::string::npos);
+}
+
+// ---------------------------------------------------------------------------
+// validate
+// ---------------------------------------------------------------------------
+
+namespace {
+
+  const char* const list_xsd =
+      "<?xml version=\"1.0\"?>\n"
+      "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n"
+      "  <xs:element name=\"list\">\n"
+      "    <xs:complexType>\n"
+      "      <xs:sequence>\n"
+      "        <xs:element name=\"n\" type=\"xs:int\""
+      " maxOccurs=\"unbounded\"/>\n"
+      "      </xs:sequence>\n"
+      "    </xs:complexType>\n"
+      "  </xs:element>\n"
+      "</xs:schema>\n";
+
+  const char* const list_rnc =
+      "datatypes xsd = \"http://www.w3.org/2001/XMLSchema-datatypes\"\n"
+      "start = element list { element n { xsd:int }+ }\n";
+
+  const char* const good_xml = "<list>\n<n>1</n>\n<n>2</n>\n</list>\n";
+  const char* const bad_xml = "<list>\n<n>1</n>\n<n>x</n>\n<n>y</n>\n</list>\n";
+
+  std::string
+  write_file(const std::string& dir, const std::string& name,
+             const std::string& content) {
+    auto path = (fs::path(dir) / name).string();
+    std::ofstream(path) << content;
+    return path;
+  }
+
+  // Runs the CLI and gives the exit status and the text of stderr.
+  int
+  run_cli_stderr(const std::string& args, std::string& stderr_output) {
+    auto tmp = fs::temp_directory_path() / "xb_cli_stderr.txt";
+    std::string cmd = xb_cli + " " + args + " >/dev/null 2>" + tmp.string();
+    int rc = exit_code(std::system(cmd.c_str()));
+    std::ifstream in(tmp);
+    stderr_output.assign(std::istreambuf_iterator<char>(in),
+                         std::istreambuf_iterator<char>());
+    fs::remove(tmp);
+    return rc;
+  }
+
+  std::vector<std::string>
+  lines_of(const std::string& text) {
+    std::vector<std::string> lines;
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);)
+      lines.push_back(line);
+    return lines;
+  }
+
+} // namespace
+
+TEST_CASE("validate --help exits 0", "[cli][validate]") {
+  std::string out;
+  CHECK(run_cli_stdout("validate --help", out) == 0);
+  CHECK(out.find("max-errors") != std::string::npos);
+  CHECK(out.find("pattern-engine") != std::string::npos);
+}
+
+TEST_CASE("validate: a valid document exits 0 without output",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_ok");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", good_xml);
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + doc, err) == 0);
+  CHECK(err.empty());
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: an invalid document exits 5, one line per error",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_bad");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", bad_xml);
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + doc, err) == 5);
+  auto lines = lines_of(err);
+  REQUIRE(lines.size() == 2);
+  CHECK(lines[0].rfind(doc + ":3:4: /list/n[2]: ", 0) == 0);
+  CHECK(lines[1].rfind(doc + ":4:4: /list/n[3]: ", 0) == 0);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: several documents with mixed results", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_mixed");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + good + " " + bad +
+                           " " + good,
+                       err) == 5);
+  auto lines = lines_of(err);
+  REQUIRE(lines.size() == 2);
+  for (const auto& line : lines)
+    CHECK(line.rfind(bad + ":", 0) == 0);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a schema that does not parse exits 3", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_badschema");
+  auto xsd = write_file(dir, "s.xsd", "<xs:schema");
+  auto doc = write_file(dir, "d.xml", good_xml);
+  CHECK(run_cli("validate --schema " + xsd + " " + doc) == 3);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a schema that does not compile exits 3",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_nocompile");
+  auto xsd =
+      write_file(dir, "s.xsd",
+                 "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+                 "<xs:element name=\"b\" type=\"missing\"/></xs:schema>");
+  auto doc = write_file(dir, "d.xml", "<b>1</b>");
+  CHECK(run_cli("validate --schema " + xsd + " " + doc) == 3);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a document that is not well-formed exits 3",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_malformed");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", "<list><n>1</list>");
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + doc, err) == 3);
+  CHECK(err.rfind(doc + ": ", 0) == 0);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a document that cannot be read exits 2",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_noread");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  CHECK(run_cli("validate --schema " + xsd + " " + dir + "/none.xml") == 2);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate --max-errors stops after n errors", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_max");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", bad_xml);
+  std::string err;
+  CHECK(run_cli_stderr("validate --max-errors 1 --schema " + xsd + " " + doc,
+                       err) == 5);
+  CHECK(lines_of(err).size() == 1);
+  CHECK(run_cli("validate --max-errors 0 --schema " + xsd + " " + doc) == 1);
+  cleanup_dir(dir);
+}
+
+TEST_CASE(
+    "validate: the default limit is 100 errors, --no-error-limit removes it",
+    "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_default_limit");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  std::string many = "<list>\n";
+  for (int i = 0; i < 150; ++i)
+    many += "<n>x</n>\n";
+  many += "</list>\n";
+  auto doc = write_file(dir, "d.xml", many);
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + doc, err) == 5);
+  CHECK(lines_of(err).size() == 100);
+  CHECK(run_cli_stderr("validate --no-error-limit --schema " + xsd + " " + doc,
+                       err) == 5);
+  CHECK(lines_of(err).size() == 150);
+  CHECK(run_cli_stderr("validate --max-errors 150 --schema " + xsd + " " + doc,
+                       err) == 5);
+  CHECK(lines_of(err).size() == 150);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate --help names the default limit and the way to remove it",
+          "[cli][validate]") {
+  std::string out;
+  CHECK(run_cli_stdout("validate --help", out) == 0);
+  CHECK(out.find("default: 100") != std::string::npos);
+  CHECK(out.find("no-error-limit") != std::string::npos);
+}
+
+TEST_CASE("validate: an RNC schema", "[cli][validate][rng]") {
+  auto dir = make_tmp_dir("validate_rnc");
+  auto rnc = write_file(dir, "s.rnc", list_rnc);
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  CHECK(run_cli("validate --schema " + rnc + " " + good) == 0);
+  CHECK(run_cli("validate --schema " + rnc + " " + bad) == 5);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a schema file that cannot be read exits 2",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_noschema");
+  auto doc = write_file(dir, "d.xml", good_xml);
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + dir + "/none.xsd " + doc, err) ==
+        2);
+  CHECK(err.rfind("xb validate: ", 0) == 0);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: the first failing document sets the status",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_order");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  auto malformed = write_file(dir, "m.xml", "<list><n>1</list>");
+  auto none = dir + "/none.xml";
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + none + " " + bad,
+                       err) == 2);
+  CHECK(lines_of(err).size() == 3); // one for none.xml, two for bad.xml
+  CHECK(run_cli("validate --schema " + xsd + " " + bad + " " + malformed) == 5);
+  CHECK(run_cli("validate --schema " + xsd + " " + malformed + " " + bad) == 3);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: an RNG schema", "[cli][validate][rng]") {
+  auto dir = make_tmp_dir("validate_rng");
+  auto rng = write_file(
+      dir, "s.rng",
+      "<grammar xmlns=\"http://relaxng.org/ns/structure/1.0\">"
+      "<start><ref name=\"list\"/></start>"
+      "<define name=\"list\"><element name=\"list\"><oneOrMore>"
+      "<element name=\"n\"><data type=\"int\""
+      " datatypeLibrary=\"http://www.w3.org/2001/XMLSchema-datatypes\"/>"
+      "</element></oneOrMore></element></define></grammar>");
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  CHECK(run_cli("validate --schema " + rng + " " + good) == 0);
+  CHECK(run_cli("validate --schema " + rng + " " + bad) == 5);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a DTD schema", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_dtd");
+  auto dtd = write_file(dir, "s.dtd",
+                        "<!ELEMENT list (n+)>\n<!ELEMENT n (#PCDATA)>\n");
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", "<list><x/></list>");
+  CHECK(run_cli("validate --schema " + dtd + " " + good) == 0);
+  CHECK(run_cli("validate --schema " + dtd + " " + bad) == 5);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: two schema files", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_two");
+  auto a = write_file(dir, "a.xsd", list_xsd);
+  auto b =
+      write_file(dir, "b.xsd",
+                 "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+                 "<xs:element name=\"other\" type=\"xs:string\"/></xs:schema>");
+  auto doc = write_file(dir, "d.xml", "<other>text</other>");
+  CHECK(run_cli("validate --schema " + a + " --schema " + b + " " + doc) == 0);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate --pattern-engine", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_engine");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", good_xml);
+  CHECK(run_cli("validate --pattern-engine std-regex --schema " + xsd + " " +
+                doc) == 0);
+  CHECK(run_cli("validate --pattern-engine nonsense --schema " + xsd + " " +
+                doc) == 1);
+#ifdef XB_TEST_HAS_RE2
+  CHECK(run_cli("validate --pattern-engine re2 --schema " + xsd + " " + doc) ==
+        0);
+  // A Unicode category escape: only RE2 can compile it.
+  auto upper = write_file(
+      dir, "upper.xsd",
+      "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+      "<xs:element name=\"a\"><xs:simpleType>"
+      "<xs:restriction base=\"xs:string\"><xs:pattern value=\"\\p{Lu}+\"/>"
+      "</xs:restriction></xs:simpleType></xs:element></xs:schema>");
+  auto abc = write_file(dir, "abc.xml", "<a>ABC</a>");
+  CHECK(run_cli("validate --pattern-engine re2 --schema " + upper + " " +
+                abc) == 0);
+  CHECK(run_cli("validate --pattern-engine std-regex --schema " + upper + " " +
+                abc) == 3);
+  // Without the option, the engine is RE2 (SECURITY.md).
+  CHECK(run_cli("validate --schema " + upper + " " + abc) == 0);
+#else
+  CHECK(run_cli("validate --pattern-engine re2 --schema " + xsd + " " + doc) ==
+        1);
+#endif
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: usage errors exit 1", "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_usage");
+  auto xsd = write_file(dir, "s.xsd", list_xsd);
+  auto doc = write_file(dir, "d.xml", good_xml);
+  CHECK(run_cli("validate --unknown-option " + doc) == 1);
+  CHECK(run_cli("validate " + doc) == 1);          // no schema
+  CHECK(run_cli("validate --schema " + xsd) == 1); // no document
+  CHECK(run_cli("validate") == 1);
+  cleanup_dir(dir);
 }
 
 TEST_CASE("generate --header-only works with .rnc", "[cli][generate][rng]") {

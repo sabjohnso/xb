@@ -30,6 +30,8 @@
 #include <xb/test_doc_generator.hpp>
 #include <xb/test_harness_generator.hpp>
 #include <xb/type_map.hpp>
+#include <xb/validation/document_check.hpp>
+#include <xb/validation/grammar.hpp>
 #include <xb/wire/bes_resolver.hpp>
 #include <xb/wire/bes_to_xsd.hpp>
 #include <xb/wire/binary_codegen.hpp>
@@ -56,6 +58,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -70,21 +73,35 @@ namespace {
   constexpr int exit_io = 2;
   constexpr int exit_parse = 3;
   constexpr int exit_codegen = 4;
+  constexpr int exit_invalid = 5;
 
   // ---------------------------------------------------------------------------
   // Shared utilities
   // ---------------------------------------------------------------------------
 
+  // Reads a whole file.  Gives std::nullopt when the file cannot be opened.
+  // It prints nothing and it does not exit.
+  std::optional<std::string>
+  read_file_if_open(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (in) {
+      std::ostringstream ss;
+      ss << in.rdbuf();
+      return ss.str();
+    } else {
+      return std::nullopt;
+    }
+  }
+
   std::string
   read_file(const std::string& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) {
+    const auto content = read_file_if_open(path);
+    if (content) {
+      return *content;
+    } else {
       std::cerr << "xb: cannot open file: " << path << "\n";
       std::exit(exit_io);
     }
-    std::ostringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
   }
 
   // ---------------------------------------------------------------------------
@@ -1714,6 +1731,246 @@ namespace {
     return exit_success;
   }
 
+  // ---------------------------------------------------------------------------
+  // validate subcommand
+  // ---------------------------------------------------------------------------
+
+  struct validate_request {
+    std::vector<std::string> schema_files;
+    std::vector<std::string> documents;
+    std::optional<std::size_t> max_errors = xb::validation::default_max_errors;
+    xb::validation_engine pattern_engine =
+        xb::validation::default_pattern_engine();
+  };
+
+  std::vector<std::string>
+  string_list(const nlohmann::json& config, const char* key) {
+    std::vector<std::string> values;
+    if (config.contains(key) && config[key].is_array()) {
+      for (const auto& item : config[key])
+        values.push_back(item.get<std::string>());
+    }
+    return values;
+  }
+
+  // Sets the engine.  An empty name keeps the default engine of the
+  // library.  Gives the problem text when the engine name is not known or
+  // not available.
+  std::optional<std::string>
+  select_pattern_engine(const std::string& name,
+                        xb::validation_engine& engine) {
+    if (name.empty()) {
+      engine = xb::validation::default_pattern_engine();
+      return std::nullopt;
+    } else if (name == "std-regex") {
+      engine = xb::validation_engine::std_regex;
+      return std::nullopt;
+    } else if (name == "re2") {
+#ifdef XB_HAS_RE2
+      engine = xb::validation_engine::re2;
+      return std::nullopt;
+#else
+      return std::string("this build has no RE2 engine");
+#endif
+    } else {
+      return "unknown pattern engine: " + name + " (use std-regex or re2)";
+    }
+  }
+
+  // Gives the text of the problem with the two options for the error limit,
+  // or std::nullopt when they are good.
+  std::optional<std::string>
+  find_limit_problem(std::optional<long long> max_errors, bool no_error_limit) {
+    if (!max_errors || *max_errors >= 1) {
+      if (!(max_errors && no_error_limit)) {
+        return std::nullopt;
+      } else {
+        return std::string(
+            "--max-errors and --no-error-limit cannot be used together");
+      }
+    } else {
+      return std::string("--max-errors must be 1 or more");
+    }
+  }
+
+  // Checks the request and sets the engine.  Gives the text of the first
+  // problem, or std::nullopt when the request is good.
+  std::optional<std::string>
+  find_request_problem(validate_request& request,
+                       std::optional<long long> max_errors, bool no_error_limit,
+                       const std::string& engine_name) {
+    if (!request.schema_files.empty()) {
+      if (!request.documents.empty()) {
+        const auto limit_problem =
+            find_limit_problem(max_errors, no_error_limit);
+        if (!limit_problem) {
+          return select_pattern_engine(engine_name, request.pattern_engine);
+        } else {
+          return limit_problem;
+        }
+      } else {
+        return std::string("no document");
+      }
+    } else {
+      return std::string("no schema file (use --schema)");
+    }
+  }
+
+  int
+  read_validate_request(const nlohmann::json& config,
+                        validate_request& request) {
+    request.schema_files = string_list(config, "schema");
+    request.documents = string_list(config, "documents");
+    std::optional<long long> max_errors;
+    if (config.contains("max-errors"))
+      max_errors = config["max-errors"].get<long long>();
+    const bool no_error_limit = config.value("no-error-limit", false);
+
+    const auto problem =
+        find_request_problem(request, max_errors, no_error_limit,
+                             config.value("pattern-engine", ""));
+    if (!problem) {
+      if (max_errors)
+        request.max_errors = static_cast<std::size_t>(*max_errors);
+      if (no_error_limit) request.max_errors = std::nullopt;
+      return exit_success;
+    } else {
+      std::cerr << "xb validate: " << *problem << "\n";
+      return exit_usage;
+    }
+  }
+
+  // Reads and parses one schema file into `schemas`.
+  int
+  load_schema_file(const std::string& file, xb::schema_set& schemas) {
+    const auto content = read_file_if_open(file);
+    if (content) {
+      try {
+        parse_schema_file(file, *content, schemas);
+        return exit_success;
+      } catch (const std::exception& e) {
+        std::cerr << "xb validate: error parsing schema " << file << ": "
+                  << e.what() << "\n";
+        return exit_parse;
+      }
+    } else {
+      std::cerr << "xb validate: cannot open schema file: " << file << "\n";
+      return exit_io;
+    }
+  }
+
+  int
+  resolve_schema_set(xb::schema_set& schemas) {
+    try {
+      schemas.resolve();
+      return exit_success;
+    } catch (const std::exception& e) {
+      std::cerr << "xb validate: schema resolution error: " << e.what() << "\n";
+      return exit_parse;
+    }
+  }
+
+  int
+  load_schema_set(const std::vector<std::string>& files,
+                  xb::schema_set& schemas) {
+    int status = exit_success;
+    for (auto file = files.begin();
+         status == exit_success && file != files.end(); ++file)
+      status = load_schema_file(*file, schemas);
+    if (status == exit_success) status = resolve_schema_set(schemas);
+    return status;
+  }
+
+  int
+  compile_validate_grammar(const validate_request& request,
+                           std::optional<xb::validation::grammar>& grammar) {
+    xb::schema_set schemas;
+    const int status = load_schema_set(request.schema_files, schemas);
+    if (status == exit_success) {
+      xb::validation::grammar_options options;
+      options.simple_types.pattern_engine = request.pattern_engine;
+      try {
+        grammar.emplace(xb::validation::grammar::compile(schemas, options));
+        return exit_success;
+      } catch (const std::exception& e) {
+        std::cerr << "xb validate: cannot compile the schema: " << e.what()
+                  << "\n";
+        return exit_parse;
+      }
+    } else {
+      return status;
+    }
+  }
+
+  std::optional<std::string>
+  try_read_file(const std::string& path) {
+    auto content = read_file_if_open(path);
+    if (!content) std::cerr << path << ": cannot open file\n";
+    return content;
+  }
+
+  void
+  print_validation_errors(const std::string& document,
+                          const xb::validation::document_result& result) {
+    for (const auto& error : result.errors)
+      std::cerr << xb::validation::format_error_line(document, error) << "\n";
+  }
+
+  int
+  report_document_result(const std::string& document,
+                         const xb::validation::document_result& result) {
+    using xb::validation::document_outcome;
+    if (result.outcome == document_outcome::valid) {
+      return exit_success;
+    } else if (result.outcome == document_outcome::invalid) {
+      print_validation_errors(document, result);
+      return exit_invalid;
+    } else {
+      std::cerr << document << ": " << result.failure << "\n";
+      return exit_parse;
+    }
+  }
+
+  int
+  validate_one_document(const std::string& document,
+                        const xb::validation::grammar& grammar,
+                        std::optional<std::size_t> max_errors) {
+    const auto content = try_read_file(document);
+    if (content) {
+      return report_document_result(
+          document,
+          xb::validation::check_document(grammar, *content, max_errors));
+    } else {
+      return exit_io;
+    }
+  }
+
+  // Checks every document.  The result is the status of the first document
+  // that fails, or success.
+  int
+  validate_documents(const validate_request& request,
+                     const xb::validation::grammar& grammar) {
+    int status = exit_success;
+    for (const auto& document : request.documents) {
+      const int document_status =
+          validate_one_document(document, grammar, request.max_errors);
+      if (status == exit_success) status = document_status;
+    }
+    return status;
+  }
+
+  int
+  run_validate(const nlohmann::json& config) {
+    validate_request request;
+    std::optional<xb::validation::grammar> grammar;
+
+    int status = read_validate_request(config, request);
+    if (status == exit_success)
+      status = compile_validate_grammar(request, grammar);
+    if (status == exit_success) status = validate_documents(request, *grammar);
+    return status;
+  }
+
 } // anonymous namespace
 
 // ---------------------------------------------------------------------------
@@ -1733,6 +1990,7 @@ xb_cli::run(const nlohmann::json& config) {
   if (command == "railroad") return run_railroad(cmd_config);
   if (command == "generate-wsdl") return run_generate_wsdl(cmd_config);
   if (command == "test-vectors") return run_test_vectors(cmd_config);
+  if (command == "validate") return run_validate(cmd_config);
 
   std::cerr << "xb: unknown command: " << command << "\n";
   return exit_usage;
