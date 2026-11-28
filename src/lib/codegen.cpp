@@ -4,6 +4,7 @@
 #include <xb/xpath_expr.hpp>
 
 #include "codegen_internal.hpp"
+#include "cta_test.hpp"
 #include "json_codegen.hpp"
 #include "xsd_pattern.hpp"
 
@@ -167,61 +168,6 @@ namespace xb {
         }
       }
       return members;
-    }
-
-    // Translate a CTA XPath test to a C++ condition.
-    // Supports: @attr = 'value', @attr != 'value'
-    // Returns nullopt if the expression is unsupported.
-    struct cta_condition {
-      std::string attr_name;
-      std::string op;
-      std::string value;
-    };
-
-    std::optional<cta_condition>
-    parse_cta_test(const std::string& xpath) {
-      // Pattern: @attr = 'value' or @attr != 'value'
-      // Trim whitespace
-      auto trim = [](std::string_view sv) {
-        while (!sv.empty() && sv.front() == ' ')
-          sv.remove_prefix(1);
-        while (!sv.empty() && sv.back() == ' ')
-          sv.remove_suffix(1);
-        return sv;
-      };
-
-      std::string_view sv = trim(xpath);
-
-      // Must start with @
-      if (sv.empty() || sv.front() != '@') return std::nullopt;
-      sv.remove_prefix(1);
-
-      // Find operator (= or !=)
-      auto eq_pos = sv.find("!=");
-      std::string op;
-      std::string_view attr_part;
-      std::string_view value_part;
-
-      if (eq_pos != std::string_view::npos) {
-        op = "!=";
-        attr_part = trim(sv.substr(0, eq_pos));
-        value_part = trim(sv.substr(eq_pos + 2));
-      } else {
-        eq_pos = sv.find('=');
-        if (eq_pos == std::string_view::npos) return std::nullopt;
-        op = "==";
-        attr_part = trim(sv.substr(0, eq_pos));
-        value_part = trim(sv.substr(eq_pos + 1));
-      }
-
-      // Value must be quoted with ' or "
-      if (value_part.size() < 2) return std::nullopt;
-      char quote = value_part.front();
-      if ((quote != '\'' && quote != '"') || value_part.back() != quote)
-        return std::nullopt;
-      value_part = value_part.substr(1, value_part.size() - 2);
-
-      return cta_condition{std::string(attr_part), op, std::string(value_part)};
     }
 
     struct resolved_alternative {
@@ -2886,19 +2832,18 @@ namespace xb {
                       default_alt = &alt;
                       continue;
                     }
-                    auto cond = parse_cta_test(alt.test.value());
-                    if (!cond) {
-                      body += "      // WARNING: unsupported CTA test "
-                              "expression: '" +
-                              alt.test.value() + "' — alternative skipped\n";
-                      continue;
-                    }
+                    // A test outside the subset is an error, as it is in the
+                    // grammar of the validator.  A reader that dropped the
+                    // alternative would choose another type than the
+                    // validator.
+                    const auto cond =
+                        require_cta_test(alt.test.value(), term.name());
 
                     std::string akw = first_alt ? "if" : "else if";
-                    body += "      " + akw +
-                            " (reader.attribute_value(xb::qname{\"\", \"" +
-                            cond->attr_name + "\"}) " + cond->op + " \"" +
-                            cond->value + "\") {\n";
+                    // The condition of cta_condition has the same meaning as
+                    // the validator: an absent attribute makes it false.
+                    body += "      " + akw + " (" +
+                            cond.cpp_condition("reader") + ") {\n";
                     emit_read_alt(alt);
                     body += "      }\n";
                     first_alt = false;

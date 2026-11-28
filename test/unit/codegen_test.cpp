@@ -3235,6 +3235,51 @@ TEST_CASE("read function for CTA with default alternative has else branch",
   CHECK(fn->body.find("read_base_type") != std::string::npos);
 }
 
+TEST_CASE("read function for CTA tests whose values hold = and !=",
+          "[codegen][cta][deserialization]") {
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  std::vector<type_alternative> alts = {
+      {std::string("@kind = 'a!=b'"),
+       qname{"http://example.com/test", "AType"}},
+      {std::string("@kind != 'x=y'"),
+       qname{"http://example.com/test", "CType"}},
+      {std::nullopt, qname{"http://example.com/test", "BaseType"}},
+  };
+
+  std::vector<particle> particles;
+  particles.emplace_back(
+      element_decl(qname{"http://example.com/test", "item"},
+                   qname{"http://example.com/test", "BaseType"}, false, false,
+                   std::nullopt, std::nullopt, std::nullopt, std::move(alts)));
+  model_group seq(compositor_kind::sequence, std::move(particles));
+
+  content_type ct(
+      content_kind::element_only,
+      complex_content(qname{}, derivation_method::restriction, std::move(seq)));
+
+  for (const char* name : {"AType", "BaseType", "CType"}) {
+    s.add_complex_type(complex_type(qname{"http://example.com/test", name},
+                                    false, false, content_type{}));
+  }
+  s.add_complex_type(
+      complex_type(qname{"http://example.com/test", "ContainerType"}, false,
+                   false, std::move(ct)));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+
+  codegen gen(ss, types);
+  auto files = gen.generate();
+
+  auto* fn = find_function(files[0], "read_container_type");
+  REQUIRE(fn != nullptr);
+  CHECK(fn->body.find("== \"a!=b\"") != std::string::npos);
+  CHECK(fn->body.find("!= \"x=y\"") != std::string::npos);
+  CHECK(fn->body.find("WARNING") == std::string::npos);
+}
+
 // --- Fix 2: Single-type deduplication ---
 
 TEST_CASE("CTA all alternatives same type: unwrapped single type field",
@@ -3359,7 +3404,10 @@ TEST_CASE("CTA all alternatives same type: read uses normal path",
   CHECK(fn->body.find("read_a_type") != std::string::npos);
 }
 
-TEST_CASE("CTA unsupported XPath emits warning comment in read function",
+// A test outside the subset (src/lib/cta_test.hpp) is an error in the
+// generator.  The generator does not drop the alternative, because the
+// generated reader would then choose another type than the schema gives.
+TEST_CASE("CTA unsupported XPath: the generator refuses it",
           "[codegen][cta][deserialization]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
@@ -3396,14 +3444,22 @@ TEST_CASE("CTA unsupported XPath emits warning comment in read function",
   auto ss = make_schema_set(std::move(s));
   auto types = default_types();
 
-  codegen gen(ss, types);
-  auto files = gen.generate();
+  const auto message_of = [](auto&& work) {
+    try {
+      work();
+      return std::string();
+    } catch (const std::invalid_argument& error) {
+      return std::string(error.what());
+    }
+  };
+  const auto generator_message = message_of([&] {
+    codegen gen(ss, types);
+    (void)gen.generate();
+  });
 
-  auto* fn = find_function(files[0], "read_container_type");
-  REQUIRE(fn != nullptr);
-  // Warning comment about unsupported XPath
-  CHECK(fn->body.find("WARNING") != std::string::npos);
-  CHECK(fn->body.find("@a and @b") != std::string::npos);
+  CHECK(generator_message.find("not supported") != std::string::npos);
+  CHECK(generator_message.find("@a and @b") != std::string::npos);
+  CHECK(generator_message.find("@name = 'value'") != std::string::npos);
 }
 
 TEST_CASE("CTA default-only alternative: unconditional read",
@@ -6575,4 +6631,57 @@ TEST_CASE("codegen: empty string enumeration value gets valid identifier",
   }
   // Should not contain empty enum identifier pattern
   CHECK(code.find("{\n  ,") == std::string::npos);
+}
+
+// The test of a type alternative has one meaning (src/lib/cta_test.hpp): it
+// is false when the attribute is absent.  The reader that xb generates must
+// look for the attribute.  attribute_value() gives the empty string for an
+// absent attribute, so `attribute_value(name) != "v"` is true for it.
+TEST_CASE("read function for CTA: an absent attribute is not an empty value",
+          "[codegen][cta][deserialization]") {
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  std::vector<type_alternative> alts = {
+      {std::string("@kind != 'a\"b'"),
+       qname{"http://example.com/test", "AType"}},
+      {std::string("@mode = ''"), qname{"http://example.com/test", "CType"}},
+  };
+
+  std::vector<particle> particles;
+  particles.emplace_back(
+      element_decl(qname{"http://example.com/test", "item"},
+                   qname{"http://example.com/test", "BaseType"}, false, false,
+                   std::nullopt, std::nullopt, std::nullopt, std::move(alts)));
+  model_group seq(compositor_kind::sequence, std::move(particles));
+
+  content_type ct(
+      content_kind::element_only,
+      complex_content(qname{}, derivation_method::restriction, std::move(seq)));
+
+  s.add_complex_type(complex_type(qname{"http://example.com/test", "AType"},
+                                  false, false, content_type{}));
+  s.add_complex_type(complex_type(qname{"http://example.com/test", "CType"},
+                                  false, false, content_type{}));
+  s.add_complex_type(complex_type(qname{"http://example.com/test", "BaseType"},
+                                  false, false, content_type{}));
+  s.add_complex_type(
+      complex_type(qname{"http://example.com/test", "ContainerType"}, false,
+                   false, std::move(ct)));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+
+  codegen gen(ss, types);
+  auto files = gen.generate();
+
+  auto* fn = find_function(files[0], "read_container_type");
+  REQUIRE(fn != nullptr);
+  // The reader scans the attributes, so that it can tell "absent" from "".
+  CHECK(fn->body.find("attribute_count()") != std::string::npos);
+  CHECK(fn->body.find("attribute_name(") != std::string::npos);
+  // It does not compare the value of a name that it did not find.
+  CHECK(fn->body.find("attribute_value(xb::qname") == std::string::npos);
+  // A quote mark in the value stays inside the string literal of the code.
+  CHECK(fn->body.find("!= \"a\\\"b\"") != std::string::npos);
 }
