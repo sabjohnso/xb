@@ -19,7 +19,8 @@
 ///     not_in_namespaces({T, ""}).
 ///   - t.excluding(N): the x that t matches and that are not in N
 /// The tests hold a direct implementation of this meaning and compare each
-/// operation with it (test/unit/validation_name_test_test.cpp).
+/// operation with it (test/unit/validation_name_test_test.cpp in the xb
+/// source tree).
 ///
 /// Laws:
 ///   - exactly(n).matches(x) == (x == n)

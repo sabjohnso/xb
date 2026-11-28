@@ -6,7 +6,8 @@
 /// A program that does not use the decorator pays nothing: the readers of
 /// xb do not know it.
 ///
-/// Laws (test/unit/validation_validating_reader_test.cpp checks them):
+/// Laws (in the xb source tree,
+/// test/unit/validation_validating_reader_test.cpp checks them):
 ///   - Transparency.  For each document, a validating_reader gives the same
 ///     sequence of (node_type, name, attributes, text, depth, line, column)
 ///     as the inner reader alone.  Each other member forwards to the inner

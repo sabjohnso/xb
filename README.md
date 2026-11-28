@@ -34,6 +34,37 @@ different design decisions:
 - **Schematron** — constraint parser with XSD overlay support
 - **XPath** — expression parsing and evaluation
 
+### Document Validation
+
+- **`xb validate`** — validates XML documents against XSD, RELAX NG or DTD
+  schemas from the command line. The exit status is 5 for an invalid
+  document.
+- **`xb::validation`** — an optional validator. `grammar::compile` compiles
+  a `schema_set` one time. A `validating_reader` wraps any `xml_reader`, so
+  a generated reader can read a document and validate it in the same pass.
+  A program that does not use the validator has no added cost.
+
+```cpp
+#include <xb/expat_reader.hpp>
+#include <xb/validation/grammar.hpp>
+#include <xb/validation/validating_reader.hpp>
+#include <xb/validation/validator.hpp>
+
+const auto grammar = xb::validation::grammar::compile(schemas);
+xb::validation::collect_errors errors;
+xb::validation::validator validator(grammar, errors);
+xb::expat_reader inner(xml);
+xb::validation::validating_reader reader(inner, validator);
+reader.read();                         // move to the root element
+const auto order = read_order(reader); // the generated read function
+reader.read();                         // give the end of the document
+// errors.errors() holds the errors of the document.
+```
+
+See [Document Validation](docs/guides/validation.md) for the details and
+the limits, and [CHANGELOG.md](CHANGELOG.md) for the changes of each
+version.
+
 ### Web Services
 
 - **WSDL 1.1 and 2.0** — parsing, resolution to a version-independent
@@ -282,6 +313,9 @@ Optional:
 
 - libcurl — enables HTTP transport and MTOM
 - OpenSSL — enables WS-Security cryptographic operations
+- [RE2](https://github.com/google/re2) — the default engine for pattern
+  facets. Without a system RE2, the build uses pinned sources
+  (`-Dxb_FETCH_RE2=OFF` turns this off).
 
 ## Building
 
@@ -311,7 +345,7 @@ cmake --build build --config Release
 ctest --test-dir build -C Release -L xsts --output-on-failure
 ```
 
-The configure downloads a pinned archive of the suite and checks its
+The configure step downloads a pinned archive of the suite and checks its
 SHA-256 hash. To use a local copy, set `-Dxb_XSTS_SOURCE_DIR=<dir>`.
 CTest gets one test for each contributor of the suite. Each test compares
 the results with the file `test/xsts/expectations/<contributor>.txt`,

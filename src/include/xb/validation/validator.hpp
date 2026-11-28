@@ -7,7 +7,8 @@
 /// events of the document through a document_handler (a validating_reader
 /// calls it), and it reports each problem to an error_sink.
 ///
-/// Laws (test/unit/validation_validator_test.cpp checks them):
+/// Laws (in the xb source tree, test/unit/validation_validator_test.cpp
+/// checks them):
 ///   - Soundness and completeness on the generated documents: a document of
 ///     the language of the schema gives no error, and a document with one
 ///     mutation (a missing child, a duplicate child, two swapped children,
@@ -65,8 +66,6 @@
 ///   - defaultAttributes.
 ///   - A substitution group with more than one head, and the type of a member
 ///     whose head is in another schema document.
-/// PLAN.org lists them as the feature "XSD 1.1 features beyond the first
-/// version".
 ///
 /// A validator is for one document, and it is not thread-safe.  It keeps a
 /// copy of the grammar, so the grammar can go out of scope first.

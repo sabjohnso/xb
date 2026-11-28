@@ -27,7 +27,8 @@
 ///   - same_value(T, a, b) holds when a and b are valid and denote the same
 ///     value.  Values of different primitive types are never the same.
 ///
-/// Laws (test/unit/validation_simple_type_checker_test.cpp checks them):
+/// Laws (in the xb source tree,
+/// test/unit/validation_simple_type_checker_test.cpp checks them):
 ///   - normalize is idempotent, and check(x) == check(normalize(x)).
 ///   - same_value is symmetric, and same_value(x, x) holds exactly when x is
 ///     valid.

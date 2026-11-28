@@ -1,0 +1,80 @@
+# Changelog
+
+This file records the changes of each version of xb. It starts with version
+0.18.0. The format follows [Keep a Changelog](https://keepachangelog.com/),
+and xb uses [semantic versioning](https://semver.org/).
+
+## [0.18.0]
+
+### Incompatible changes
+
+Read these before you upgrade from 0.17.x. The same schema can give other
+generated code and other XML.
+
+- **Local elements follow `form` and `elementFormDefault`.** In a schema
+  without `elementFormDefault="qualified"`, a local element is in no
+  namespace, as XSD requires. Before 0.18.0 the schema parser put each local
+  element in the target namespace. The generated code now reads and writes
+  such elements without the namespace. To keep the old XML, set
+  `elementFormDefault="qualified"` in the schema.
+- **`facet_set::pattern` is now `facet_set::patterns`.** The patterns of one
+  restriction step are a `std::vector<std::string>`, and a value is valid
+  when it matches one of them (XSD 1.1 Part 2, 4.3.4.3). Before 0.18.0 the
+  parser kept only one pattern of each step.
+- **`whitespace_mode` is in `<xb/whitespace_mode.hpp>`.** `xml_value.hpp`
+  includes it, so code that includes `xml_value.hpp` does not change.
+- **`ostream_writer` declares the namespace of each name.** It writes
+  `xmlns=""` for an element in no namespace inside a default namespace. For a
+  name in a namespace without a declaration, it writes a declaration or a
+  generated prefix (`ns<n>`).
+- **Generated pattern checks use the XSD meaning of the pattern syntax.**
+  The dot, `^`, `$`, `\d`, `\w` and the other classes have their XSD meaning
+  with both engines. The code generator refuses a pattern with the
+  subtraction of a character class (`std::invalid_argument`).
+- **A type alternative outside the supported subset stops the code
+  generator.** The subset is `@name = 'value'` and `@name != 'value'`.
+  Before 0.18.0 the generator skipped such an alternative with a comment.
+  The generated condition is now false when the attribute is absent. Before
+  0.18.0 the condition `@name != 'value'` was true for an absent attribute.
+- **`expat_reader` refuses nesting deeper than 10 000 levels.** Set
+  `expat_reader_options::max_depth` for a deeper document from a trusted
+  source.
+- **The schema parser reads `xs:boolean` values.** An attribute such as
+  `nillable="1"` is now true. Before 0.18.0 the parser read it as false.
+
+### Added
+
+- `xb::validation` is an optional validator of XML documents against a
+  compiled schema set. See [Document Validation](docs/guides/validation.md).
+  A program that does not use it has no added cost.
+- `xb validate` validates documents from the command line. The exit status
+  is 5 for a document that is not valid.
+- The schema parser reads all patterns of a restriction step, the
+  `whiteSpace` facet, `nillable` and `abstract` on local elements, and
+  `anyAttribute` in simple content.
+- `expat_reader` has the new options `expat_reader_options::max_depth` and
+  `expat_reader_options::parse_chunk_size`. The reader gives expat the
+  document in chunks. It finds the Uniform Resource Identifier (URI) of a
+  prefix with one hash lookup.
+- The RELAX NG compact parser accepts names with letters that are not ASCII.
+- The build can run the optional W3C XML Schema Test Suite
+  (`-Dxb_BUILD_XSTS=ON`, see `README.md`).
+
+### Fixed
+
+- A decimal with many trailing zeros parsed in a time that grew with the
+  cube of its digits. It now parses in linear time.
+- The generated pattern check compiled its regular expression at each call.
+  It now compiles it one time.
+- The code generator read the value of a type alternative test that holds
+  `=` or `!=` incorrectly.
+
+### Known limits
+
+- The validator does not evaluate `xs:assert`, does not check identity
+  constraints, `explicitTimezone`, `block` or `final`, and does not apply
+  `defaultAttributes`. `xb/validation/grammar.hpp` lists all limits.
+- `xb validate` does not follow the `schemaLocation` of `xs:import` and
+  `xs:include`. Give each schema file with `--schema`.
+
+[0.18.0]: https://github.com/sabjohnso/xb/releases/tag/v0.18.0

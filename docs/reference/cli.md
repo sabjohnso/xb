@@ -158,6 +158,36 @@ xb convert -f dtd schema.rng
 
 ---
 
+### `validate`
+
+Validate XML documents against schemas.
+
+```
+xb validate [OPTIONS] DOCUMENT...
+```
+
+| Option | Short | Default | Description |
+|--------|-------|---------|-------------|
+| `--schema` | `-s` | -- | Schema file (XSD, RNG, RNC, or DTD). Repeat the option for more files. |
+| `--max-errors` | -- | `100` | Stop the report for a document after N errors (N is 1 or more) |
+| `--no-error-limit` | -- | off | Report all errors of a document. Use it only for trusted documents. |
+| `--pattern-engine` | -- | `re2` when available | Engine for pattern facets: `re2` or `std-regex`. Use `std-regex` only for trusted documents. |
+
+Each error is one line on stderr:
+`<document>:<line>:<column>: <path>: <message>`. A valid document gives no
+output. The exit status is `5` for a document that is not valid. See
+[Document Validation](../guides/validation.md).
+
+#### Examples
+
+```sh
+xb validate --schema order.xsd order.xml
+xb validate -s a.xsd -s b.xsd doc1.xml doc2.xml
+xb validate --max-errors=10 --schema schema.rnc doc.xml
+```
+
+---
+
 ### `railroad`
 
 Render schema content models as railroad diagrams in SVG.
@@ -281,3 +311,4 @@ xb test-vectors --element purchaseOrder --report po.xsd
 | `2` | I/O error (cannot read/write file) |
 | `3` | Schema parse error |
 | `4` | Code generation error |
+| `5` | Invalid document (`xb validate`) |

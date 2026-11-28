@@ -7,7 +7,8 @@
 /// check_document is the exception guard at the library boundary.  It turns
 /// an XML document that is not well-formed into a value of the result.
 ///
-/// Laws (test/unit/validation_document_check_test.cpp checks them):
+/// Laws (in the xb source tree, test/unit/validation_document_check_test.cpp
+/// checks them):
 ///   - A document that is not well-formed gives the outcome not_well_formed,
 ///     a non-empty failure text, and no errors.
 ///   - Otherwise the errors are the errors that a collect_errors sink gets

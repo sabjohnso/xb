@@ -19,7 +19,7 @@ xb is a C++20 library and CLI tool for:
 3. **SOAP/WSDL** — SOAP 1.1/1.2 runtime, WSDL 1.1 and 2.0 parsing, service
    client/server code generation, WS-Addressing, WS-Security, MTOM/XOP.
 
-Current version: **0.17.1**
+Current version: **0.18.0**
 
 ## Key Design Decisions
 
@@ -126,6 +126,7 @@ scripts/                # Utility scripts (formatting, etc.)
 | `xb::rng`         | RELAX NG pattern IR, parser, simplifier, translator         |
 | `xb::dtd`         | DTD parser and model                                        |
 | `xb::schematron`  | Schematron rule overlay                                     |
+| `xb::validation`  | Optional document validation against a compiled schema set  |
 | `xb::soap`        | SOAP 1.1/1.2 envelope, fault, header                        |
 | `xb::wsdl`        | WSDL 1.1 model and parser                                   |
 | `xb::wsdl2`       | WSDL 2.0 model and parser                                   |

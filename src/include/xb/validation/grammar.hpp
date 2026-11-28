@@ -8,7 +8,7 @@
 /// rules for attributes, and the table of global elements.  The compiler
 /// does its work one time.  Then many validators can use the grammar.
 ///
-/// Laws (test/unit/validation_grammar_test.cpp and
+/// Laws (in the xb source tree, test/unit/validation_grammar_test.cpp and
 /// test/unit/validation_validator_test.cpp check them):
 ///   - compile() throws std::invalid_argument exactly when the schema set
 ///     has a reference that does not resolve, a facet value or a pattern
@@ -24,7 +24,8 @@
 ///     and for a grammar that validated other documents before.
 ///   - A grammar is safe to share between threads.
 ///
-/// Features of the validator (test/unit/validation_features_test.cpp):
+/// Features of the validator (in the xb source tree,
+/// test/unit/validation_features_test.cpp checks them):
 ///   - xsi:type.  The named type must exist, and it must derive from the
 ///     type of the declaration (restriction, extension, or membership of a
 ///     union).  The type that the conditional type assignment selects is the
@@ -48,8 +49,7 @@
 ///     source defines this one meaning, and the readers that xb generates
 ///     use it).
 ///
-/// Limits (PLAN.org lists them as the feature "XSD 1.1 features beyond the
-/// first version"):
+/// Limits:
 ///   - xs:assert and xs:assertion are not evaluated by the streaming
 ///     validator.  The generated validate_<Type>() functions evaluate the
 ///     supported subset.

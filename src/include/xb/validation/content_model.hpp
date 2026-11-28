@@ -18,9 +18,9 @@
 ///   - L(interleave(a, b)) = the shuffles of u in L(a) with v in L(b)
 ///   - L(repeat(a, {n, m})) = the concatenations of k members of L(a), for
 ///     n <= k <= m
-/// The tests hold a direct, slow implementation of this meaning
-/// (ref_matches in test/unit/validation_content_model_test.cpp) and
-/// compare each operation with it.
+/// The tests hold a direct, slow implementation of this meaning (ref_matches
+/// in test/unit/validation_content_model_test.cpp of the xb source tree)
+/// and compare each operation with it.
 ///
 /// Laws (the same test file checks them):
 ///   - accepts(m, w) == (w is in L(m))
@@ -71,8 +71,8 @@
 /// the size of an alternative was 7 nodes: at most 2 for the inner rest,
 /// at most 3 for the outer rest, one sequence node, and one choice node.  A
 /// measurement of the largest derivative of random models (see
-/// test/unit/validation_content_model_test.cpp) gave at most 3 nodes for
-/// each state, and the test uses this value.  The test is the reference of
+/// test/unit/validation_content_model_test.cpp in the xb source tree) gave
+/// at most 3 nodes for each state, and the test uses this value.  The test is the reference of
 /// the bound: it counts the pairs with a direct loop.
 ///
 /// A repeat of a repeat.  (x{n1,m1}){n2,m2} is the sums of k counts of

@@ -9,6 +9,11 @@ All `xb` CLI subcommands use the same exit code scheme:
 | `2` | I/O error | Cannot read an input file or write to the output location |
 | `3` | Schema parse error | The input schema (XSD, RNG, RNC, DTD, or BES) has syntax or semantic errors |
 | `4` | Code generation error | The schema parsed successfully but code generation failed (e.g., unsupported XSD construct, type map conflict) |
+| `5` | Invalid document | `xb validate` only: a document is well-formed but not valid against the schema |
+
+For `xb validate`, a document that is not well-formed gives `3`, and a
+document that cannot be read gives `2`. With several documents, the exit
+status is the status of the first document that fails.
 
 ## Diagnostic Output
 
@@ -39,5 +44,16 @@ case $? in
     2) echo "File not found or not writable" ;;
     3) echo "Schema has errors" ;;
     4) echo "Codegen failed" ;;
+esac
+```
+
+For `xb validate`:
+
+```sh
+xb validate --schema order.xsd order.xml
+case $? in
+    0) echo "Valid" ;;
+    5) echo "Not valid: see the error lines" ;;
+    *) echo "The check did not run" ;;
 esac
 ```

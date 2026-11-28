@@ -80,6 +80,7 @@ A separate subsystem for SOAP messaging:
 | `xb::rng` | RELAX NG pattern IR, parser, simplifier, translator |
 | `xb::dtd` | DTD parser and model |
 | `xb::schematron` | Schematron rule overlay |
+| `xb::validation` | Optional document validation against a compiled schema set |
 | `xb::soap` | SOAP 1.1/1.2 envelope, fault, header |
 | `xb::wsdl` | WSDL 1.1 model and parser |
 | `xb::wsdl2` | WSDL 2.0 model and parser |

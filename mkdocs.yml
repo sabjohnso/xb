@@ -67,6 +67,7 @@ nav:
     - RELAX NG: guides/relax-ng.md
     - DTD: guides/dtd.md
     - Schematron: guides/schematron.md
+    - Document Validation: guides/validation.md
     - Schema Conversion: guides/schema-conversion.md
     - Sample Documents: guides/sample-documents.md
     - Railroad Diagrams: guides/railroad-diagrams.md

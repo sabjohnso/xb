@@ -6,7 +6,8 @@
 /// A validation_error says what is wrong and where.  The validator gives
 /// each error to an error_sink.  The sink decides what happens next.
 ///
-/// Laws (test/unit/validation_validating_reader_test.cpp checks them):
+/// Laws (in the xb source tree,
+/// test/unit/validation_validating_reader_test.cpp checks them):
 ///   - validation_error is a value.  Two errors are equal when all four
 ///     fields are equal.
 ///   - throw_on_first_error::report(e) throws an invalid_document x with

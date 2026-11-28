@@ -60,6 +60,12 @@ XSD data types to wire-level binary layouts.
 | Schematron      | Yes  | Validation assertions (overlay) |
 | BES             | Yes  | Binary view/owned types |
 
+### Document Validation
+
+`xb validate` and the optional library `xb::validation` check an XML
+document against its schema. The library can validate in the same pass as a
+generated reader. See [Document Validation](guides/validation.md).
+
 ### Schema Conversion
 
 Any pair of XSD, RELAX NG, RNC, and DTD can be converted:
