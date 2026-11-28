@@ -103,6 +103,20 @@ namespace xb {
       }
     }
 
+    // The value of an xs:whiteSpace facet.
+    const char*
+    whitespace_facet_value(whitespace_mode mode) {
+      switch (mode) {
+        case whitespace_mode::preserve:
+          return "preserve";
+        case whitespace_mode::replace:
+          return "replace";
+        case whitespace_mode::collapse:
+          return "collapse";
+      }
+      return "collapse"; // not reached: all modes have a case
+    }
+
     void
     write_facets(const facet_set& facets, write_ctx& ctx) {
       for (const auto& e : facets.enumeration) {
@@ -110,9 +124,14 @@ namespace xb {
         ctx.attr("value", e);
         ctx.end();
       }
-      if (facets.pattern) {
+      for (const auto& p : facets.patterns) {
         ctx.start_xs("pattern");
-        ctx.attr("value", *facets.pattern);
+        ctx.attr("value", p);
+        ctx.end();
+      }
+      if (facets.whitespace) {
+        ctx.start_xs("whiteSpace");
+        ctx.attr("value", whitespace_facet_value(*facets.whitespace));
         ctx.end();
       }
       if (facets.min_inclusive) {

@@ -14,7 +14,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 static const std::string xs = "http://www.w3.org/2001/XMLSchema";
 static const std::string tns = "urn:test";
@@ -55,7 +58,8 @@ TEST_CASE("occurrence equality", "[occurrence]") {
 TEST_CASE("facet_set default is empty", "[facet_set]") {
   xb::facet_set f;
   CHECK(f.enumeration.empty());
-  CHECK_FALSE(f.pattern.has_value());
+  CHECK(f.patterns.empty());
+  CHECK_FALSE(f.whitespace.has_value());
   CHECK_FALSE(f.min_inclusive.has_value());
   CHECK_FALSE(f.max_inclusive.has_value());
   CHECK_FALSE(f.min_exclusive.has_value());
@@ -295,6 +299,36 @@ TEST_CASE("attribute_use default and fixed", "[attribute_use]") {
   au.default_value = "USD";
   CHECK(au.default_value.value() == "USD");
   CHECK_FALSE(au.fixed_value.has_value());
+}
+
+TEST_CASE("attribute_use: prohibited is false unless the use sets it",
+          "[attribute_use]") {
+  xb::attribute_use plain;
+  plain.name = xb::qname("", "a");
+  CHECK_FALSE(plain.prohibited);
+
+  xb::attribute_use typed;
+  typed.name = xb::qname("", "a");
+  typed.type_name = xb::qname(xs, "string");
+  CHECK_FALSE(typed.prohibited);
+
+  xb::attribute_use banned;
+  banned.name = xb::qname("", "a");
+  banned.prohibited = true;
+  CHECK(banned.prohibited);
+  CHECK_FALSE(banned == typed);
+}
+
+TEST_CASE("attribute_use: a reference is no prohibition", "[attribute_use]") {
+  xb::attribute_use ref;
+  ref.name = xb::qname("urn:t", "g");
+  ref.is_reference = true;
+  CHECK_FALSE(ref.prohibited);
+  CHECK(ref.is_reference);
+
+  ref.prohibited = true;
+  CHECK(ref.prohibited);
+  CHECK(ref.is_reference);
 }
 
 TEST_CASE("attribute_group_ref", "[attribute_decl]") {
@@ -607,4 +641,125 @@ TEST_CASE("simple_type equality includes assertions",
                     {{"$value < 0"}});
 
   CHECK_FALSE(a == c);
+}
+
+// -- complex_type: same_definition and operator==
+//
+// Laws:
+//   - same_definition(a, b) holds when a and b differ at most in the name.
+//   - a == b holds exactly when the names are equal and same_definition(a, b)
+//     holds.
+//   - Both are symmetric.
+
+namespace {
+
+  xb::complex_type
+  make_type(const std::string& name, bool abstract = false, bool mixed = false,
+            std::vector<xb::attribute_use> attributes = {}) {
+    return xb::complex_type(xb::qname(tns, name), abstract, mixed,
+                            xb::content_type{}, std::move(attributes));
+  }
+
+  xb::attribute_use
+  make_use(const std::string& name) {
+    xb::attribute_use use;
+    use.name = xb::qname("", name);
+    use.type_name = xb::qname(xs, "string");
+    return use;
+  }
+
+} // namespace
+
+TEST_CASE("complex_type: same_definition ignores the name only",
+          "[complex_type]") {
+  const auto a = make_type("A", false, false, {make_use("k")});
+  const auto b = make_type("B", false, false, {make_use("k")});
+  CHECK(a.same_definition(b));
+  CHECK(b.same_definition(a));
+  CHECK(a.same_definition(a));
+  CHECK_FALSE(a == b);
+}
+
+TEST_CASE("complex_type: same_definition sees each other part",
+          "[complex_type]") {
+  const auto base = make_type("A", false, false, {make_use("k")});
+  CHECK_FALSE(
+      base.same_definition(make_type("A", true, false, {make_use("k")})));
+  CHECK_FALSE(
+      base.same_definition(make_type("A", false, true, {make_use("k")})));
+  CHECK_FALSE(
+      base.same_definition(make_type("A", false, false, {make_use("j")})));
+  CHECK_FALSE(base.same_definition(make_type("A", false, false)));
+
+  xb::wildcard w;
+  xb::complex_type with_wildcard(xb::qname(tns, "A"), false, false,
+                                 xb::content_type{}, {make_use("k")}, {}, w);
+  CHECK_FALSE(base.same_definition(with_wildcard));
+
+  xb::complex_type with_assertion(xb::qname(tns, "A"), false, false,
+                                  xb::content_type{}, {make_use("k")}, {},
+                                  std::nullopt, std::nullopt, {{"true()"}});
+  CHECK_FALSE(base.same_definition(with_assertion));
+
+  xb::complex_type with_open_content(xb::qname(tns, "A"), false, false,
+                                     xb::content_type{}, {make_use("k")}, {},
+                                     std::nullopt, xb::open_content{});
+  CHECK_FALSE(base.same_definition(with_open_content));
+
+  xb::complex_type with_group_ref(
+      xb::qname(tns, "A"), false, false, xb::content_type{}, {make_use("k")},
+      {xb::attribute_group_ref{xb::qname(tns, "g")}});
+  CHECK_FALSE(base.same_definition(with_group_ref));
+}
+
+TEST_CASE("complex_type: operator== is the name and same_definition",
+          "[complex_type]") {
+  const auto a = make_type("A", false, true, {make_use("k")});
+  const auto same = make_type("A", false, true, {make_use("k")});
+  const auto other_name = make_type("B", false, true, {make_use("k")});
+  const auto other_part = make_type("A", true, true, {make_use("k")});
+  CHECK(a == same);
+  CHECK_FALSE(a == other_name);
+  CHECK_FALSE(a == other_part);
+  CHECK(a.same_definition(other_name));
+  CHECK_FALSE(a.same_definition(other_part));
+}
+
+// -- simple_type: same_definition
+
+TEST_CASE("simple_type: same_definition ignores the name only",
+          "[simple_type]") {
+  xb::facet_set facets;
+  facets.patterns = {"a+", "b+"};
+  const xb::simple_type a(xb::qname(tns, "A"), xb::simple_type_variety::atomic,
+                          xb::qname(xs, "string"), facets);
+  const xb::simple_type b(xb::qname(tns, "B"), xb::simple_type_variety::atomic,
+                          xb::qname(xs, "string"), facets);
+  CHECK(a.same_definition(b));
+  CHECK_FALSE(a == b);
+
+  facets.patterns = {"b+", "a+"};
+  const xb::simple_type reordered(xb::qname(tns, "A"),
+                                  xb::simple_type_variety::atomic,
+                                  xb::qname(xs, "string"), facets);
+  CHECK_FALSE(a.same_definition(reordered));
+
+  xb::facet_set collapse;
+  collapse.whitespace = xb::whitespace_mode::collapse;
+  const xb::simple_type with_whitespace(xb::qname(tns, "A"),
+                                        xb::simple_type_variety::atomic,
+                                        xb::qname(xs, "string"), collapse);
+  CHECK_FALSE(a.same_definition(with_whitespace));
+}
+
+TEST_CASE("simple_type: set_name changes only the name", "[simple_type]") {
+  xb::simple_type a(xb::qname(tns, "A"), xb::simple_type_variety::atomic,
+                    xb::qname(xs, "int"), {}, std::nullopt, {},
+                    {{"$value > 0"}});
+  a.set_doc_annotation(xb::annotation{"text"});
+  const auto before = a;
+  a.set_name(xb::qname(tns, "B"));
+  CHECK(a.name() == xb::qname(tns, "B"));
+  CHECK(a.same_definition(before));
+  CHECK(a.doc_annotation() == before.doc_annotation());
 }

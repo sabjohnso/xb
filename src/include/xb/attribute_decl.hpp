@@ -54,6 +54,24 @@ namespace xb {
     std::optional<std::string> default_value;
     std::optional<std::string> fixed_value;
 
+    /// True when the schema has use="prohibited" for the attribute.  The
+    /// schema parser sets this field.
+    bool prohibited = false;
+    /// True when the use is a reference (ref="...") to a global attribute.
+    /// Then `name` is the name of the global attribute, and `type_name` is
+    /// empty: the type is in the global declaration.
+    bool is_reference = false;
+
+    /// True when the use has no type name and is not required.  The code
+    /// generator skips such a use.  The use can be a prohibited attribute,
+    /// a reference to a global attribute, or an attribute with the type
+    /// xs:anySimpleType.
+    bool
+    is_untyped_and_optional() const {
+      return type_name.local_name().empty() &&
+             type_name.namespace_uri().empty() && !required;
+    }
+
     bool
     operator==(const attribute_use&) const = default;
   };

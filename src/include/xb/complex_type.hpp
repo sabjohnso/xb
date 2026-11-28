@@ -108,15 +108,26 @@ namespace xb {
       doc_annotation_ = std::move(a);
     }
 
+    void
+    set_name(qname name) {
+      name_ = std::move(name);
+    }
+
+    /// True when `other` has the same definition and the name is the only
+    /// possible difference.
     bool
-    operator==(const complex_type& other) const {
-      return name_ == other.name_ && abstract_ == other.abstract_ &&
-             mixed_ == other.mixed_ && content_ == other.content_ &&
-             attributes_ == other.attributes_ &&
+    same_definition(const complex_type& other) const {
+      return abstract_ == other.abstract_ && mixed_ == other.mixed_ &&
+             content_ == other.content_ && attributes_ == other.attributes_ &&
              attribute_group_refs_ == other.attribute_group_refs_ &&
              attribute_wildcard_ == other.attribute_wildcard_ &&
              open_content_ == other.open_content_ &&
              assertions_ == other.assertions_;
+    }
+
+    bool
+    operator==(const complex_type& other) const {
+      return name_ == other.name_ && same_definition(other);
     }
   };
 

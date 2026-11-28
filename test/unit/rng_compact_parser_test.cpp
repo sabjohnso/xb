@@ -717,6 +717,56 @@ TEST_CASE("rnc: equivalent to simple XML schema", "[rng_compact_parser]") {
   CHECK(found_addr_book);
 }
 
+// == NCName: the rule of XML Namespaces ======================================
+//
+// The compact syntax uses the NCName of XML Namespaces (RELAX NG compact
+// syntax, 4.2).  A name can have non-ASCII letters, and the lexer uses the
+// same rule as the validator (src/lib/xml_names.hpp).
+
+namespace {
+
+  // The local name of the element of the first define that has one.
+  std::string
+  first_element_name(const std::string& source) {
+    rng_compact_parser p;
+    auto pat = p.parse(source);
+    REQUIRE(pat.holds<grammar_pattern>());
+    for (auto& d : pat.get<grammar_pattern>().defines) {
+      if (d.body && d.body->holds<element_pattern>()) {
+        auto& e = d.body->get<element_pattern>();
+        if (e.name.holds<specific_name>()) {
+          return e.name.get<specific_name>().local_name;
+        }
+      }
+    }
+    return {};
+  }
+
+} // namespace
+
+TEST_CASE("rnc: an element name can have non-ASCII letters",
+          "[rng_compact_parser]") {
+  CHECK(first_element_name("start = element gr\xC3\xB6\xC3\x9F"
+                           "e { text }") == "gr\xC3\xB6\xC3\x9F"
+                                            "e");
+  CHECK(first_element_name("start = element \xC3\xA9t\xC3\xA9 { text }") ==
+        "\xC3\xA9t\xC3\xA9");
+}
+
+TEST_CASE("rnc: a character that is not an NCName character is an error",
+          "[rng_compact_parser]") {
+  rng_compact_parser p;
+  // U+00D7 (the multiplication sign) is not a name character.
+  CHECK_THROWS_AS(p.parse("start = element a\xC3\x97"
+                          "b { text }"),
+                  std::runtime_error);
+  // A name does not start with a digit, and a byte that is not UTF-8 is not
+  // a name character.
+  CHECK_THROWS_AS(p.parse("start = element 1a { text }"), std::runtime_error);
+  CHECK_THROWS_AS(p.parse("start = element a\xFF { text }"),
+                  std::runtime_error);
+}
+
 // == Annotation block with apostrophe in comment ============================
 
 TEST_CASE("rnc: apostrophe in comment inside annotation block",

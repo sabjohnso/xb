@@ -121,7 +121,7 @@ target_compile_features(xb_schema_set_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_schema_set_test TARGET xb_schema_set_test)
 
 add_executable(xb_schema_parser_test schema_parser_test.cpp)
-target_link_libraries(xb_schema_parser_test PRIVATE Catch2::Catch2WithMain xb::library)
+target_link_libraries(xb_schema_parser_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_schema_parser_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 target_compile_definitions(xb_schema_parser_test PRIVATE
   XB_SCHEMA_DIR=${PROJECT_SOURCE_DIR}/schema)

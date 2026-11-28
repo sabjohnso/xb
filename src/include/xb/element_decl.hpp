@@ -83,6 +83,11 @@ namespace xb {
     }
 
     void
+    set_type_name(qname type_name) {
+      type_name_ = std::move(type_name);
+    }
+
+    void
     set_doc_annotation(xb::annotation a) {
       doc_annotation_ = std::move(a);
     }

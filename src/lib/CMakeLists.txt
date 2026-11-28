@@ -65,7 +65,8 @@ add_library(xb_objects OBJECT
   xsd_writer.cpp
   json_codegen.cpp
   code_formatter.cpp
-  validation/content_model.cpp)
+  validation/content_model.cpp
+  xml_names.cpp)
 
 # Include paths are set directly (mirroring xb_header's BUILD_INTERFACE
 # paths) rather than via target_link_libraries(xb::header) to keep this

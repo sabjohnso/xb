@@ -11,6 +11,19 @@ namespace xb {
     const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
     const std::string xsd_dt = "http://www.w3.org/2001/XMLSchema-datatypes";
 
+    // One XSD regular expression for the patterns of one restriction step.
+    // The patterns are alternatives: one pattern gives itself.  Several
+    // patterns give "(p1)|(p2)|...", with a branch for each pattern.
+    std::string
+    alternative_patterns(const std::vector<std::string>& patterns) {
+      std::string joined;
+      for (const auto& pattern : patterns) {
+        if (!joined.empty()) joined += "|";
+        joined += patterns.size() == 1 ? pattern : "(" + pattern + ")";
+      }
+      return joined;
+    }
+
     struct translator {
       const schema_set& schemas;
       std::vector<rng::define> defines;
@@ -344,8 +357,9 @@ namespace xb {
           // Atomic type with possible facets
           std::vector<rng::data_param> params;
           auto& f = st.facets();
-          if (f.pattern)
-            params.push_back(rng::data_param{"pattern", *f.pattern});
+          if (!f.patterns.empty())
+            params.push_back(
+                rng::data_param{"pattern", alternative_patterns(f.patterns)});
           if (f.min_inclusive)
             params.push_back(rng::data_param{"minInclusive", *f.min_inclusive});
           if (f.max_inclusive)

@@ -3815,7 +3815,7 @@ TEST_CASE("simple type with pattern facet generates regex_match check",
   s.set_target_namespace("http://example.com/test");
 
   facet_set facets;
-  facets.pattern = "[A-Z]{3}";
+  facets.patterns = {"[A-Z]{3}"};
 
   s.add_simple_type(simple_type(qname{"http://example.com/test", "CurrCode"},
                                 simple_type_variety::atomic,
@@ -3838,7 +3838,7 @@ TEST_CASE("non-string type with pattern uses xb::format", "[codegen][facet]") {
   s.set_target_namespace("http://example.com/test");
 
   facet_set facets;
-  facets.pattern = "[0-9]+";
+  facets.patterns = {"[0-9]+"};
 
   s.add_simple_type(simple_type(qname{"http://example.com/test", "DigitsOnly"},
                                 simple_type_variety::atomic,
@@ -3857,13 +3857,61 @@ TEST_CASE("non-string type with pattern uses xb::format", "[codegen][facet]") {
         std::string::npos);
 }
 
+TEST_CASE("several patterns of one step generate one check with an or",
+          "[codegen][facet]") {
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  facet_set facets;
+  facets.patterns = {"[A-Z]{3}", "[0-9]+"};
+
+  s.add_simple_type(simple_type(qname{"http://example.com/test", "Either"},
+                                simple_type_variety::atomic,
+                                qname{xs_ns, "string"}, facets));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+
+  codegen gen(ss, types);
+  auto files = gen.generate();
+
+  auto* fn = find_function(files[0], "validate_either");
+  REQUIRE(fn != nullptr);
+  CHECK(fn->body.find("(std::regex_match(value, std::regex(\"^[A-Z]{3}$\")) "
+                      "|| std::regex_match(value, std::regex(\"^[0-9]+$\")))") !=
+        std::string::npos);
+}
+
+TEST_CASE("a single pattern generates no parentheses", "[codegen][facet]") {
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  facet_set facets;
+  facets.patterns = {"[A-Z]{3}"};
+
+  s.add_simple_type(simple_type(qname{"http://example.com/test", "One"},
+                                simple_type_variety::atomic,
+                                qname{xs_ns, "string"}, facets));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+
+  codegen gen(ss, types);
+  auto files = gen.generate();
+
+  auto* fn = find_function(files[0], "validate_one");
+  REQUIRE(fn != nullptr);
+  CHECK(fn->body ==
+        "  return std::regex_match(value, std::regex(\"^[A-Z]{3}$\"));\n");
+}
+
 TEST_CASE("pattern facet adds regex include to generated file",
           "[codegen][facet]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
 
   facet_set facets;
-  facets.pattern = "[A-Z]+";
+  facets.patterns = {"[A-Z]+"};
 
   s.add_simple_type(simple_type(qname{"http://example.com/test", "UpperOnly"},
                                 simple_type_variety::atomic,
@@ -3892,7 +3940,7 @@ TEST_CASE("pattern facet emits RE2 calls when validation_engine is re2",
   s.set_target_namespace("http://example.com/test");
 
   facet_set facets;
-  facets.pattern = "[A-Z]+";
+  facets.patterns = {"[A-Z]+"};
 
   s.add_simple_type(simple_type(qname{"http://example.com/test", "UpperOnly"},
                                 simple_type_variety::atomic,
@@ -3943,7 +3991,7 @@ TEST_CASE("translate_xsd_pattern_for_re2 maps XSD escapes to RE2-friendly form",
   s.set_target_namespace("http://example.com/test");
 
   facet_set facets;
-  facets.pattern = R"(\i\c*)"; // legitimate XSD pattern for an XML name
+  facets.patterns = {R"(\i\c*)"}; // legitimate XSD pattern for an XML name
 
   s.add_simple_type(simple_type(qname{"http://example.com/test", "Name"},
                                 simple_type_variety::atomic,
@@ -4774,6 +4822,195 @@ TEST_CASE("mixed content read function handles text and element nodes",
   CHECK(fn->body.find("characters") != std::string::npos);
   // Read function should handle element dispatching
   CHECK(fn->body.find("start_element") != std::string::npos);
+}
+
+namespace {
+
+  // A type whose content model is a top choice of two elements.  When
+  // `repeat` is true, the compositor is the only particle of a sequence,
+  // with the occurrence 0 to unbounded: this is how the schema parser keeps
+  // the occurrence of a top compositor.
+  schema
+  schema_with_top_choice(bool mixed, bool repeat) {
+    schema s;
+    s.set_target_namespace("http://example.com/test");
+
+    std::vector<particle> particles;
+    particles.emplace_back(element_decl(
+        qname{"http://example.com/test", "bold"}, qname{xs_ns, "string"}));
+    particles.emplace_back(element_decl(
+        qname{"http://example.com/test", "count"}, qname{xs_ns, "int"}));
+    model_group choice(compositor_kind::choice, std::move(particles));
+
+    std::optional<model_group> top;
+    if (repeat) {
+      model_group wrapper(compositor_kind::sequence);
+      wrapper.add_particle(
+          particle(std::make_unique<model_group>(std::move(choice)),
+                   occurrence{0, unbounded}));
+      top = std::move(wrapper);
+    } else {
+      top = std::move(choice);
+    }
+    content_type ct(mixed ? content_kind::mixed : content_kind::element_only,
+                    complex_content(qname{}, derivation_method::restriction,
+                                    std::move(top)));
+    s.add_complex_type(complex_type(qname{"http://example.com/test", "T"},
+                                    false, mixed, std::move(ct)));
+    return s;
+  }
+
+  cpp_file
+  generate_one(schema s) {
+    auto ss = make_schema_set(std::move(s));
+    auto types = default_types();
+    codegen gen(ss, types);
+    auto files = gen.generate();
+    return std::move(files.at(0));
+  }
+
+} // namespace
+
+// Mixed content is a list of items already.  A repeating top compositor
+// generates the same code as the compositor without the occurrence.
+TEST_CASE("mixed content with a repeating top choice keeps its elements",
+          "[codegen][mixed]") {
+  const auto plain = generate_one(schema_with_top_choice(true, false));
+  const auto repeated = generate_one(schema_with_top_choice(true, true));
+
+  auto* plain_struct = find_struct(plain, "t");
+  auto* repeated_struct = find_struct(repeated, "t");
+  REQUIRE(plain_struct != nullptr);
+  REQUIRE(repeated_struct != nullptr);
+  auto* plain_field = find_field(*plain_struct, "content");
+  auto* repeated_field = find_field(*repeated_struct, "content");
+  REQUIRE(plain_field != nullptr);
+  REQUIRE(repeated_field != nullptr);
+  CHECK(repeated_field->type == plain_field->type);
+  // The variant has the type of each element, not only std::string.
+  CHECK(repeated_field->type != "std::vector<std::variant<std::string>>");
+
+  for (const std::string name : {"read_t", "write_t"}) {
+    CAPTURE(name);
+    auto* plain_fn = find_function(plain, name);
+    auto* repeated_fn = find_function(repeated, name);
+    REQUIRE(plain_fn != nullptr);
+    REQUIRE(repeated_fn != nullptr);
+    CHECK(repeated_fn->body == plain_fn->body);
+  }
+}
+
+// In element-only content the occurrence of the top compositor decides the
+// type of the field.
+TEST_CASE("element content with a repeating top choice has a vector field",
+          "[codegen][occurrence]") {
+  const auto plain = generate_one(schema_with_top_choice(false, false));
+  const auto repeated = generate_one(schema_with_top_choice(false, true));
+
+  auto* plain_struct = find_struct(plain, "t");
+  auto* repeated_struct = find_struct(repeated, "t");
+  REQUIRE(plain_struct != nullptr);
+  REQUIRE(repeated_struct != nullptr);
+  auto* plain_field = find_field(*plain_struct, "choice");
+  auto* repeated_field = find_field(*repeated_struct, "choice");
+  REQUIRE(plain_field != nullptr);
+  REQUIRE(repeated_field != nullptr);
+  CHECK(plain_field->type.find("std::vector") == std::string::npos);
+  CHECK(repeated_field->type.find("std::vector") != std::string::npos);
+}
+
+namespace {
+
+  // The same as schema_with_top_choice for any kind of compositor, with an
+  // optional wildcard as a third particle.
+  schema
+  schema_with_top_group(compositor_kind kind, bool mixed, bool repeat,
+                        bool with_wildcard) {
+    schema s;
+    s.set_target_namespace("http://example.com/test");
+
+    std::vector<particle> particles;
+    particles.emplace_back(element_decl(
+        qname{"http://example.com/test", "bold"}, qname{xs_ns, "string"}));
+    particles.emplace_back(element_decl(
+        qname{"http://example.com/test", "count"}, qname{xs_ns, "int"}));
+    if (with_wildcard) { particles.emplace_back(wildcard{}, occurrence{}); }
+    model_group group(kind, std::move(particles));
+
+    std::optional<model_group> top;
+    if (repeat) {
+      model_group wrapper(compositor_kind::sequence);
+      wrapper.add_particle(
+          particle(std::make_unique<model_group>(std::move(group)),
+                   occurrence{0, unbounded}));
+      top = std::move(wrapper);
+    } else {
+      top = std::move(group);
+    }
+    content_type ct(mixed ? content_kind::mixed : content_kind::element_only,
+                    complex_content(qname{}, derivation_method::restriction,
+                                    std::move(top)));
+    s.add_complex_type(complex_type(qname{"http://example.com/test", "T"},
+                                    false, mixed, std::move(ct)));
+    return s;
+  }
+
+  std::string
+  struct_fields(const cpp_file& file) {
+    const auto* st = find_struct(file, "t");
+    std::string text;
+    if (st != nullptr) {
+      for (const auto& f : st->fields) {
+        text += f.type + " " + f.name + ";";
+      }
+    }
+    return text;
+  }
+
+} // namespace
+
+// Characterization: a repeating top sequence or all gives the same code as
+// the plain compositor in mixed content, and a vector in element-only
+// content.  The wildcard is a particle of the compositor in both.
+TEST_CASE("a repeating top sequence or all in mixed content is the plain "
+          "compositor",
+          "[codegen][mixed][occurrence]") {
+  for (const auto kind : {compositor_kind::sequence, compositor_kind::all}) {
+    for (const bool wildcard : {false, true}) {
+      CAPTURE(kind, wildcard);
+      const auto plain =
+          generate_one(schema_with_top_group(kind, true, false, wildcard));
+      const auto repeated =
+          generate_one(schema_with_top_group(kind, true, true, wildcard));
+      CHECK(struct_fields(repeated) == struct_fields(plain));
+      for (const std::string name : {"read_t", "write_t"}) {
+        CAPTURE(name);
+        auto* plain_fn = find_function(plain, name);
+        auto* repeated_fn = find_function(repeated, name);
+        REQUIRE(plain_fn != nullptr);
+        REQUIRE(repeated_fn != nullptr);
+        CHECK(repeated_fn->body == plain_fn->body);
+      }
+    }
+  }
+}
+
+TEST_CASE("a repeating top sequence or all in element content has a vector",
+          "[codegen][occurrence]") {
+  for (const auto kind : {compositor_kind::sequence, compositor_kind::all}) {
+    for (const bool wildcard : {false, true}) {
+      CAPTURE(kind, wildcard);
+      const auto plain =
+          generate_one(schema_with_top_group(kind, false, false, wildcard));
+      const auto repeated =
+          generate_one(schema_with_top_group(kind, false, true, wildcard));
+      // The elements of a wildcard are a vector in the plain compositor too.
+      CHECK((wildcard ||
+             struct_fields(plain).find("std::vector<") == std::string::npos));
+      CHECK(struct_fields(repeated).find("std::vector<") != std::string::npos);
+      CHECK(struct_fields(repeated) != struct_fields(plain));
+    }
+  }
 }
 
 TEST_CASE("custom file suffixes in split mode", "[codegen]") {

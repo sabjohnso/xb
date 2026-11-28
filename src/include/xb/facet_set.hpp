@@ -1,5 +1,18 @@
 #pragma once
 
+// The facets of one restriction step of a simple type.
+//
+// Laws (XSD 1.1 Part 2, 4.3.4.3 and 4.3.6):
+//   - The patterns of one step are alternatives: a value is valid when it
+//     matches at least one of them.  An empty list has no pattern facet.
+//   - The patterns of different steps are conjunctive: the value must
+//     satisfy the patterns of every step.  (Each step has its own
+//     facet_set, so this law is a law of the type chain.)
+//   - A whitespace facet can keep or strengthen the whitespace rule of the
+//     base type.  It never weakens the rule.
+
+#include <xb/whitespace_mode.hpp>
+
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -9,7 +22,7 @@ namespace xb {
 
   struct facet_set {
     std::vector<std::string> enumeration;
-    std::optional<std::string> pattern;
+    std::vector<std::string> patterns;
     std::optional<std::string> min_inclusive;
     std::optional<std::string> max_inclusive;
     std::optional<std::string> min_exclusive;
@@ -19,6 +32,7 @@ namespace xb {
     std::optional<std::size_t> max_length;
     std::optional<std::size_t> total_digits;
     std::optional<std::size_t> fraction_digits;
+    std::optional<whitespace_mode> whitespace;
 
     bool
     operator==(const facet_set&) const = default;

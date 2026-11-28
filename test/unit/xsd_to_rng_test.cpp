@@ -368,6 +368,37 @@ TEST_CASE("xsd_to_rng: named simple type → data_pattern", "[xsd_to_rng]") {
   CHECK(dp.params.size() == 2);
 }
 
+// The patterns of one step are alternatives.  RELAX NG has no list of
+// alternatives in the params of one data pattern: the alternatives are one
+// pattern, an XSD regular expression with a branch for each alternative.
+TEST_CASE("xsd_to_rng: patterns of one step become one pattern param",
+          "[xsd_to_rng]") {
+  schema s;
+  s.set_target_namespace(tns);
+
+  facet_set one;
+  one.patterns = {"[a-z]+"};
+  s.add_simple_type(simple_type(qname(tns, "one"), simple_type_variety::atomic,
+                                qname(xs, "string"), std::move(one)));
+  facet_set two;
+  two.patterns = {"[a-z]+", "[0-9]+"};
+  s.add_simple_type(simple_type(qname(tns, "two"), simple_type_variety::atomic,
+                                qname(xs, "string"), std::move(two)));
+  auto ss = make_ss(std::move(s));
+  auto result = xsd_to_rng(ss);
+
+  auto& g = result.get<grammar_pattern>();
+  REQUIRE(g.defines.size() == 2);
+  auto& one_params = g.defines[0].body->get<data_pattern>().params;
+  REQUIRE(one_params.size() == 1);
+  CHECK(one_params[0].name == "pattern");
+  CHECK(one_params[0].value == "[a-z]+");
+  auto& two_params = g.defines[1].body->get<data_pattern>().params;
+  REQUIRE(two_params.size() == 1);
+  CHECK(two_params[0].name == "pattern");
+  CHECK(two_params[0].value == "([a-z]+)|([0-9]+)");
+}
+
 // ---------------------------------------------------------------------------
 // Step 12: Enumeration facets → choice of value_patterns
 // ---------------------------------------------------------------------------

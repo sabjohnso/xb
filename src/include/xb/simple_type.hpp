@@ -81,6 +81,23 @@ namespace xb {
       doc_annotation_ = std::move(a);
     }
 
+    void
+    set_name(qname name) {
+      name_ = std::move(name);
+    }
+
+    /// True when `other` has the same definition and the name (and the
+    /// documentation) is the only possible difference.
+    bool
+    same_definition(const simple_type& other) const {
+      return variety_ == other.variety_ &&
+             base_type_name_ == other.base_type_name_ &&
+             facets_ == other.facets_ &&
+             item_type_name_ == other.item_type_name_ &&
+             member_type_names_ == other.member_type_names_ &&
+             assertions_ == other.assertions_;
+    }
+
     bool
     operator==(const simple_type&) const = default;
   };

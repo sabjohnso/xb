@@ -1,5 +1,7 @@
 #include <xb/rng_compact_parser.hpp>
 
+#include "xml_names.hpp"
+
 #include <cctype>
 #include <stdexcept>
 #include <unordered_map>
@@ -90,15 +92,30 @@ namespace xb {
     // Lexer
     // -----------------------------------------------------------------------
 
+    // The compact syntax uses the NCName of XML Namespaces (RELAX NG compact
+    // syntax, 4.2), the same rule as the validator (xml_names.hpp).  The
+    // lexer takes a run of bytes that can be in a name: the ASCII name
+    // characters and each byte of a UTF-8 sequence.  Then is_ncname() decides
+    // on the whole run.
+    bool
+    is_ascii_letter(char c) {
+      return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+
+    bool
+    is_non_ascii(char c) {
+      return static_cast<unsigned char>(c) >= 0x80;
+    }
+
     bool
     is_ncname_start(char c) {
-      return std::isalpha(static_cast<unsigned char>(c)) || c == '_';
+      return is_ascii_letter(c) || c == '_' || is_non_ascii(c);
     }
 
     bool
     is_ncname_char(char c) {
-      return std::isalnum(static_cast<unsigned char>(c)) || c == '_' ||
-             c == '-' || c == '.';
+      return is_ncname_start(c) || (c >= '0' && c <= '9') || c == '-' ||
+             c == '.';
     }
 
     class lexer {
@@ -272,12 +289,24 @@ namespace xb {
         if (pos_ < src_.size()) ++pos_; // consume closing quote
       }
 
-      token
-      read_ncname_as_identifier() {
+      // The run of name bytes at the position, as an NCName.
+      // @throws std::runtime_error when the run is not an NCName.
+      std::string
+      read_ncname_run() {
         std::string name;
         while (pos_ < src_.size() && is_ncname_char(src_[pos_])) {
           name += src_[pos_++];
         }
+        if (name.empty() || is_ncname(name)) {
+          return name;
+        } else {
+          throw std::runtime_error("not a valid NCName: '" + name + "'");
+        }
+      }
+
+      token
+      read_ncname_as_identifier() {
+        const std::string name = read_ncname_run();
         if (name.empty())
           throw std::runtime_error("expected identifier after '\\'");
         return {token_kind::identifier, name};
@@ -285,10 +314,7 @@ namespace xb {
 
       token
       read_name_or_keyword() {
-        std::string name;
-        while (pos_ < src_.size() && is_ncname_char(src_[pos_])) {
-          name += src_[pos_++];
-        }
+        const std::string name = read_ncname_run();
 
         // Check for colon → CName or nsName
         if (pos_ < src_.size() && src_[pos_] == ':') {
@@ -301,10 +327,7 @@ namespace xb {
           }
           if (pos_ < src_.size() && is_ncname_start(src_[pos_])) {
             // CName: prefix:localName
-            std::string local;
-            while (pos_ < src_.size() && is_ncname_char(src_[pos_])) {
-              local += src_[pos_++];
-            }
+            const std::string local = read_ncname_run();
             return {token_kind::cname, name + ":" + local};
           }
           // Not a CName or nsName, backtrack

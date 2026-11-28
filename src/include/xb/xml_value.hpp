@@ -10,6 +10,7 @@
 #include <xb/year_month_duration.hpp>
 
 #include <xb/qname.hpp>
+#include <xb/whitespace_mode.hpp>
 #include <xb/xml_reader.hpp>
 
 #include <cstddef>
@@ -75,9 +76,7 @@ namespace xb {
   std::string
   format(const std::vector<std::byte>& value);
 
-  // Whitespace modes (per XSD type)
-  enum class whitespace_mode { preserve, replace, collapse };
-
+  // Whitespace modes (per XSD type): see whitespace_mode.hpp.
   std::string
   apply_whitespace(std::string_view text, whitespace_mode mode);
 

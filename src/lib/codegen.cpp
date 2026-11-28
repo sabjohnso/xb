@@ -792,6 +792,23 @@ namespace xb {
                                      resolver);
     }
 
+    // The particles that the generator reads for the content of a mixed
+    // type.  The schema parser keeps the occurrence of the top compositor
+    // of a complex type: a compositor with an occurrence other than 1 to 1
+    // is the only particle of a sequence.  Mixed content is a list of items
+    // already, so the occurrence adds nothing: the particles are the
+    // particles of that compositor.
+    const std::vector<particle>&
+    mixed_content_particles(const model_group& content_model) {
+      const auto& particles = content_model.particles();
+      if (particles.size() == 1 && !(particles[0].occurs == occurrence{})) {
+        const auto* inner =
+            std::get_if<std::unique_ptr<model_group>>(&particles[0].term);
+        if (inner != nullptr) { return (*inner)->particles(); }
+      }
+      return particles;
+    }
+
     bool
     has_wildcard_particle(const complex_content& cc) {
       if (!cc.content_model.has_value()) return false;
@@ -943,7 +960,7 @@ namespace xb {
           if (cc->content_model.has_value()) {
             // Collect child element types for the variant
             std::string variant = "std::vector<std::variant<std::string";
-            for (const auto& p : cc->content_model->particles()) {
+            for (const auto& p : mixed_content_particles(*cc->content_model)) {
               std::visit(
                   [&](const auto& term) {
                     using T = std::decay_t<decltype(term)>;
@@ -2630,7 +2647,7 @@ namespace xb {
             body += "      if constexpr (std::is_same_v<T, std::string>) {\n";
             body += "        writer.characters(v);\n";
             body += "      }\n";
-            for (const auto& p : cc->content_model->particles()) {
+            for (const auto& p : mixed_content_particles(*cc->content_model)) {
               std::visit(
                   [&](const auto& term) {
                     using TermT = std::decay_t<decltype(term)>;
@@ -3467,7 +3484,7 @@ namespace xb {
                     "xb::xml_node_type::start_element) continue;\n";
             // Only declare name variable if there are element particles
             bool has_elem_particles = false;
-            for (const auto& p : cc->content_model->particles()) {
+            for (const auto& p : mixed_content_particles(*cc->content_model)) {
               if (std::holds_alternative<element_decl>(p.term)) {
                 has_elem_particles = true;
                 break;
@@ -3475,7 +3492,7 @@ namespace xb {
             }
             if (has_elem_particles) body += "    auto& name = reader.name();\n";
             bool first = true;
-            for (const auto& p : cc->content_model->particles()) {
+            for (const auto& p : mixed_content_particles(*cc->content_model)) {
               std::visit(
                   [&](const auto& term) {
                     using TermT = std::decay_t<decltype(term)>;
@@ -3581,7 +3598,7 @@ namespace xb {
       return f.min_inclusive.has_value() || f.max_inclusive.has_value() ||
              f.min_exclusive.has_value() || f.max_exclusive.has_value() ||
              f.length.has_value() || f.min_length.has_value() ||
-             f.max_length.has_value() || f.pattern.has_value();
+             f.max_length.has_value() || !f.patterns.empty();
     }
 
     // Generate C++ boolean expressions for facet checks.
@@ -3631,6 +3648,51 @@ namespace xb {
       return out;
     }
 
+    // The C++ expression that is true when the text matches one pattern.
+    std::string
+    pattern_check(const std::string& raw_pat, const std::string& format_expr,
+                  validation_engine engine) {
+      std::string emit_pat;
+      if (engine == validation_engine::re2) {
+        emit_pat = translate_xsd_pattern_for_re2(raw_pat);
+      } else {
+        emit_pat = raw_pat;
+      }
+      // Escape backslashes for C++ string literal (XSD patterns use \d,
+      // \s etc. which must become \\d, \\s in C++)
+      std::string esc_pat;
+      for (char c : emit_pat) {
+        if (c == '\\')
+          esc_pat += "\\\\";
+        else if (c == '"')
+          esc_pat += "\\\"";
+        else
+          esc_pat += c;
+      }
+      if (engine == validation_engine::re2) {
+        return "re2::RE2::FullMatch(" + format_expr + ", \"" + esc_pat + "\")";
+      } else {
+        return "std::regex_match(" + format_expr + ", std::regex(\"^" +
+               esc_pat + "$\"))";
+      }
+    }
+
+    // The C++ expression that is true when the text matches at least one of
+    // the patterns of one restriction step (XSD 1.1 Part 2, 4.3.4.3).  One
+    // pattern gives its check as it is.  Several patterns give their checks
+    // joined with "||" in parentheses.
+    std::string
+    any_pattern_check(const std::vector<std::string>& patterns,
+                      const std::string& format_expr,
+                      validation_engine engine) {
+      std::string joined;
+      for (const auto& pattern : patterns) {
+        if (!joined.empty()) joined += " || ";
+        joined += pattern_check(pattern, format_expr, engine);
+      }
+      return patterns.size() == 1 ? joined : "(" + joined + ")";
+    }
+
     std::vector<std::string>
     generate_facet_checks(
         const facet_set& facets, const std::string& value_expr,
@@ -3677,34 +3739,11 @@ namespace xb {
         checks.push_back(size_expr() +
                          " <= " + std::to_string(facets.max_length.value()));
 
-      if (facets.pattern.has_value()) {
+      if (!facets.patterns.empty()) {
         std::string format_expr =
             is_string ? value_expr : "xb::format(" + value_expr + ")";
-        std::string raw_pat = facets.pattern.value();
-        std::string emit_pat;
-        if (engine == validation_engine::re2) {
-          emit_pat = translate_xsd_pattern_for_re2(raw_pat);
-        } else {
-          emit_pat = raw_pat;
-        }
-        // Escape backslashes for C++ string literal (XSD patterns use \d,
-        // \s etc. which must become \\d, \\s in C++)
-        std::string esc_pat;
-        for (char c : emit_pat) {
-          if (c == '\\')
-            esc_pat += "\\\\";
-          else if (c == '"')
-            esc_pat += "\\\"";
-          else
-            esc_pat += c;
-        }
-        if (engine == validation_engine::re2) {
-          checks.push_back("re2::RE2::FullMatch(" + format_expr + ", \"" +
-                           esc_pat + "\")");
-        } else {
-          checks.push_back("std::regex_match(" + format_expr +
-                           ", std::regex(\"^" + esc_pat + "$\"))");
-        }
+        checks.push_back(
+            any_pattern_check(facets.patterns, format_expr, engine));
       }
 
       return checks;

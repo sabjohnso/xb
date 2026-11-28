@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 using namespace xb;
 
@@ -564,7 +565,7 @@ TEST_CASE("generate from simple type with pattern facet compiles",
   std::string xs = "http://www.w3.org/2001/XMLSchema";
 
   facet_set facets;
-  facets.pattern = "[A-Z]{3}";
+  facets.patterns = {"[A-Z]{3}"};
 
   s.add_simple_type(simple_type(qname{"http://example.com/facet", "CurrCode"},
                                 simple_type_variety::atomic,
@@ -613,6 +614,86 @@ TEST_CASE("generate from complex type with cardinality constraints compiles",
 
   REQUIRE(files.size() == 1);
   CHECK(compile_generated_files(files, "cardinality_compile"));
+}
+
+// The schema parser keeps the occurrence of a top compositor as a sequence
+// with the compositor as its only particle.  The generated code of that
+// shape must compile.
+namespace {
+
+  // Generate the type T whose content is one compositor of two elements
+  // (and a wildcard on request), with the occurrence 0 to unbounded when
+  // `repeat` is true, and compile the code.
+  bool
+  top_compositor_compiles(const std::string& name, compositor_kind kind,
+                          content_kind content, bool with_wildcard,
+                          bool repeat) {
+    schema s;
+    s.set_target_namespace("http://example.com/repeat");
+    const std::string xs = "http://www.w3.org/2001/XMLSchema";
+
+    std::vector<particle> particles;
+    particles.emplace_back(element_decl(qname{"http://example.com/repeat", "a"},
+                                        qname{xs, "string"}));
+    particles.emplace_back(element_decl(qname{"http://example.com/repeat", "b"},
+                                        qname{xs, "int"}));
+    if (with_wildcard) { particles.emplace_back(wildcard{}, occurrence{}); }
+    model_group group(kind, std::move(particles));
+
+    std::optional<model_group> top;
+    if (repeat) {
+      model_group wrapper(compositor_kind::sequence);
+      wrapper.add_particle(
+          particle(std::make_unique<model_group>(std::move(group)),
+                   occurrence{0, unbounded}));
+      top = std::move(wrapper);
+    } else {
+      top = std::move(group);
+    }
+    content_type ct(content,
+                    complex_content(qname{}, derivation_method::restriction,
+                                    std::move(top)));
+    s.add_complex_type(complex_type(qname{"http://example.com/repeat", "T"},
+                                    false, content == content_kind::mixed,
+                                    std::move(ct)));
+
+    schema_set ss;
+    ss.add(std::move(s));
+    ss.resolve();
+
+    auto types = type_map::defaults();
+    codegen gen(ss, types);
+    auto files = gen.generate();
+    return files.size() == 1 && compile_generated_files(files, name);
+  }
+
+} // namespace
+
+TEST_CASE("generate from a plain top compositor compiles",
+          "[codegen][compile][occurrence]") {
+  CHECK(top_compositor_compiles("plain_sequence", compositor_kind::sequence,
+                                content_kind::element_only, false, false));
+  CHECK(top_compositor_compiles("plain_all_wildcard", compositor_kind::all,
+                                content_kind::element_only, true, false));
+  CHECK(top_compositor_compiles("plain_choice", compositor_kind::choice,
+                                content_kind::element_only, false, false));
+}
+
+TEST_CASE("generate from a repeated top compositor compiles",
+          "[codegen][compile][occurrence]") {
+  CHECK(top_compositor_compiles("repeat_choice", compositor_kind::choice,
+                                content_kind::element_only, false, true));
+}
+
+// Known gap: the generated reader and writer do not handle a repeated
+// sequence or all group (the fields are vectors, and the reader assigns one
+// value).  A nested repeated sequence has the same gap, so it is not new.
+TEST_CASE("generate from a repeated top sequence or all compiles",
+          "[codegen][compile][occurrence][!shouldfail]") {
+  CHECK(top_compositor_compiles("repeat_sequence", compositor_kind::sequence,
+                                content_kind::element_only, false, true));
+  CHECK(top_compositor_compiles("repeat_all_wildcard", compositor_kind::all,
+                                content_kind::element_only, true, true));
 }
 
 TEST_CASE("generate from complex type with simple content facets compiles",
