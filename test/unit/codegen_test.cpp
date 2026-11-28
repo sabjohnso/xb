@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <set>
+#include <stdexcept>
 #include <string>
 
 using namespace xb;
@@ -3829,7 +3830,8 @@ TEST_CASE("simple type with pattern facet generates regex_match check",
 
   auto* fn = find_function(files[0], "validate_curr_code");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("std::regex_match(value, std::regex(\"^[A-Z]{3}$\"))") !=
+  CHECK(fn->body.find("static const std::regex xb_pattern(\"^[A-Z]{3}$\");"
+                      " return std::regex_match(value, xb_pattern);") !=
         std::string::npos);
 }
 
@@ -3852,11 +3854,13 @@ TEST_CASE("non-string type with pattern uses xb::format", "[codegen][facet]") {
 
   auto* fn = find_function(files[0], "validate_digits_only");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find(
-            "std::regex_match(xb::format(value), std::regex(\"^[0-9]+$\"))") !=
-        std::string::npos);
+  CHECK(fn->body.find("static const std::regex xb_pattern(\"^[0-9]+$\");"
+                      " return std::regex_match(xb::format(value), "
+                      "xb_pattern);") != std::string::npos);
 }
 
+// The patterns of one restriction step are alternatives (XSD 1.1 Part 2,
+// 4.3.4.3): the generated check is true when at least one pattern matches.
 TEST_CASE("several patterns of one step generate one check with an or",
           "[codegen][facet]") {
   schema s;
@@ -3877,9 +3881,47 @@ TEST_CASE("several patterns of one step generate one check with an or",
 
   auto* fn = find_function(files[0], "validate_either");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("(std::regex_match(value, std::regex(\"^[A-Z]{3}$\")) "
-                      "|| std::regex_match(value, std::regex(\"^[0-9]+$\")))") !=
-        std::string::npos);
+  const auto& body = fn->body;
+  const auto first =
+      body.find("static const std::regex xb_pattern(\"^[A-Z]{3}$\")");
+  const auto second =
+      body.find("static const std::regex xb_pattern(\"^[0-9]+$\")");
+  REQUIRE(first != std::string::npos);
+  REQUIRE(second != std::string::npos);
+  CHECK(first < second);
+  CHECK(body.find("}() || [&]") != std::string::npos);
+}
+
+TEST_CASE("several patterns of one step generate an or with RE2",
+          "[codegen][facet]") {
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  facet_set facets;
+  facets.patterns = {"[A-Z]{3}", "[0-9]+"};
+
+  s.add_simple_type(simple_type(qname{"http://example.com/test", "Either"},
+                                simple_type_variety::atomic,
+                                qname{xs_ns, "string"}, facets));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+  codegen_options opts;
+  opts.pattern_engine = validation_engine::re2;
+
+  codegen gen(ss, types, opts);
+  auto files = gen.generate();
+
+  auto* fn = find_function(files[0], "validate_either");
+  REQUIRE(fn != nullptr);
+  const auto& body = fn->body;
+  const auto first =
+      body.find("static const re2::RE2 xb_pattern(\"[A-Z]{3}\")");
+  const auto second = body.find("static const re2::RE2 xb_pattern(\"[0-9]+\")");
+  REQUIRE(first != std::string::npos);
+  REQUIRE(second != std::string::npos);
+  CHECK(first < second);
+  CHECK(body.find("}() || [&]") != std::string::npos);
 }
 
 TEST_CASE("a single pattern generates no parentheses", "[codegen][facet]") {
@@ -3901,8 +3943,10 @@ TEST_CASE("a single pattern generates no parentheses", "[codegen][facet]") {
 
   auto* fn = find_function(files[0], "validate_one");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body ==
-        "  return std::regex_match(value, std::regex(\"^[A-Z]{3}$\"));\n");
+  CHECK(fn->body.find("return [&]() { static const std::regex xb_pattern("
+                      "\"^[A-Z]{3}$\"); return std::regex_match(value, "
+                      "xb_pattern); }();") != std::string::npos);
+  CHECK(fn->body.find("||") == std::string::npos);
 }
 
 TEST_CASE("pattern facet adds regex include to generated file",
@@ -3980,7 +4024,7 @@ TEST_CASE("pattern facet emits RE2 calls when validation_engine is re2",
   CHECK_FALSE(has_regex_include);
 }
 
-TEST_CASE("translate_xsd_pattern_for_re2 maps XSD escapes to RE2-friendly form",
+TEST_CASE("the re2 dialect maps XSD escapes to RE2-friendly form",
           "[codegen][facet][security]") {
   // The translator is a private detail of codegen.cpp; here we
   // exercise it indirectly through the codegen pipeline.  An XSD
@@ -4017,11 +4061,140 @@ TEST_CASE("translate_xsd_pattern_for_re2 maps XSD escapes to RE2-friendly form",
     }
   }
   REQUIRE(validate_fn != nullptr);
-  // The translator replaces \i and \c with bracket character classes;
+  // The translator replaces \i and \c with bracket character classes of
+  // the XML 1.0 name characters (with the colon and the non-ASCII ranges);
   // the raw XSD escapes must NOT survive into the emitted code.
   CHECK(validate_fn->body.find("\\\\i") == std::string::npos);
   CHECK(validate_fn->body.find("\\\\c") == std::string::npos);
-  CHECK(validate_fn->body.find("[A-Z_a-z]") != std::string::npos);
+  CHECK(validate_fn->body.find("[\\\\x{3A}\\\\x{41}-\\\\x{5A}") !=
+        std::string::npos);
+  CHECK(validate_fn->body.find("\\\\x{10000}-\\\\x{EFFFF}") !=
+        std::string::npos);
+}
+
+TEST_CASE("generated RE2 pattern: the dot, ^ and $ have the XSD meaning",
+          "[codegen][facet][security]") {
+  // XSD: the dot does not match \n and \r, and ^ and $ are characters.
+  // RE2 reads ^ and $ as anchors, so the translation escapes them.
+  schema s;
+  s.set_target_namespace("http://example.com/test");
+
+  facet_set facets;
+  facets.patterns = {"a.b$"};
+
+  s.add_simple_type(simple_type(qname{"http://example.com/test", "Dot"},
+                                simple_type_variety::atomic,
+                                qname{xs_ns, "string"}, facets));
+
+  auto ss = make_schema_set(std::move(s));
+  auto types = default_types();
+  codegen_options opts;
+  opts.pattern_engine = validation_engine::re2;
+
+  codegen gen(ss, types, opts);
+  auto files = gen.generate();
+
+  const cpp_function* validate_fn = nullptr;
+  for (const auto& ns : files[0].namespaces) {
+    for (const auto& decl : ns.declarations) {
+      if (auto* fn = std::get_if<cpp_function>(&decl)) {
+        if (fn->name.starts_with("validate_")) {
+          validate_fn = fn;
+          break;
+        }
+      }
+    }
+  }
+  REQUIRE(validate_fn != nullptr);
+  // In the C++ text of the code, each backslash of the pattern is doubled.
+  CHECK(validate_fn->body.find("\"a[^\\\\n\\\\r]b\\\\$\"") !=
+        std::string::npos);
+}
+
+// The std::regex engine reads the translation of the pattern too.  The
+// translation gives the dot, ^ and $ their XSD meaning, and \d and \i their
+// classes.  The raw pattern would give the anchors a wrong meaning.
+namespace {
+
+  // The body of the validate function that the generator makes for a string
+  // type with the pattern `pattern`.
+  std::string
+  validate_body_for_pattern(const std::string& pattern,
+                            validation_engine engine) {
+    schema s;
+    s.set_target_namespace("http://example.com/test");
+    facet_set facets;
+    facets.patterns = {pattern};
+    s.add_simple_type(simple_type(qname{"http://example.com/test", "Shaped"},
+                                  simple_type_variety::atomic,
+                                  qname{xs_ns, "string"}, facets));
+    auto ss = make_schema_set(std::move(s));
+    auto types = default_types();
+    codegen_options opts;
+    opts.pattern_engine = engine;
+    codegen gen(ss, types, opts);
+    auto files = gen.generate();
+    const auto* fn = find_function(files[0], "validate_shaped");
+    REQUIRE(fn != nullptr);
+    return fn->body;
+  }
+
+} // namespace
+
+namespace {
+
+  std::size_t
+  count_of(const std::string& text, const std::string& part) {
+    std::size_t count = 0;
+    for (auto at = text.find(part); at != std::string::npos;
+         at = text.find(part, at + part.size())) {
+      ++count;
+    }
+    return count;
+  }
+
+} // namespace
+
+TEST_CASE("generated pattern check: the engine object is a function-local "
+          "static, so that a call does not build it again",
+          "[codegen][facet]") {
+  const std::vector<std::pair<validation_engine, std::string>> engines{
+      {validation_engine::std_regex, "std::regex"},
+      {validation_engine::re2, "re2::RE2"}};
+  for (const auto& [engine, type] : engines) {
+    INFO("engine type " << type);
+    const auto body = validate_body_for_pattern("[a-c]+", engine);
+    // Each construction of the engine object is a static declaration.
+    CHECK(count_of(body, "static const " + type + " xb_pattern(") == 1);
+    CHECK(count_of(body, type + " xb_pattern(") == 1);
+    CHECK(count_of(body, type + "(") == 0);
+  }
+}
+
+TEST_CASE("generated std::regex pattern: the dot, ^ and $ have the XSD meaning",
+          "[codegen][facet][security]") {
+  const auto body =
+      validate_body_for_pattern("a.b$", validation_engine::std_regex);
+  CHECK(body.find("xb_pattern(\"^a[^\\\\n\\\\r]b\\\\$$\")") !=
+        std::string::npos);
+}
+
+TEST_CASE("generated std::regex pattern: \\d is the class of digits",
+          "[codegen][facet][security]") {
+  const auto body =
+      validate_body_for_pattern("\\d+", validation_engine::std_regex);
+  CHECK(body.find("\\\\d") == std::string::npos);
+  CHECK(body.find("xb_pattern(\"^[\\\\x30-\\\\x39]+$\")") != std::string::npos);
+}
+
+TEST_CASE("the generator refuses the subtraction of a character class with "
+          "each engine",
+          "[codegen][facet][security]") {
+  for (const auto engine :
+       {validation_engine::std_regex, validation_engine::re2}) {
+    CHECK_THROWS_AS(validate_body_for_pattern("[a-z-[aeiou]]", engine),
+                    std::invalid_argument);
+  }
 }
 
 // ===== Facet validation: complex type with simple content =====

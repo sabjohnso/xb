@@ -5,6 +5,7 @@
 
 #include "codegen_internal.hpp"
 #include "json_codegen.hpp"
+#include "xsd_pattern.hpp"
 
 #include <algorithm>
 #include <map>
@@ -681,9 +682,7 @@ namespace xb {
                               std::vector<attribute_use>& out) {
         for (const auto& attr : attrs) {
           if (existing.count(attr.name.local_name())) continue;
-          if (attr.type_name.local_name().empty() &&
-              attr.type_name.namespace_uri().empty() && !attr.required)
-            continue;
+          if (attr.is_untyped_and_optional()) continue;
           out.push_back(attr);
           existing.insert(attr.name.local_name());
         }
@@ -726,9 +725,7 @@ namespace xb {
                          const type_resolver& resolver) {
       for (const auto& attr : attrs) {
         // Skip prohibited attributes (empty type, not required)
-        if (attr.type_name.local_name().empty() &&
-            attr.type_name.namespace_uri().empty() && !attr.required)
-          continue;
+        if (attr.is_untyped_and_optional()) continue;
 
         std::string base_type = resolver.resolve(attr.type_name);
         std::string name = resolver.field_name(attr.name.local_name());
@@ -2444,9 +2441,7 @@ namespace xb {
                           const type_resolver& resolver,
                           std::set<std::string> occupied = {}) {
       for (const auto& attr : attrs) {
-        if (attr.type_name.local_name().empty() &&
-            attr.type_name.namespace_uri().empty() && !attr.required)
-          continue;
+        if (attr.is_untyped_and_optional()) continue;
         std::string name = resolver.field_name(attr.name.local_name());
         while (occupied.count(name))
           name += '_';
@@ -3291,9 +3286,7 @@ namespace xb {
                          const type_resolver& resolver,
                          std::set<std::string> occupied = {}) {
       for (const auto& attr : attrs) {
-        if (attr.type_name.local_name().empty() &&
-            attr.type_name.namespace_uri().empty() && !attr.required)
-          continue;
+        if (attr.is_untyped_and_optional()) continue;
         std::string name = resolver.field_name(attr.name.local_name());
         while (occupied.count(name))
           name += '_';
@@ -3601,80 +3594,55 @@ namespace xb {
              f.max_length.has_value() || !f.patterns.empty();
     }
 
-    // Generate C++ boolean expressions for facet checks.
-    // value_expr: the C++ expression for the value being validated
-    // cpp_type: the resolved C++ type name (for xb::parse<T>)
-    /// Translate the XSD-flavour subset of regular-expression syntax to
-    /// the PCRE-flavour subset RE2 understands.  Pass-through for the
-    /// vast majority of patterns; the visible differences are XSD's
-    /// =\i= / =\I= (XML name-start characters) and =\c= / =\C= (XML
-    /// name characters), which RE2 does not have.  We translate to an
-    /// ASCII approximation; schemas needing full Unicode XML name
-    /// classes should mark themselves out (a future iteration may
-    /// emit full =[\p{L}_:...]= classes).  Character-class
-    /// subtraction (=[a-z-[aeiou]]=) is XSD-only and is left untranslated;
-    /// RE2 will reject it at compile time and the consumer's build
-    /// will fail with a clear pattern-compile error.
+    // The C++ string literal body for an XSD pattern.  XSD patterns use \d,
+    // \s and so on: each backslash must become two backslashes in C++.
     std::string
-    translate_xsd_pattern_for_re2(std::string_view xsd_pattern) {
-      std::string out;
-      out.reserve(xsd_pattern.size() + 8);
-      for (std::size_t i = 0; i < xsd_pattern.size(); ++i) {
-        if (xsd_pattern[i] == '\\' && i + 1 < xsd_pattern.size()) {
-          char next = xsd_pattern[i + 1];
-          switch (next) {
-            case 'i':
-              out += "[A-Z_a-z]";
-              break;
-            case 'I':
-              out += "[^A-Z_a-z]";
-              break;
-            case 'c':
-              out += "[A-Z_a-z0-9.-]";
-              break;
-            case 'C':
-              out += "[^A-Z_a-z0-9.-]";
-              break;
-            default:
-              out += '\\';
-              out += next;
-              break;
-          }
-          ++i;
-          continue;
-        }
-        out += xsd_pattern[i];
+    escape_for_cpp_literal(const std::string& pattern) {
+      std::string escaped;
+      for (char c : pattern) {
+        if (c == '\\')
+          escaped += "\\\\";
+        else if (c == '"')
+          escaped += "\\\"";
+        else
+          escaped += c;
       }
-      return out;
+      return escaped;
     }
 
-    // The C++ expression that is true when the text matches one pattern.
     std::string
-    pattern_check(const std::string& raw_pat, const std::string& format_expr,
+    engine_pattern_check(const std::string& translated,
+                         const std::string& text_expr,
+                         validation_engine engine) {
+      // The engine object is a function-local static of an immediately
+      // invoked lambda: the expression can stand in any context, and the
+      // pattern is compiled one time, not at each call.
+      if (engine == validation_engine::re2) {
+        return "[&]() { static const re2::RE2 xb_pattern(\"" +
+               escape_for_cpp_literal(translated) +
+               "\"); return re2::RE2::FullMatch(" + text_expr +
+               ", xb_pattern); }()";
+      } else {
+        return "[&]() { static const std::regex xb_pattern(\"^" +
+               escape_for_cpp_literal(translated) +
+               "$\"); return std::regex_match(" + text_expr +
+               ", xb_pattern); }()";
+      }
+    }
+
+    // The C++ expression that is true when the text matches the XSD pattern.
+    // A pattern with the subtraction of a character class is refused with
+    // both engines: neither engine can express it, and neither refuses it.
+    // (The validator refuses it too.)
+    // @throws std::invalid_argument for such a pattern.
+    std::string
+    pattern_check(const std::string& raw_pattern, const std::string& text_expr,
                   validation_engine engine) {
-      std::string emit_pat;
-      if (engine == validation_engine::re2) {
-        emit_pat = translate_xsd_pattern_for_re2(raw_pat);
-      } else {
-        emit_pat = raw_pat;
-      }
-      // Escape backslashes for C++ string literal (XSD patterns use \d,
-      // \s etc. which must become \\d, \\s in C++)
-      std::string esc_pat;
-      for (char c : emit_pat) {
-        if (c == '\\')
-          esc_pat += "\\\\";
-        else if (c == '"')
-          esc_pat += "\\\"";
-        else
-          esc_pat += c;
-      }
-      if (engine == validation_engine::re2) {
-        return "re2::RE2::FullMatch(" + format_expr + ", \"" + esc_pat + "\")";
-      } else {
-        return "std::regex_match(" + format_expr + ", std::regex(\"^" +
-               esc_pat + "$\"))";
-      }
+      // The translation gives the dot, ^, $, \d and the other classes of XSD
+      // their XSD meaning (src/lib/xsd_pattern.hpp).
+      return engine_pattern_check(
+          translate_checked(raw_pattern, pattern_dialect_of(engine)), text_expr,
+          engine);
     }
 
     // The C++ expression that is true when the text matches at least one of
@@ -3683,16 +3651,18 @@ namespace xb {
     // joined with "||" in parentheses.
     std::string
     any_pattern_check(const std::vector<std::string>& patterns,
-                      const std::string& format_expr,
-                      validation_engine engine) {
+                      const std::string& text_expr, validation_engine engine) {
       std::string joined;
       for (const auto& pattern : patterns) {
         if (!joined.empty()) joined += " || ";
-        joined += pattern_check(pattern, format_expr, engine);
+        joined += pattern_check(pattern, text_expr, engine);
       }
       return patterns.size() == 1 ? joined : "(" + joined + ")";
     }
 
+    // Generate C++ boolean expressions for facet checks.
+    // value_expr: the C++ expression for the value being validated
+    // cpp_type: the resolved C++ type name (for xb::parse<T>)
     std::vector<std::string>
     generate_facet_checks(
         const facet_set& facets, const std::string& value_expr,
