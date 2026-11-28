@@ -1,6 +1,7 @@
 #include <xb/codegen.hpp>
 #include <xb/cpp_code.hpp>
 #include <xb/cpp_writer.hpp>
+#include <xb/validation/grammar.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -3405,9 +3406,11 @@ TEST_CASE("CTA all alternatives same type: read uses normal path",
 }
 
 // A test outside the subset (src/lib/cta_test.hpp) is an error in the
-// generator.  The generator does not drop the alternative, because the
-// generated reader would then choose another type than the schema gives.
-TEST_CASE("CTA unsupported XPath: the generator refuses it",
+// generator, as it is in the grammar of the validator.  The generator does
+// not drop the alternative, because the generated reader would then choose a
+// type that the validator does not choose.  Both give the same message.
+TEST_CASE("CTA unsupported XPath: the generator and the grammar refuse it with "
+          "one message",
           "[codegen][cta][deserialization]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
@@ -3456,10 +3459,13 @@ TEST_CASE("CTA unsupported XPath: the generator refuses it",
     codegen gen(ss, types);
     (void)gen.generate();
   });
+  const auto grammar_message =
+      message_of([&] { (void)validation::grammar::compile(ss); });
 
   CHECK(generator_message.find("not supported") != std::string::npos);
   CHECK(generator_message.find("@a and @b") != std::string::npos);
   CHECK(generator_message.find("@name = 'value'") != std::string::npos);
+  CHECK(generator_message == grammar_message);
 }
 
 TEST_CASE("CTA default-only alternative: unconditional read",

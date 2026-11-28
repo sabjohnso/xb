@@ -13,11 +13,16 @@
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/type_map.hpp>
+#include <xb/validation/grammar.hpp>
+#include <xb/validation/validation_error.hpp>
+#include <xb/validation/validator.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #define STRINGIFY_HELPER(x) #x
 #define STRINGIFY(x) STRINGIFY_HELPER(x)
+
+#include <sys/wait.h>
 
 #include <cstdlib>
 #include <filesystem>
@@ -432,6 +437,344 @@ TEST_CASE("generate from CTA element compiles", "[codegen][compile][cta]") {
   REQUIRE(files.size() == 1);
   CHECK(compile_generated_files(files, "cta_element"));
 }
+
+// -- The test of a type alternative: the generated reader and the validator
+// agree ------------------------------------------------------------------
+
+namespace {
+
+  // Compiles the header-only `files` with a main function that holds
+  // `main_body`, runs the program, and gives its exit status (or -1 when
+  // the compiler fails).
+  int
+  compile_and_run(const std::vector<cpp_file>& files,
+                  const std::string& main_body, const std::string& test_name,
+                  const std::string& extra_link_flags = "") {
+    auto tmp_dir = fs::temp_directory_path() / ("xb_run_" + test_name);
+    fs::create_directories(tmp_dir);
+    cpp_writer writer;
+    for (const auto& file : files) {
+      std::ofstream out(tmp_dir / file.filename);
+      out << writer.write(file);
+    }
+    {
+      std::ofstream out(tmp_dir / "main.cpp");
+      for (const auto& file : files) {
+        if (file.kind == file_kind::header)
+          out << "#include \"" << file.filename << "\"\n";
+      }
+      out << "#include <xb/expat_reader.hpp>\n"
+          << "int main() {\n"
+          << main_body << "\n}\n";
+    }
+    std::string sanitizer_flags;
+    if (XB_SANITIZERS)
+      sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
+    const auto exe = (tmp_dir / "test_exe").string();
+    const std::string compile =
+        "c++ -std=c++20 " + sanitizer_flags + "-I" + tmp_dir.string() + " -I" +
+        STRINGIFY(XB_INCLUDE_DIR) + " -o " + exe + " " +
+        (tmp_dir / "main.cpp").string() + " " + STRINGIFY(XB_LIB_FILE) +
+        " -lexpat " + extra_link_flags + " 2>&1";
+    int status = -1;
+    if (std::system(compile.c_str()) == 0) {
+      const int raw = std::system(exe.c_str());
+      status = WIFEXITED(raw) ? WEXITSTATUS(raw) : -1;
+    }
+    fs::remove_all(tmp_dir);
+    return status;
+  }
+
+  // The type Other needs a child x.  The type Base has no child.  So the
+  // validator accepts an element vehicle without a child only when it chose
+  // Base.
+  const char* const cta_agree_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:c"
+           targetNamespace="urn:c" elementFormDefault="qualified">
+  <xs:complexType name="Base"><xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="Other">
+    <xs:sequence><xs:element name="x" type="xs:string"/></xs:sequence>
+    <xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="Garage"><xs:sequence>
+    <xs:element name="vehicle" type="Base">
+      <xs:alternative test="@kind != 'car'" type="Other"/>
+      <xs:alternative type="Base"/>
+    </xs:element>
+  </xs:sequence></xs:complexType>
+  <xs:element name="garage" type="Garage"/>
+</xs:schema>)";
+
+  schema_set
+  parse_text_schema(const std::string& xsd) {
+    expat_reader reader(xsd);
+    schema_parser parser;
+    schema_set set;
+    set.add(parser.parse(reader));
+    set.resolve();
+    return set;
+  }
+
+} // namespace
+
+TEST_CASE("CTA != is false for an absent attribute: the generated reader and "
+          "the validator choose the same type",
+          "[codegen][compile][cta][validation]") {
+  auto ss = parse_text_schema(cta_agree_schema);
+  auto types = type_map::defaults();
+  codegen gen(ss, types);
+  auto files = gen.generate();
+  REQUIRE(files.size() == 1);
+
+  // The documents, and the type that the test selects.  base is the index 1
+  // of the variant in the generated type, and other is the index 0.
+  struct example {
+    std::string document;
+    bool expect_base;
+  };
+
+  const std::vector<example> examples = {
+      {"<garage xmlns=\"urn:c\"><vehicle/></garage>", true},
+      {"<garage xmlns=\"urn:c\"><vehicle kind=\"car\"/></garage>", true},
+      {"<garage xmlns=\"urn:c\"><vehicle kind=\"bus\"><x>1</x></vehicle>"
+       "</garage>",
+       false},
+      {"<garage xmlns=\"urn:c\"><vehicle kind=\"\"><x>1</x></vehicle>"
+       "</garage>",
+       false},
+  };
+  const auto compiled = validation::grammar::compile(ss);
+  for (const auto& e : examples) {
+    INFO(e.document);
+    expat_reader reader(e.document);
+    validation::collect_errors errors;
+    validation::validate(reader, compiled, errors);
+    CHECK(errors.errors().empty());
+
+    const std::string body =
+        "xb::expat_reader reader(R\"xml(" + e.document +
+        ")xml\");\n reader.read();\n auto g = c::read_garage(reader);\n"
+        " return static_cast<int>(g.vehicle.index());";
+    CHECK(compile_and_run(files, body, "cta_agree") == (e.expect_base ? 1 : 0));
+  }
+}
+
+// The values of a test hold a quote mark, a backslash, a line feed, a carriage
+// return and a tab.  Each of them is written in a C++ string literal of the
+// generated reader, and each must stay the same character.  (A character
+// reference in an attribute value is not normalized, so the schema and the
+// documents can hold these characters.)
+namespace {
+
+  const char* const cta_escape_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:c"
+           targetNamespace="urn:c" elementFormDefault="qualified">
+  <xs:complexType name="Base"><xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="Other">
+    <xs:sequence><xs:element name="x" type="xs:string"/></xs:sequence>
+    <xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="Garage"><xs:sequence>
+    <xs:element name="vehicle" type="Other">
+      <xs:alternative test="@kind = 'q&quot;q'" type="Base"/>
+      <xs:alternative test="@kind = 'b\b'" type="Base"/>
+      <xs:alternative test="@kind = 'n&#10;n'" type="Base"/>
+      <xs:alternative test="@kind = 'r&#13;r'" type="Base"/>
+      <xs:alternative test="@kind = 't&#9;t'" type="Base"/>
+      <xs:alternative type="Other"/>
+    </xs:element>
+  </xs:sequence></xs:complexType>
+  <xs:element name="garage" type="Garage"/>
+</xs:schema>)";
+
+} // namespace
+
+TEST_CASE(
+    "CTA values with a quote, a backslash, a line feed, a carriage return "
+    "and a tab: the generated reader and the validator choose the same "
+    "type",
+    "[codegen][compile][cta][validation]") {
+  auto ss = parse_text_schema(cta_escape_schema);
+  auto types = type_map::defaults();
+  codegen gen(ss, types);
+  auto files = gen.generate();
+  REQUIRE(files.size() == 1);
+
+  // The type Base has no child, and the type Other needs the child x.  The
+  // index of the variant is 0 for Base and 1 for Other.
+  struct example {
+    std::string document;
+    int expected_index;
+  };
+
+  const std::string open = "<garage xmlns=\"urn:c\"><vehicle kind=\"";
+  const std::string empty_close = "\"/></garage>";
+  const std::string full_close = "\"><x>1</x></vehicle></garage>";
+  const std::vector<example> examples = {
+      {open + "q&quot;q" + empty_close, 0}, {open + "b\\b" + empty_close, 0},
+      {open + "n&#10;n" + empty_close, 0},  {open + "r&#13;r" + empty_close, 0},
+      {open + "t&#9;t" + empty_close, 0},   {open + "q'q" + full_close, 1},
+      {open + "b/b" + full_close, 1},       {open + "n n" + full_close, 1},
+      {open + "r r" + full_close, 1},       {open + "t t" + full_close, 1},
+  };
+
+  const auto compiled = validation::grammar::compile(ss);
+  std::string body = "const char* const documents[] = {\n";
+  std::string indexes;
+  for (const auto& e : examples) {
+    INFO(e.document);
+    expat_reader reader(e.document);
+    validation::collect_errors errors;
+    validation::validate(reader, compiled, errors);
+    CHECK(errors.errors().empty());
+    body += "R\"xml(" + e.document + ")xml\",\n";
+    indexes += std::to_string(e.expected_index) + ",";
+  }
+  body += "};\nconst int expected[] = {" + indexes + "};\n" +
+          "for (int i = 0; i < " + std::to_string(examples.size()) +
+          "; ++i) {\n"
+          "  xb::expat_reader reader(documents[i]);\n  reader.read();\n"
+          "  auto g = c::read_garage(reader);\n"
+          "  if (static_cast<int>(g.vehicle.index()) != expected[i]) "
+          "return i + 1;\n}\nreturn 0;";
+  CHECK(compile_and_run(files, body, "cta_escape") == 0);
+}
+
+// The pattern of a restriction has the XSD meaning in the generated check and
+// in the validator: the dot does not match a line feed or a carriage return,
+// \d is a digit, and $ is an ordinary character (the std::regex engine would
+// read it as an anchor).
+namespace {
+
+  // A text of a pattern test: in the code of the generated check (a C++
+  // literal) and in the document (the characters that need a reference).
+  struct pattern_example {
+    std::string cpp_text;
+    std::string xml_text;
+  };
+
+  // The results of one pattern for a list of texts, as bit masks: bit i is
+  // set when the text number i is valid.  `validator` is the mask of the
+  // validator, and `generated` is the mask of the generated check (or -1
+  // when the code does not compile).
+  struct pattern_masks {
+    int validator = 0;
+    int generated = -1;
+  };
+
+  pattern_masks
+  run_pattern(const std::string& pattern,
+              const std::vector<pattern_example>& examples,
+              const std::string& test_name,
+              validation_engine engine = validation_engine::std_regex) {
+    const std::string schema_text =
+        R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:p"
+           targetNamespace="urn:p" elementFormDefault="qualified">
+  <xs:simpleType name="Shaped"><xs:restriction base="xs:string">
+    <xs:pattern value=")" +
+        pattern + R"("/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="shaped" type="Shaped"/>
+</xs:schema>)";
+    auto ss = parse_text_schema(schema_text);
+    auto types = type_map::defaults();
+    codegen_options options;
+    options.pattern_engine = engine;
+    codegen gen(ss, types, options);
+    auto files = gen.generate();
+    const auto compiled = validation::grammar::compile(ss);
+    pattern_masks masks;
+    std::string body = "const char* const texts[] = {";
+    for (std::size_t i = 0; i < examples.size(); ++i) {
+      const std::string document =
+          "<shaped xmlns=\"urn:p\">" + examples[i].xml_text + "</shaped>";
+      expat_reader reader(document);
+      validation::collect_errors errors;
+      validation::validate(reader, compiled, errors);
+      if (errors.errors().empty()) masks.validator |= 1 << i;
+      body += "\"" + examples[i].cpp_text + "\",";
+    }
+    body += "};\nint mask = 0;\nfor (int i = 0; i < " +
+            std::to_string(examples.size()) +
+            "; ++i) {\n  if (p::validate_shaped(texts[i])) mask |= 1 << i;\n}\n"
+            "return mask;";
+    const std::string extra_link_flags =
+        engine == validation_engine::re2 ? "-lre2 -pthread" : "";
+    masks.generated = compile_and_run(files, body, test_name, extra_link_flags);
+    return masks;
+  }
+
+} // namespace
+
+TEST_CASE("pattern facet: the generated check and the validator agree on the "
+          "dot, \\d and $",
+          "[codegen][compile][pattern][validation]") {
+  const std::vector<pattern_example> examples = {
+      {"x5$", "x5$"},   {"x5", "x5"},         {"5$", "5$"},
+      {"xx5$", "xx5$"}, {"\\n5$", "&#10;5$"}, {"\\r5$", "&#13;5$"},
+      {"$5$", "$5$"},   {"x5$$", "x5$$"},
+  };
+  const auto masks = run_pattern(R"(.\d$)", examples, "pattern_agree");
+  // The cases must not all agree trivially: x5$ is valid, and x5 is not.
+  CHECK((masks.validator & 1) != 0);
+  CHECK((masks.validator & 2) == 0);
+  CHECK(masks.generated == masks.validator);
+}
+
+// \i and \c are the XML name start characters and the XML name characters.
+// The std::regex dialect has the ASCII ones, and the texts here are ASCII.
+TEST_CASE("pattern facet: the generated check and the validator agree on \\i "
+          "and \\c",
+          "[codegen][compile][pattern][validation]") {
+  const std::vector<pattern_example> examples = {
+      {"abc", "abc"}, {"a-b.c1", "a-b.c1"}, {"_x", "_x"}, {":x", ":x"},
+      {"1a", "1a"},   {"a b", "a b"},       {"-a", "-a"}, {"", ""},
+  };
+  const auto masks = run_pattern(R"(\i\c*)", examples, "pattern_name_agree");
+  // The cases must not all agree trivially.
+  CHECK((masks.validator & 1) != 0);
+  CHECK((masks.validator & 16) == 0);
+  CHECK(masks.generated == masks.validator);
+}
+
+// The same two laws with the RE2 engine.  The generated code links to RE2,
+// so these tests exist only when the build has a system RE2 (the link flag
+// is -lre2).  The structural test in codegen_test.cpp stays for the other
+// builds.
+#ifdef XB_TEST_RE2_RUN
+TEST_CASE("RE2 pattern facet: the generated check and the validator agree on "
+          "the dot, \\d and $",
+          "[codegen][compile][pattern][validation][re2]") {
+  const std::vector<pattern_example> examples = {
+      {"x5$", "x5$"},   {"x5", "x5"},         {"5$", "5$"},
+      {"xx5$", "xx5$"}, {"\\n5$", "&#10;5$"}, {"\\r5$", "&#13;5$"},
+      {"$5$", "$5$"},   {"x5$$", "x5$$"},
+  };
+  const auto masks = run_pattern(R"(.\d$)", examples, "re2_pattern_agree",
+                                 validation_engine::re2);
+  CHECK((masks.validator & 1) != 0);
+  CHECK((masks.validator & 2) == 0);
+  CHECK(masks.generated == masks.validator);
+}
+
+TEST_CASE("RE2 pattern facet: the generated check and the validator agree on "
+          "\\i and \\c",
+          "[codegen][compile][pattern][validation][re2]") {
+  const std::vector<pattern_example> examples = {
+      {"abc", "abc"}, {"a-b.c1", "a-b.c1"}, {"_x", "_x"}, {":x", ":x"},
+      {"1a", "1a"},   {"a b", "a b"},       {"-a", "-a"}, {"", ""},
+  };
+  const auto masks = run_pattern(R"(\i\c*)", examples, "re2_pattern_name_agree",
+                                 validation_engine::re2);
+  CHECK((masks.validator & 1) != 0);
+  CHECK((masks.validator & 16) == 0);
+  // The XML name start characters include the colon (the fixed reference).
+  CHECK((masks.validator & 8) != 0);
+  CHECK(masks.generated == masks.validator);
+}
+#endif
 
 TEST_CASE("split mode: xb-typemap.xsd compiles", "[codegen][compile][split]") {
   std::string schema_path =

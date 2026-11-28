@@ -1,0 +1,1 @@
+<xs:sequence xmlns:xs="http://www.w3.org/2001/XMLSchema" minOccurs="1" maxOccurs="2"><xs:element name="a" type="xs:string"/></xs:sequence>

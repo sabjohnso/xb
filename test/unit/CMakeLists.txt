@@ -596,3 +596,46 @@ target_link_libraries(xb_validation_content_model_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_content_model_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_validation_content_model_test TARGET xb_validation_content_model_test)
+
+add_executable(xb_validation_simple_type_checker_test
+  validation_simple_type_checker_test.cpp)
+target_link_libraries(xb_validation_simple_type_checker_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_simple_type_checker_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_simple_type_checker_test TARGET xb_validation_simple_type_checker_test)
+
+add_executable(xb_validation_name_test_test validation_name_test_test.cpp)
+target_link_libraries(xb_validation_name_test_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_name_test_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_name_test_test TARGET xb_validation_name_test_test)
+
+add_executable(xb_validation_validating_reader_test validation_validating_reader_test.cpp)
+target_link_libraries(xb_validation_validating_reader_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_validating_reader_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_validating_reader_test TARGET xb_validation_validating_reader_test)
+
+add_executable(xb_validation_grammar_test validation_grammar_test.cpp)
+target_link_libraries(xb_validation_grammar_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_grammar_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_grammar_test TARGET xb_validation_grammar_test)
+
+add_executable(xb_validation_validator_test validation_validator_test.cpp)
+target_link_libraries(xb_validation_validator_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_validator_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_validator_test TARGET xb_validation_validator_test)
+
+add_executable(xb_validation_features_test validation_features_test.cpp)
+target_link_libraries(xb_validation_features_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_features_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_features_test TARGET xb_validation_features_test)
+
+add_executable(xb_validation_document_check_test validation_document_check_test.cpp)
+target_link_libraries(xb_validation_document_check_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_validation_document_check_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_validation_document_check_test TARGET xb_validation_document_check_test)

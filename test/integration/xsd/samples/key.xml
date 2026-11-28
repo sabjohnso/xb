@@ -1,0 +1,1 @@
+<xs:key xmlns:xs="http://www.w3.org/2001/XMLSchema" name="k"><xs:selector xpath="a"/><xs:field xpath="b"/></xs:key>

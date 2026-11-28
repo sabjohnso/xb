@@ -66,8 +66,26 @@ add_library(xb_objects OBJECT
   json_codegen.cpp
   code_formatter.cpp
   validation/content_model.cpp
+  validation/simple_type_value.cpp
   xml_names.cpp
-  cta_test.cpp)
+  validation/lexical_text.cpp
+  validation/lexical_number.cpp
+  validation/lexical_temporal.cpp
+  validation/builtin_types.cpp
+  validation/pattern_matcher.cpp
+  validation/simple_type_checker.cpp
+  validation/name_test.cpp
+  validation/validation_error.cpp
+  validation/validating_reader.cpp
+  cta_test.cpp
+  validation/type_derivation.cpp
+  validation/instance_rules.cpp
+  validation/schema_index.cpp
+  validation/type_checkers.cpp
+  validation/attribute_rules.cpp
+  validation/grammar.cpp
+  validation/validator.cpp
+  validation/document_check.cpp)
 
 # Include paths are set directly (mirroring xb_header's BUILD_INTERFACE
 # paths) rather than via target_link_libraries(xb::header) to keep this

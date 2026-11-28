@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Order schema for the test of the generated code with the validator. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://example.com/vorder"
+           xmlns:o="http://example.com/vorder"
+           elementFormDefault="qualified">
+
+  <xs:simpleType name="priority">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="low"/>
+      <xs:enumeration value="normal"/>
+      <xs:enumeration value="high"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="sku">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Z]{3}[0-9]{3}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="item">
+    <xs:sequence>
+      <xs:element name="name" type="xs:string"/>
+      <xs:element name="quantity" type="xs:int"/>
+    </xs:sequence>
+    <xs:attribute name="sku" type="o:sku" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="order">
+    <xs:sequence>
+      <xs:element name="customer" type="xs:string"/>
+      <xs:element name="note" type="xs:string" minOccurs="0"/>
+      <xs:element name="item" type="o:item" minOccurs="1" maxOccurs="4"/>
+      <xs:choice>
+        <xs:element name="pickup" type="xs:string"/>
+        <xs:element name="delivery" type="xs:int"/>
+      </xs:choice>
+    </xs:sequence>
+    <xs:attribute name="id" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="1"/>
+          <xs:maxInclusive value="9999"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="priority" type="o:priority" default="normal"/>
+  </xs:complexType>
+
+  <xs:element name="order" type="o:order"/>
+
+</xs:schema>

@@ -16,6 +16,12 @@ target_compile_definitions(xb_codegen_compile_test PRIVATE
   XB_INCLUDE_DIR=${PROJECT_SOURCE_DIR}/src/include
   XB_LIB_FILE=$<TARGET_FILE:xb::library>
   XB_SANITIZERS=$<IF:$<CONFIG:RelWithDebInfo>,1,0>)
+# The compile-and-run tests of the RE2 engine link the generated program with
+# -lre2.  That flag is valid only for a system RE2, not for RE2 built from
+# source.
+if(xb_HAVE_RE2 AND NOT xb_RE2_FROM_SOURCE)
+  target_compile_definitions(xb_codegen_compile_test PRIVATE XB_TEST_RE2_RUN)
+endif()
 ctest_deps_add_test(NAME xb_codegen_compile_test TARGET xb_codegen_compile_test)
 
 add_executable(xb_serialization_test serialization_test.cpp)
@@ -356,3 +362,53 @@ target_compile_definitions(xb_cmake_fetch_install_test PRIVATE
 # CLI) to be built before the install step can rewrite RPATHs.
 add_dependencies(xb_cmake_fetch_install_test xb xb_library)
 ctest_deps_add_test(NAME xb_cmake_fetch_install_test TARGET xb_cmake_fetch_install_test)
+
+# --- Generated code with the validator (xb::validation) ---
+# The generated read_ functions read from a validating_reader without a change.
+xb_generate_cpp(
+  TARGET xb_generated_order_types
+  SCHEMAS ${CMAKE_CURRENT_SOURCE_DIR}/validation/order.xsd
+  OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/xb_generated_order
+  MODE HEADER_ONLY
+  NAMESPACE_MAP "http://example.com/vorder=vorder")
+
+add_executable(xb_generated_validation_test generated_validation_test.cpp)
+target_link_libraries(xb_generated_validation_test
+  PRIVATE Catch2::Catch2WithMain rapidcheck xb_generated_order_types xb::library)
+target_compile_features(xb_generated_validation_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+target_compile_definitions(xb_generated_validation_test PRIVATE
+  XB_VALIDATION_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/validation")
+ctest_deps_add_test(NAME xb_generated_validation_test TARGET xb_generated_validation_test)
+
+# --- Generated code for local elements: elementFormDefault (issue 13) ---
+xb_generate_cpp(
+  TARGET xb_generated_form_unqualified_types
+  SCHEMAS ${CMAKE_CURRENT_SOURCE_DIR}/validation/forms_unqualified.xsd
+  OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/xb_generated_form_unqualified
+  MODE HEADER_ONLY
+  NAMESPACE_MAP "http://example.com/vform=vform")
+
+xb_generate_cpp(
+  TARGET xb_generated_form_qualified_types
+  SCHEMAS ${CMAKE_CURRENT_SOURCE_DIR}/validation/forms_qualified.xsd
+  OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/xb_generated_form_qualified
+  MODE HEADER_ONLY
+  NAMESPACE_MAP "http://example.com/vformq=vformq")
+
+xb_generate_cpp(
+  TARGET xb_generated_form_mixed_types
+  SCHEMAS ${CMAKE_CURRENT_SOURCE_DIR}/validation/forms_mixed.xsd
+  OUTPUT_DIR ${CMAKE_CURRENT_BINARY_DIR}/xb_generated_form_mixed
+  MODE HEADER_ONLY
+  NAMESPACE_MAP "http://example.com/vformm=vformm")
+
+add_executable(xb_generated_form_default_test generated_form_default_test.cpp)
+target_link_libraries(xb_generated_form_default_test
+  PRIVATE Catch2::Catch2WithMain rapidcheck
+  xb_generated_form_unqualified_types xb_generated_form_qualified_types
+  xb_generated_form_mixed_types
+  xb::library)
+target_compile_features(xb_generated_form_default_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+target_compile_definitions(xb_generated_form_default_test PRIVATE
+  XB_VALIDATION_SCHEMA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/validation")
+ctest_deps_add_test(NAME xb_generated_form_default_test TARGET xb_generated_form_default_test)
