@@ -1,19 +1,58 @@
 #include <xb/ostream_writer.hpp>
 #include <xb/xml_escape.hpp>
 
+#include "undoable_map.hpp"
+
+#include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace xb {
 
+  namespace {
+
+    constexpr std::string_view xml_namespace =
+        "http://www.w3.org/XML/1998/namespace";
+
+    // The prefix that is bound to a URI.  The serial number orders the
+    // declarations in time: a higher number is a newer declaration.
+    struct prefix_binding {
+      std::string prefix;
+      std::size_t serial;
+    };
+
+    // The default namespace in scope ("" when there is none) and the serial
+    // number of its declaration.
+    struct default_namespace {
+      std::string uri;
+      std::size_t serial = 0;
+    };
+
+  } // namespace
+
   struct ostream_writer::impl {
     std::ostream& os;
 
-    // Namespace URI -> prefix mapping
-    std::unordered_map<std::string, std::string> ns_prefixes;
+    // The prefixes in scope.  Invariant: uri_of_prefix maps each prefix to
+    // its URI, and prefix_of_uri maps a URI to the newest prefix that is
+    // bound to it and not hidden.  Neither map holds the empty prefix.
+    undoable_map<std::string> uri_of_prefix;
+    undoable_map<prefix_binding> prefix_of_uri;
+    std::size_t next_serial = 0;
+
+    // Invariant: an element name written without a prefix is in this
+    // namespace.
+    default_namespace default_ns;
+
+    // The number n of the newest generated prefix "ns<n>" in scope, or 0.
+    // The search for a new generated prefix starts after it.  An element
+    // restores the number at its end, so a sibling can use the prefix again.
+    unsigned generated_prefix_number = 0;
 
     // Pending tag state: start_element() buffers its name;
     // namespace_declaration() and attribute() accumulate onto this buffer; the
@@ -40,9 +79,14 @@ namespace xb {
       qname name;
       bool has_content;
       bool has_child_elements;
-      // Undo log for namespace bindings declared on this element.
-      // Each entry: (uri, previous prefix or nullopt if uri was unbound).
-      std::vector<std::pair<std::string, std::optional<std::string>>> ns_undo;
+      // The state of the prefix maps at the start of the element.
+      std::size_t prefix_mark;
+      std::size_t uri_mark;
+      // The value of generated_prefix_number at the start of the element.
+      unsigned generated_prefix_mark;
+      // The default namespace before this element changed it, or nullopt
+      // if this element did not change it.
+      std::optional<default_namespace> previous_default_ns;
     };
 
     std::vector<element_frame> stack;
@@ -57,26 +101,168 @@ namespace xb {
       }
     }
 
-    void
-    write_prefixed_name(const qname& name) {
-      if (!name.namespace_uri().empty()) {
-        auto it = ns_prefixes.find(name.namespace_uri());
-        if (it != ns_prefixes.end() && !it->second.empty()) {
-          os << it->second << ':';
-        }
+    // The prefix of an element name in uri: "" for none, nullopt when the
+    // name has no way to resolve in the scope.  A default declaration and a
+    // prefix declaration can both name uri; the newer one wins.
+    std::optional<std::string_view>
+    element_prefix(const std::string& uri) const {
+      const prefix_binding* binding = prefix_of_uri.find(uri);
+      if (uri == default_ns.uri &&
+          (binding == nullptr || default_ns.serial > binding->serial)) {
+        return std::string_view();
+      } else if (binding != nullptr) {
+        return std::string_view(binding->prefix);
+      } else {
+        return std::nullopt;
       }
+    }
+
+    // The prefix that is bound to uri in the scope, or nullopt.
+    std::optional<std::string_view>
+    bound_prefix(const std::string& uri) const {
+      const prefix_binding* binding = prefix_of_uri.find(uri);
+      if (binding != nullptr) {
+        return std::string_view(binding->prefix);
+      } else {
+        return std::nullopt;
+      }
+    }
+
+    // The prefix of an attribute name in uri: "" for none, nullopt when the
+    // name has no way to resolve in the scope.  The default namespace does
+    // not apply to an attribute.  The cheap tests come before the lookup.
+    std::optional<std::string_view>
+    attribute_prefix(const std::string& uri) const {
+      if (uri.empty()) {
+        return std::string_view();
+      } else if (uri == xml_namespace) {
+        return std::string_view("xml");
+      } else {
+        return bound_prefix(uri);
+      }
+    }
+
+    void
+    write_qualified(std::optional<std::string_view> prefix, const qname& name) {
+      if (prefix && !prefix->empty()) os << *prefix << ':';
       os << name.local_name();
     }
 
-    // Write the buffered opening tag to the stream.
     void
-    flush_pending_tag() {
-      if (!tag_pending) { return; }
-      tag_pending = false;
+    write_element_name(const qname& name) {
+      write_qualified(element_prefix(name.namespace_uri()), name);
+    }
 
-      os << '<';
-      write_prefixed_name(pending_name);
+    void
+    write_attribute_name(const qname& name) {
+      write_qualified(attribute_prefix(name.namespace_uri()), name);
+    }
 
+    // Makes uri the default namespace for the open element and the elements
+    // in it.  end_element() restores the previous default.
+    void
+    set_default_namespace(const std::string& uri, std::size_t serial) {
+      auto& frame = stack.back();
+      if (!frame.previous_default_ns) frame.previous_default_ns = default_ns;
+      default_ns = {uri, serial};
+    }
+
+    // Binds prefix to uri.  An older binding of the same prefix ends: the
+    // URI of that binding loses the prefix, so that no name resolves to the
+    // wrong namespace.  end_element() undoes the change.
+    void
+    bind_prefix(const std::string& prefix, const std::string& uri,
+                std::size_t serial) {
+      const std::string* old_uri = uri_of_prefix.find(prefix);
+      if (old_uri != nullptr) {
+        const prefix_binding* old = prefix_of_uri.find(*old_uri);
+        if (old != nullptr && old->prefix == prefix)
+          prefix_of_uri.erase(*old_uri);
+      }
+      uri_of_prefix.set(prefix, uri);
+      prefix_of_uri.set(uri, {prefix, serial});
+    }
+
+    // Declares prefix (empty for the default namespace) on the open element
+    // and buffers the xmlns declaration.  The serial number tells element
+    // names which declaration of the same URI to use (see element_prefix).
+    void
+    declare_namespace(const std::string& prefix, const std::string& uri,
+                      std::size_t serial) {
+      if (prefix.empty()) {
+        set_default_namespace(uri, serial);
+      } else {
+        bind_prefix(prefix, uri, serial);
+      }
+      pending_ns_decls.push_back({prefix, uri});
+    }
+
+    // A declaration of the caller, or one that the writer needs for an
+    // element name.  It is newer than each earlier declaration.
+    void
+    declare_namespace(const std::string& prefix, const std::string& uri) {
+      declare_namespace(prefix, uri, ++next_serial);
+    }
+
+    // A declaration that only an attribute name needs.  It is older than
+    // each other declaration, so that it never changes how an element name
+    // is written.
+    void
+    declare_attribute_namespace(const std::string& uri) {
+      declare_namespace(unused_prefix(), uri, 0);
+    }
+
+    bool
+    declares_default_here() const {
+      return std::any_of(pending_ns_decls.begin(), pending_ns_decls.end(),
+                         [](const auto& d) { return d.prefix.empty(); });
+    }
+
+    // A prefix of the form "ns<n>" that is not bound in the scope of the
+    // open element.  A prefix of the caller in scope is bound, so the new
+    // prefix never hides it.
+    std::string
+    unused_prefix() {
+      std::string candidate;
+      do {
+        candidate = "ns" + std::to_string(++generated_prefix_number);
+      } while (uri_of_prefix.find(candidate) != nullptr);
+      return candidate;
+    }
+
+    // Keeps the invariant of default_ns for the pending element name.  When
+    // the name has no prefix and is not in the default namespace, declare
+    // its namespace as the default (xmlns="" for no namespace).  When the
+    // element already declares another default, give the name a new prefix.
+    // The function changes no state when it throws.
+    void
+    declare_default_namespace_if_needed() {
+      const auto& uri = pending_name.namespace_uri();
+      if (uri == default_ns.uri || prefix_of_uri.find(uri) != nullptr) {
+        // The name resolves as written.
+      } else if (!declares_default_here()) {
+        declare_namespace("", uri);
+      } else if (!uri.empty()) {
+        declare_namespace(unused_prefix(), uri);
+      } else {
+        throw std::invalid_argument(
+            "ostream_writer: an element in no namespace can not declare a "
+            "default namespace");
+      }
+    }
+
+    // Gives a prefix to each namespace of an attribute that has no prefix in
+    // scope.
+    void
+    declare_attribute_prefixes() {
+      for (const auto& attr : pending_attrs) {
+        const auto& uri = attr.name.namespace_uri();
+        if (!attribute_prefix(uri)) declare_attribute_namespace(uri);
+      }
+    }
+
+    void
+    write_namespace_declarations() {
       for (const auto& ns : pending_ns_decls) {
         if (ns.prefix.empty()) {
           os << " xmlns=\"";
@@ -86,17 +272,36 @@ namespace xb {
         escape_attribute(os, ns.uri);
         os << '"';
       }
+    }
 
+    void
+    write_attributes() {
       for (const auto& attr : pending_attrs) {
         os << ' ';
-        write_prefixed_name(attr.name);
+        write_attribute_name(attr.name);
         os << "=\"";
         escape_attribute(os, attr.value);
         os << '"';
       }
+    }
 
-      pending_ns_decls.clear();
-      pending_attrs.clear();
+    // Write the buffered opening tag to the stream.  The tag stays pending
+    // when a declaration step throws.
+    void
+    flush_pending_tag() {
+      if (tag_pending) {
+        declare_default_namespace_if_needed();
+        declare_attribute_prefixes();
+        tag_pending = false;
+
+        os << '<';
+        write_element_name(pending_name);
+        write_namespace_declarations();
+        write_attributes();
+
+        pending_ns_decls.clear();
+        pending_attrs.clear();
+      }
     }
 
     // Ensure the most recent open tag is flushed and closed with '>'.
@@ -110,6 +315,16 @@ namespace xb {
         os << '>';
         if (!stack.empty()) { stack.back().has_content = true; }
       }
+    }
+
+    // Ends the scope of the namespace bindings of the element of frame.
+    void
+    restore_scope(element_frame& frame) {
+      if (frame.previous_default_ns)
+        default_ns = std::move(*frame.previous_default_ns);
+      uri_of_prefix.rollback(frame.prefix_mark);
+      prefix_of_uri.rollback(frame.uri_mark);
+      generated_prefix_number = frame.generated_prefix_mark;
     }
   };
 
@@ -138,19 +353,25 @@ namespace xb {
       impl_->write_indent(static_cast<int>(impl_->stack.size()));
     }
 
-    impl_->stack.push_back({name, false, false, {}});
+    impl_->stack.push_back({name, false, false, impl_->uri_of_prefix.mark(),
+                            impl_->prefix_of_uri.mark(),
+                            impl_->generated_prefix_number, std::nullopt});
     impl_->tag_pending = true;
     impl_->pending_name = name;
   }
 
   void
   ostream_writer::end_element() {
+    // A pending tag is written while the frame of its element is still on
+    // the stack, so that a namespace declaration on it belongs to it.
+    const bool self_closing = impl_->tag_pending;
+    if (self_closing) impl_->flush_pending_tag();
+
     auto frame = std::move(impl_->stack.back());
     impl_->stack.pop_back();
 
-    if (impl_->tag_pending) {
-      // Self-closing: no child content was written
-      impl_->flush_pending_tag();
+    if (self_closing) {
+      // No child content was written.
       impl_->os << "/>";
     } else {
       // Indent closing tag if this element had child elements
@@ -159,22 +380,14 @@ namespace xb {
         impl_->write_indent(static_cast<int>(impl_->stack.size()));
       }
       impl_->os << "</";
-      impl_->write_prefixed_name(frame.name);
+      impl_->write_element_name(frame.name);
       impl_->os << '>';
     }
 
     // Trailing newline after root element
     if (impl_->indent_size > 0 && impl_->stack.empty()) { impl_->os << '\n'; }
 
-    // Restore namespace bindings that were overwritten by this element's
-    // namespace declarations.
-    for (auto& [uri, prev] : frame.ns_undo) {
-      if (prev.has_value()) {
-        impl_->ns_prefixes[uri] = std::move(*prev);
-      } else {
-        impl_->ns_prefixes.erase(uri);
-      }
-    }
+    impl_->restore_scope(frame);
   }
 
   void
@@ -192,21 +405,7 @@ namespace xb {
   void
   ostream_writer::namespace_declaration(std::string_view prefix,
                                         std::string_view uri) {
-    std::string uri_str(uri);
-
-    // Record the previous binding (or absence) so end_element() can restore it.
-    auto it = impl_->ns_prefixes.find(uri_str);
-    std::optional<std::string> prev = it != impl_->ns_prefixes.end()
-                                          ? std::optional(it->second)
-                                          : std::nullopt;
-    impl_->stack.back().ns_undo.emplace_back(uri_str, std::move(prev));
-
-    // Register the prefix binding for element/attribute name lookups
-    impl_->ns_prefixes[uri_str] = std::string(prefix);
-
-    // Buffer the xmlns declaration to be written when the tag is flushed
-    impl_->pending_ns_decls.push_back(
-        {std::string(prefix), std::move(uri_str)});
+    impl_->declare_namespace(std::string(prefix), std::string(uri));
   }
 
   void
