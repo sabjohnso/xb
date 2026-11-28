@@ -299,6 +299,31 @@ Available presets: `gcc-12`, `gcc-13`, `clang-16`, `clang-17`, `clang-18`,
 ctest --test-dir build -C Release --output-on-failure
 ```
 
+### W3C XML Schema Test Suite
+
+The optional module `test/xsts` runs the
+[W3C XML Schema Test Suite](https://github.com/w3c/xsdtests) (XSTS)
+through xb. It is off by default. To turn it on:
+
+```sh
+cmake --preset <preset-name> -Dxb_BUILD_XSTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release -L xsts --output-on-failure
+```
+
+The configure downloads a pinned archive of the suite and checks its
+SHA-256 hash. To use a local copy, set `-Dxb_XSTS_SOURCE_DIR=<dir>`.
+CTest gets one test for each contributor of the suite. Each test compares
+the results with the file `test/xsts/expectations/<contributor>.txt`,
+which lists the tests that xb is known to fail. A regression, an
+unexpected pass and an entry for a test that did not run make the test
+fail. After a change that makes xb pass or fail other tests, write the
+files again and examine the diff:
+
+```sh
+cmake --build build --config Release --target xb_xsts_write_expectations
+```
+
 ## Installation
 
 ```sh
@@ -343,6 +368,7 @@ src/
 test/
   unit/          Unit tests
   feature/       Feature/integration tests
+  xsts/          W3C XML Schema Test Suite run (optional)
 examples/        BES and schema usage examples
 cmake/           CMake dependency configuration
 scripts/         Utility scripts

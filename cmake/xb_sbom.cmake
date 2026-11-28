@@ -23,6 +23,7 @@ set(xb_SBOM_VALIDATOR_VERSION          "${nlohmann_json_schema_validator_GIT_TAG
 set(xb_SBOM_JSON_COMMANDER_VERSION     "${json-commander_GIT_TAG}")
 set(xb_SBOM_CTEST_DEPS_VERSION         "${CTestDeps_GIT_TAG}")
 set(xb_SBOM_RAPIDCHECK_VERSION         "${rapidcheck_GIT_TAG}")
+set(xb_SBOM_XSDTESTS_VERSION           "${xsdtests_GIT_COMMIT}")
 
 # cmake_utilities is a git submodule; record its pinned commit.
 set(xb_SBOM_CMAKE_UTILITIES_VERSION "unknown")

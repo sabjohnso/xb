@@ -46,6 +46,17 @@
       "comment": "Pinned via CACHE variable in cmake/xb_deps.cmake to a specific commit hash (no upstream tags). Test-time only."
     },
     {
+      "SPDXID": "SPDXRef-Package-xsdtests",
+      "name": "xsdtests",
+      "versionInfo": "@xb_SBOM_XSDTESTS_VERSION@",
+      "downloadLocation": "https://github.com/w3c/xsdtests/archive/@xb_SBOM_XSDTESTS_VERSION@.tar.gz",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "Copyright (C) World Wide Web Consortium 2006, 2007",
+      "comment": "W3C XML Schema Test Suite, under the W3C Document Notice and License (1999-04-05). Pinned via CACHE variables in cmake/xb_deps.cmake to a commit and the SHA-256 hash of its archive. Test data only, downloaded only with xb_BUILD_XSTS=ON."
+    },
+    {
       "SPDXID": "SPDXRef-Package-json-schema-validator",
       "name": "nlohmann_json_schema_validator",
       "versionInfo": "@xb_SBOM_VALIDATOR_VERSION@",
@@ -160,6 +171,11 @@
       "spdxElementId": "SPDXRef-Package-xb",
       "relationshipType": "BUILD_DEPENDENCY_OF",
       "relatedSpdxElement": "SPDXRef-Package-rapidcheck"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-xb",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-Package-xsdtests"
     },
     {
       "spdxElementId": "SPDXRef-Package-xb",

@@ -1,0 +1,13 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+wgMeta/substitution-groups.testSet#sg-abstract-edc/schemaTest	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-abstract-upa/schemaTest	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-abstract-upa2/schemaTest	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/snn	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns1	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/nsn	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/s1sn	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/ssn	valid	untriaged

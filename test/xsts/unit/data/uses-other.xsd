@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:o="urn:other" targetNamespace="urn:uses">
+  <xs:import namespace="urn:other"/>
+  <xs:element name="uses">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="o:note"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

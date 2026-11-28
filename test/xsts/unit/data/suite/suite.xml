@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<testSuite xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/"
+           xmlns:xlink="http://www.w3.org/1999/xlink"
+           name="mini" releaseDate="2026-11-28" schemaVersion="fixture">
+  <testSetRef xlink:href="mini/mini.testSet"/>
+  <!-- These two files do not exist, so a run of the contributor "mini" that
+       reads a test set of another contributor fails.  "minix" starts with
+       the name "mini". -->
+  <testSetRef xlink:href="other/other.testSet"/>
+  <testSetRef xlink:href="minix/minix.testSet"/>
+</testSuite>

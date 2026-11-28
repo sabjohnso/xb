@@ -1,0 +1,2 @@
+# Fixture: the one test that xb fails in mini.testSet.
+mini/mini.testSet#g1/invalid	invalid	fixture

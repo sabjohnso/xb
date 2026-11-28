@@ -41,6 +41,14 @@ set(absl_GIT_TAG "20250814.2"
 # RapidCheck publishes no release tags, so the pin is a commit of master.
 set(rapidcheck_GIT_TAG "2c3c4365aca21ef4e612768fdc95b1ce8b39a651"
     CACHE STRING "Pinned RapidCheck revision (test-time only)" FORCE)
+# The W3C XML Schema Test Suite publishes no release tags, so the pin is a
+# commit and the SHA-256 hash of its archive.  Only test/xsts uses it.
+set(xsdtests_GIT_COMMIT "7bc3365c652a322f3d762021b3879eb92dae7e30"
+    CACHE STRING "Pinned W3C XML Schema Test Suite revision (test-time only)"
+    FORCE)
+set(xsdtests_ARCHIVE_SHA256
+    "2aeff935632a3a13967fbe3d9a99a874de4bad7d9dde2987ac7adcc517b603ab"
+    CACHE STRING "SHA-256 hash of the archive of the pinned suite" FORCE)
 
 find_package(CMakeUtilities)
 find_package(CTestDeps REQUIRED)

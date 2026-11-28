@@ -1,0 +1,9 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+oracleMeta/Zone.testSet#zone403/zone403.n1.xml	valid	untriaged
+oracleMeta/Zone.testSet#zone404/zone404.n1.xml	valid	untriaged
+oracleMeta/Zone.testSet#zone404/zone404.n2.xml	valid	untriaged
+oracleMeta/Zone.testSet#zone408/zone408.xsd	valid	untriaged
+oracleMeta/Zone.testSet#zone409/zone409.xsd	valid	untriaged

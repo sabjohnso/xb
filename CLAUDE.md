@@ -72,6 +72,12 @@ ctest --test-dir build-clang-20 -C Release -R <pattern> --output-on-failure
 
 Tests are enabled by default (`xb_BUILD_TESTING=ON`).
 
+The W3C XML Schema Test Suite (XSTS) run is off by default
+(`xb_BUILD_XSTS=OFF`). With it on, `ctest -L xsts` runs one test for each
+contributor against `test/xsts/expectations/<contributor>.txt`, and the
+target `xb_xsts_write_expectations` writes those files again. Use
+`ctest -LE xsts` to leave the run out.
+
 ## Project Layout
 
 ```
@@ -84,6 +90,7 @@ test/
   unit/                 # Unit tests (Catch2)
   feature/              # Feature/integration tests
   integration/          # End-to-end integration tests (FIXML, UBL, DocBook)
+  xsts/                 # W3C XML Schema Test Suite run (xb_BUILD_XSTS)
 schema/                 # XSD schemas shipped with xb (xb-typemap.xsd, xb-encoding.xsd, etc.)
 examples/               # Usage examples
 cmake/                  # CMake dependency configuration

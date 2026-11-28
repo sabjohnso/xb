@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:root" xmlns="urn:root"
+           elementFormDefault="qualified">
+  <xs:include schemaLocation="root.xsd"/>
+  <xs:element name="item" type="xs:int"/>
+</xs:schema>

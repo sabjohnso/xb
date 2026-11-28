@@ -7,6 +7,19 @@ option(xb_BUILD_EXAMPLES "Build the xb examples" ${PROJECT_IS_TOP_LEVEL})
 option(xb_BUILD_INTEGRATION_TESTS "Build the xb integration tests" OFF)
 option(xb_BUILD_DOCS "Build the documentation site" OFF)
 option(xb_BUILD_FUZZERS "Build the libFuzzer-based fuzz harnesses" OFF)
+option(xb_BUILD_XSTS
+  "Build the W3C XML Schema Test Suite (XSTS) conformance run (test/xsts).\
+ The configure downloads the pinned suite unless xb_XSTS_SOURCE_DIR names a\
+ local copy."
+  OFF)
+set(xb_XSTS_SOURCE_DIR "" CACHE PATH
+  "A local copy of the W3C XML Schema Test Suite.  Empty: download the\
+ pinned archive.")
+if(xb_BUILD_XSTS AND NOT xb_BUILD_TESTING)
+  message(WARNING
+    "xb_BUILD_XSTS is ON but xb_BUILD_TESTING is OFF, so the XSTS run is not "
+    "built.  Set xb_BUILD_TESTING=ON to build it.")
+endif()
 option(xb_USE_RE2
   "Use RE2 for pattern matching that would otherwise use std::regex.\
  Provides linear-time matching and avoids catastrophic backtracking on\

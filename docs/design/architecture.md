@@ -105,6 +105,7 @@ test/
   unit/                 Unit tests (Catch2)
   feature/              Feature/integration tests
   integration/          End-to-end integration tests
+  xsts/                 W3C XML Schema Test Suite run (xb_BUILD_XSTS)
 schema/                 XSD schemas shipped with xb
 examples/               Usage examples
 cmake/                  CMake dependency configuration

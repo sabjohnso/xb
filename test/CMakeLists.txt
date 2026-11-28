@@ -13,3 +13,7 @@ endif()
 if(xb_BUILD_FUZZERS)
   add_subdirectory(fuzz)
 endif()
+
+if(xb_BUILD_XSTS)
+  add_subdirectory(xsts)
+endif()
