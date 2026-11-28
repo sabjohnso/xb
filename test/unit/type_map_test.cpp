@@ -11,9 +11,30 @@ using namespace xb;
 // defaults and find
 // ---------------------------------------------------------------------------
 
-TEST_CASE("type_map defaults has 36 entries", "[type_map]") {
+TEST_CASE("type_map defaults has 41 entries", "[type_map]") {
   auto map = type_map::defaults();
-  CHECK(map.size() == 38);
+  CHECK(map.size() == 41);
+}
+
+// XSD 1.1 Part 2 derives dateTimeStamp from dateTime, and dayTimeDuration
+// and yearMonthDuration from duration.  Each maps to the C++ type of its
+// base type.
+TEST_CASE("type_map defaults: XSD 1.1 date/time types map to their base type",
+          "[type_map]") {
+  auto map = type_map::defaults();
+
+  auto* stamp = map.find("dateTimeStamp");
+  REQUIRE(stamp != nullptr);
+  CHECK(stamp->cpp_type == "xb::date_time");
+  CHECK(stamp->cpp_header == "<xb/date_time.hpp>");
+
+  for (const auto* name : {"dayTimeDuration", "yearMonthDuration"}) {
+    INFO(name);
+    auto* dur = map.find(name);
+    REQUIRE(dur != nullptr);
+    CHECK(dur->cpp_type == "xb::duration");
+    CHECK(dur->cpp_header == "<xb/duration.hpp>");
+  }
 }
 
 TEST_CASE("type_map defaults: decimal maps to xb::decimal", "[type_map]") {
@@ -215,6 +236,25 @@ TEST_CASE("type_map load: single mapping", "[type_map]") {
   CHECK(m->cpp_header == "<cmath>");
 }
 
+// A type with a default mapping can also have a mapping in a document.
+TEST_CASE("type_map load: the XSD 1.1 date/time types can be mapped",
+          "[type_map]") {
+  for (const auto* name :
+       {"dateTimeStamp", "dayTimeDuration", "yearMonthDuration"}) {
+    INFO(name);
+    expat_reader reader(
+        std::string(R"(<xb:typemap xmlns:xb="http://xb.dev/typemap">
+                                         <xb:mapping xsd-type=")") +
+        name + R"(" cpp-type="std::string"
+                                    cpp-header="&lt;string&gt;"/>
+                                     </xb:typemap>)");
+    auto map = type_map::load(reader);
+    auto* m = map.find(name);
+    REQUIRE(m != nullptr);
+    CHECK(m->cpp_type == "std::string");
+  }
+}
+
 TEST_CASE("type_map load: multiple mappings", "[type_map]") {
   std::string doc = R"(
     <xb:typemap xmlns:xb="http://xb.dev/typemap">
@@ -299,7 +339,7 @@ TEST_CASE("type_map merge: single override replaces entry", "[type_map]") {
   CHECK(m->cpp_header == "<cmath>");
 
   // Other entries untouched
-  CHECK(map.size() == 38);
+  CHECK(map.size() == type_map::defaults().size());
   CHECK(map.find("integer")->cpp_type == "xb::integer");
   CHECK(map.find("string")->cpp_type == "std::string");
 }
@@ -317,7 +357,7 @@ TEST_CASE("type_map merge: multiple overrides", "[type_map]") {
   CHECK(map.find("decimal")->cpp_type == "double");
   CHECK(map.find("integer")->cpp_type == "int64_t");
   CHECK(map.find("dateTime")->cpp_type == "my::ts");
-  CHECK(map.size() == 38);
+  CHECK(map.size() == type_map::defaults().size());
 }
 
 TEST_CASE("type_map merge: empty overrides is no-op", "[type_map]") {
@@ -377,7 +417,7 @@ TEST_CASE("type_map end-to-end: defaults + load + merge", "[type_map]") {
   CHECK(map.find("dateTime")->cpp_type == "xb::date_time");
   CHECK(map.find("hexBinary")->cpp_type == "std::vector<std::byte>");
 
-  CHECK(map.size() == 38);
+  CHECK(map.size() == type_map::defaults().size());
 }
 
 TEST_CASE("type_map defaults: list types map to vector<string>", "[type_map]") {

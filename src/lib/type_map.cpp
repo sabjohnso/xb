@@ -59,6 +59,12 @@ namespace xb {
     map.set("time", {"xb::time", "<xb/time.hpp>"});
     map.set("duration", {"xb::duration", "<xb/duration.hpp>"});
 
+    // XSD 1.1 date/time types: each one maps to the C++ type of its base
+    // type (dateTime or duration).
+    map.set("dateTimeStamp", {"xb::date_time", "<xb/date_time.hpp>"});
+    map.set("dayTimeDuration", {"xb::duration", "<xb/duration.hpp>"});
+    map.set("yearMonthDuration", {"xb::duration", "<xb/duration.hpp>"});
+
     // Binary types
     map.set("hexBinary", {"std::vector<std::byte>", "<vector> <cstddef>"});
     map.set("base64Binary", {"std::vector<std::byte>", "<vector> <cstddef>"});
@@ -98,6 +104,9 @@ namespace xb {
         "date",
         "time",
         "duration",
+        "dateTimeStamp",
+        "dayTimeDuration",
+        "yearMonthDuration",
         "hexBinary",
         "base64Binary",
         "anyURI",

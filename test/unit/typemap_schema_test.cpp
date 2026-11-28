@@ -1,3 +1,5 @@
+#include "../../src/lib/xsd_builtin_names.hpp"
+
 #include <xb/expat_reader.hpp>
 #include <xb/xml_reader.hpp>
 
@@ -187,6 +189,9 @@ TEST_CASE("typemap schema: xsd-type restricted to known XSD built-in types",
       "date",
       "time",
       "duration",
+      "dateTimeStamp",
+      "dayTimeDuration",
+      "yearMonthDuration",
       "hexBinary",
       "base64Binary",
       "anyURI",
@@ -226,4 +231,11 @@ TEST_CASE("typemap schema: xsd-type restricted to known XSD built-in types",
   }
 
   CHECK(found == expected);
+
+  // Each name that a type map can map is a built-in simple type of the one
+  // table of xb.
+  for (const auto& name : found) {
+    INFO(name);
+    CHECK(xb::detail::is_builtin_simple_type_name(name));
+  }
 }

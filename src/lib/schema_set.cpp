@@ -1,6 +1,7 @@
 #include <xb/schema_set.hpp>
 
-#include <set>
+#include "xsd_builtin_names.hpp"
+
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -11,60 +12,13 @@ namespace xb {
 
     const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
 
-    // Built-in XSD type local names that don't need explicit definitions
-    const std::set<std::string> builtin_types = {
-        "anyType",
-        "anySimpleType",
-        "string",
-        "normalizedString",
-        "token",
-        "boolean",
-        "float",
-        "double",
-        "decimal",
-        "integer",
-        "nonPositiveInteger",
-        "negativeInteger",
-        "nonNegativeInteger",
-        "positiveInteger",
-        "long",
-        "int",
-        "short",
-        "byte",
-        "unsignedLong",
-        "unsignedInt",
-        "unsignedShort",
-        "unsignedByte",
-        "dateTime",
-        "date",
-        "time",
-        "duration",
-        "hexBinary",
-        "base64Binary",
-        "anyURI",
-        "QName",
-        "ID",
-        "IDREF",
-        "NMTOKEN",
-        "language",
-        "NOTATION",
-        "ENTITY",
-        "ENTITIES",
-        "IDREFS",
-        "NMTOKENS",
-        "Name",
-        "NCName",
-        "gYear",
-        "gYearMonth",
-        "gMonth",
-        "gMonthDay",
-        "gDay",
-    };
-
+    // A built-in type needs no definition: xs:anyType and each built-in
+    // simple type of the one table (xsd_builtin_names.hpp).
     bool
     is_builtin_type(const qname& name) {
       return name.namespace_uri() == xs_ns &&
-             builtin_types.count(name.local_name()) > 0;
+             (name.local_name() == "anyType" ||
+              detail::is_builtin_simple_type_name(name.local_name()));
     }
 
     void

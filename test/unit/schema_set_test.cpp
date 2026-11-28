@@ -1,14 +1,38 @@
+#include "../../src/lib/xsd_builtin_names.hpp"
+
 #include <xb/expat_reader.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
+#include <xb/validation/simple_type_checker.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <set>
+#include <stdexcept>
 #include <string>
+#include <string_view>
+#include <vector>
 
 using namespace xb;
 
 static const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
+
+static schema
+parse_xsd(const std::string& xml);
+
+// True when a schema with one element of the type xs:<local> resolves.
+static bool
+resolves_builtin(const std::string& local) {
+  schema_set ss;
+  ss.add(parse_xsd(R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                                   targetNamespace="urn:test">
+                        <xs:element name="e" type="xs:)" +
+                   local + R"("/></xs:schema>)"));
+  try {
+    ss.resolve();
+    return true;
+  } catch (const std::runtime_error&) { return false; }
+}
 
 static schema
 parse_xsd(const std::string& xml) {
@@ -64,6 +88,115 @@ TEST_CASE("schema_set: built-in XSD types resolve", "[schema_set]") {
   ss.add(std::move(s));
   // Should not throw — xs:string, xs:int, xs:decimal are built-in
   CHECK_NOTHROW(ss.resolve());
+}
+
+// XSD 1.1 Part 2 adds anyAtomicType, dayTimeDuration, yearMonthDuration and
+// dateTimeStamp.  A type reference, an attribute type and a restriction base
+// can name them.
+TEST_CASE("schema_set: the XSD 1.1 built-in types resolve", "[schema_set]") {
+  auto s = parse_xsd(R"(
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+               targetNamespace="urn:test">
+      <xs:element name="stamp" type="xs:dateTimeStamp"/>
+      <xs:element name="any" type="xs:anyAtomicType"/>
+      <xs:element name="pause">
+        <xs:complexType>
+          <xs:attribute name="length" type="xs:dayTimeDuration"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:simpleType name="Term">
+        <xs:restriction base="xs:yearMonthDuration"/>
+      </xs:simpleType>
+    </xs:schema>
+  )");
+
+  schema_set ss;
+  ss.add(std::move(s));
+  CHECK_NOTHROW(ss.resolve());
+}
+
+// Names that are near a built-in type name but are not one.  precisionDecimal
+// was in a draft of XSD 1.1 and is not in the Recommendation.
+static const std::vector<std::string> near_miss_names = {
+    "anytype",   "AnyType",          "dateTimestamp",  "DayTimeDuration",
+    "anyAtomic", "yearMonth",        "String",         "DateTime",
+    "datetime",  "precisionDecimal", "anySimpleTypes", "Integer"};
+
+// The built-in simple types of XSD 1.1 Part 2 (section 3): anySimpleType,
+// anyAtomicType, the 19 primitive types, the 3 built-in list types and the
+// 25 other derived types.  The table must hold exactly these names.
+TEST_CASE("schema_set: the table holds the built-in simple types of XSD 1.1",
+          "[schema_set]") {
+  const std::set<std::string_view> xsd11 = {
+      "anySimpleType", "anyAtomicType",
+      // primitive
+      "string", "boolean", "decimal", "float", "double", "duration", "dateTime",
+      "time", "date", "gYearMonth", "gYear", "gMonthDay", "gDay", "gMonth",
+      "hexBinary", "base64Binary", "anyURI", "QName", "NOTATION",
+      // list
+      "NMTOKENS", "IDREFS", "ENTITIES",
+      // other derived
+      "normalizedString", "token", "language", "NMTOKEN", "Name", "NCName",
+      "ID", "IDREF", "ENTITY", "integer", "nonPositiveInteger",
+      "negativeInteger", "long", "int", "short", "byte", "nonNegativeInteger",
+      "unsignedLong", "unsignedInt", "unsignedShort", "unsignedByte",
+      "positiveInteger", "yearMonthDuration", "dayTimeDuration",
+      "dateTimeStamp"};
+  REQUIRE(xsd11.size() == 49);
+  const std::set<std::string_view> table(
+      xb::detail::builtin_simple_type_names.begin(),
+      xb::detail::builtin_simple_type_names.end());
+  CHECK(table == xsd11);
+  CHECK(table.size() == xb::detail::builtin_simple_type_names.size());
+}
+
+// resolve() accepts a reference to a name of xs exactly when the name is
+// xs:anyType or a name of the table of built-in simple types.
+TEST_CASE("schema_set: resolve accepts exactly the built-in type names",
+          "[schema_set]") {
+  for (const auto name : xb::detail::builtin_simple_type_names) {
+    INFO(name);
+    CHECK(resolves_builtin(std::string(name)));
+  }
+  CHECK(resolves_builtin("anyType"));
+  for (const auto& name : near_miss_names) {
+    INFO(name);
+    CHECK_FALSE(resolves_builtin(name));
+  }
+}
+
+// A built-in type name in another namespace, or in no namespace, is not a
+// built-in type.
+TEST_CASE("schema_set: a built-in name in another namespace does not resolve",
+          "[schema_set]") {
+  for (const auto* reference : {"t:string", "t:anyType", "string"}) {
+    INFO(reference);
+    schema_set ss;
+    ss.add(parse_xsd(std::string(R"(<xs:schema
+        xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:t="urn:other"
+        targetNamespace="urn:test"><xs:element name="e" type=")") +
+                     reference + R"("/></xs:schema>)"));
+    CHECK_THROWS_AS(ss.resolve(), std::runtime_error);
+  }
+}
+
+// The schema set and the validator use one table, so they know the same
+// built-in simple types.  xs:anyType is a complex type.
+TEST_CASE("schema_set: the validator knows exactly the built-in simple types",
+          "[schema_set]") {
+  for (const auto name : xb::detail::builtin_simple_type_names) {
+    INFO(name);
+    CHECK(validation::is_builtin_simple_type(qname(xs_ns, std::string(name))));
+    CHECK_FALSE(validation::is_builtin_simple_type(
+        qname("urn:other", std::string(name))));
+    CHECK_FALSE(
+        validation::is_builtin_simple_type(qname("", std::string(name))));
+  }
+  CHECK_FALSE(validation::is_builtin_simple_type(qname(xs_ns, "anyType")));
+  for (const auto& name : near_miss_names) {
+    INFO(name);
+    CHECK_FALSE(validation::is_builtin_simple_type(qname(xs_ns, name)));
+  }
 }
 
 // 3. Unresolved type reference — resolve() throws

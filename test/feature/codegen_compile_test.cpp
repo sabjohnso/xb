@@ -926,6 +926,38 @@ TEST_CASE("generate from simple type with pattern facet compiles",
   CHECK(compile_generated_files(files, "facet_pattern_compile"));
 }
 
+// Review finding 4: a schema with the XSD 1.1 date and duration types
+// resolves, and the code that xb generates for it compiles.
+TEST_CASE("generate from the XSD 1.1 date and duration types compiles",
+          "[codegen][compile][xsd11]") {
+  expat_reader reader(R"(
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+               targetNamespace="http://example.com/xsd11"
+               xmlns="http://example.com/xsd11"
+               elementFormDefault="qualified">
+      <xs:element name="event">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="stamp" type="xs:dateTimeStamp"/>
+            <xs:element name="pause" type="xs:dayTimeDuration"/>
+            <xs:element name="term" type="xs:yearMonthDuration"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:schema>)");
+  schema_parser parser;
+  schema_set ss;
+  ss.add(parser.parse(reader));
+  ss.resolve();
+
+  auto types = type_map::defaults();
+  codegen gen(ss, types);
+  auto files = gen.generate();
+
+  REQUIRE(files.size() == 1);
+  CHECK(compile_generated_files(files, "xsd11_date_duration_compile"));
+}
+
 TEST_CASE("generate from complex type with cardinality constraints compiles",
           "[codegen][compile][cardinality]") {
   schema s;

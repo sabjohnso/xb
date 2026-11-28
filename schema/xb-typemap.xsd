@@ -39,6 +39,9 @@
       <xs:enumeration value="date"/>
       <xs:enumeration value="time"/>
       <xs:enumeration value="duration"/>
+      <xs:enumeration value="dateTimeStamp"/>
+      <xs:enumeration value="dayTimeDuration"/>
+      <xs:enumeration value="yearMonthDuration"/>
       <xs:enumeration value="hexBinary"/>
       <xs:enumeration value="base64Binary"/>
       <xs:enumeration value="anyURI"/>

@@ -68,6 +68,13 @@ generated code and other XML.
   It now compiles it one time.
 - The code generator read the value of a type alternative test that holds
   `=` or `!=` incorrectly.
+- `schema_set::resolve()` refused the XSD 1.1 built-in types
+  `xs:dateTimeStamp`, `xs:dayTimeDuration`, `xs:yearMonthDuration` and
+  `xs:anyAtomicType`, so `xb validate` and `xb generate` stopped with
+  "unresolved type reference". The schema set and the validator now use one
+  table of the built-in simple types. The default type map maps
+  `xs:dateTimeStamp` to `xb::date_time`, and the two durations to
+  `xb::duration`.
 
 ### Known limits
 

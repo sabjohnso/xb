@@ -661,6 +661,31 @@ TEST_CASE("validate: a schema file that cannot be read exits 2",
   cleanup_dir(dir);
 }
 
+// Review finding 4 (issue 15): a schema with an XSD 1.1 built-in type
+// resolves, and the validator checks the type.  xs:dateTimeStamp needs a
+// time zone.
+TEST_CASE("validate: a schema with an XSD 1.1 built-in type",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_xsd11_type");
+  auto xsd =
+      write_file(dir, "s.xsd",
+                 "<xs:schema "
+                 "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n"
+                 "  <xs:element name=\"stamp\" type=\"xs:dateTimeStamp\"/>\n"
+                 "</xs:schema>\n");
+  auto good =
+      write_file(dir, "good.xml", "<stamp>2026-11-28T10:00:00Z</stamp>\n");
+  auto bad = write_file(dir, "bad.xml", "<stamp>2026-11-28T10:00:00</stamp>\n");
+  std::string err;
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + good, err) == 0);
+  CHECK(err.empty());
+  CHECK(run_cli_stderr("validate --schema " + xsd + " " + bad, err) == 5);
+  // The value error has the position of the end tag.
+  CHECK(err == bad + ":1:26: /stamp: Invalid value: The text is not a valid "
+                     "date or time of this type.\n");
+  cleanup_dir(dir);
+}
+
 TEST_CASE("validate: the first failing document sets the status",
           "[cli][validate]") {
   auto dir = make_tmp_dir("validate_order");

@@ -1,5 +1,8 @@
 #include "lexical_rules.hpp"
 
+#include "../xsd_builtin_names.hpp"
+
+#include <algorithm>
 #include <array>
 
 namespace xb::validation::detail {
@@ -179,6 +182,16 @@ namespace xb::validation::detail {
         atom("gMonth", rule::g_month),
         atom("hexBinary", rule::hex_binary),
         atom("base64Binary", rule::base64_binary)};
+
+    // The rule table names the types of the one table of built-in simple
+    // types, in the same order.  schema_set resolves a type reference with
+    // that table, so the validator and the schema set know the same types.
+    static_assert(std::ranges::equal(builtin_table,
+                                     xb::detail::builtin_simple_type_names, {},
+                                     &builtin_type::name),
+                  "builtin_table and builtin_simple_type_names "
+                  "(xsd_builtin_names.hpp) must name the same types in the "
+                  "same order");
 
   } // namespace
 
