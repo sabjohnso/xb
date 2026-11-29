@@ -1865,6 +1865,64 @@ namespace {
     return result;
   }
 
+  // (a, c*) of xs:all, repeated.  A repeating member does not start a
+  // repetition, so every repetition after the first starts with a.  In the
+  // first repetition a is anywhere among the c elements.  The writer gives a,
+  // then the c elements.
+  generated_document
+  all_repeating_member_document(random_engine& rng) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 0, 4); i > 0; --i) {
+      const auto a_text = random_string(rng);
+      std::vector<text_value> c_texts;
+      for (std::size_t j = random_in(rng, 0, 3); j > 0; --j)
+        c_texts.push_back(random_string(rng));
+      const bool first_repetition = result.document.empty();
+      const std::size_t a_position =
+          first_repetition ? random_in(rng, 0, c_texts.size()) : 0;
+      for (std::size_t j = 0; j <= c_texts.size(); ++j) {
+        if (j == a_position)
+          result.document += element_text("a", a_text.document);
+        if (j < c_texts.size())
+          result.document += element_text("c", c_texts[j].document);
+      }
+      result.expected += element_text("a", a_text.written);
+      for (const auto& c_text : c_texts)
+        result.expected += element_text("c", c_text.written);
+    }
+    return result;
+  }
+
+  // (a, choice(x, y)?)* and (a, choice(x, y)*)*: every repetition starts
+  // with a.  The optional choice has one element, the repeated choice has
+  // none to three.
+  generated_document
+  choice_cardinality_document(random_engine& rng, bool repeated) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 0, 4); i > 0; --i) {
+      result.add("a", random_string(rng));
+      const std::size_t count =
+          repeated ? random_in(rng, 0, 3) : random_in(rng, 0, 1);
+      for (std::size_t j = 0; j < count; ++j) {
+        if (coin(rng))
+          result.add("x", random_string(rng));
+        else
+          result.add("y", random_number(rng));
+      }
+    }
+    return result;
+  }
+
+  generated_document
+  optional_choice_document(random_engine& rng) {
+    return choice_cardinality_document(rng, false);
+  }
+
+  generated_document
+  repeated_choice_document(random_engine& rng) {
+    return choice_cardinality_document(rng, true);
+  }
+
   struct property_shape {
     std::string name;
     std::string schema_text;
@@ -1921,6 +1979,14 @@ TEST_CASE("the reader and the writer of a repeated group: document, items, "
       {"inner_repeat", repeat_inner_repeat_schema, inner_repeat_document},
       {"all", repeat_all_schema, all_document},
       {"choice", repeat_choice_schema, choice_document},
+      {"all_repeating_member", repeat_all_repeating_member_schema,
+       all_repeating_member_document},
+      {"optional_choice", repeat_choice_cardinality_schema("minOccurs=\"0\""),
+       optional_choice_document},
+      {"repeated_choice",
+       repeat_choice_cardinality_schema("minOccurs=\"0\" "
+                                        "maxOccurs=\"unbounded\""),
+       repeated_choice_document},
   };
   constexpr std::size_t document_count = 200;
 
