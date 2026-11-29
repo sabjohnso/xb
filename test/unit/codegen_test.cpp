@@ -4,6 +4,8 @@
 #include <xb/validation/grammar.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <set>
 #include <stdexcept>
@@ -5230,7 +5232,10 @@ TEST_CASE("a repeating top sequence or all in mixed content is the plain "
   }
 }
 
-TEST_CASE("a repeating top sequence or all in element content has a vector",
+// The type has one field: the vector of the structs of one repetition.  The
+// elements of the group are fields of that struct, not of the type.
+TEST_CASE("a repeating top sequence or all in element content has a vector "
+          "of repetitions",
           "[codegen][occurrence]") {
   for (const auto kind : {compositor_kind::sequence, compositor_kind::all}) {
     for (const bool wildcard : {false, true}) {
@@ -5242,10 +5247,399 @@ TEST_CASE("a repeating top sequence or all in element content has a vector",
       // The elements of a wildcard are a vector in the plain compositor too.
       CHECK((wildcard ||
              struct_fields(plain).find("std::vector<") == std::string::npos));
-      CHECK(struct_fields(repeated).find("std::vector<") != std::string::npos);
+      CHECK(struct_fields(repeated) == "std::vector<t_group> group;");
       CHECK(struct_fields(repeated) != struct_fields(plain));
     }
   }
+}
+
+namespace {
+
+  const std::string rg_ns = "http://example.com/test";
+
+  particle
+  rg_element(const std::string& name, const std::string& type,
+             occurrence occurs = {}) {
+    return particle(element_decl(qname{rg_ns, name}, qname{xs_ns, type}),
+                    occurs);
+  }
+
+  particle
+  rg_group(compositor_kind kind, std::vector<particle> members,
+           occurrence occurs) {
+    return particle(std::make_unique<model_group>(kind, std::move(members)),
+                    occurs);
+  }
+
+  template <typename... Particles>
+  std::vector<particle>
+  rg_list(Particles... particles) {
+    std::vector<particle> list;
+    (list.push_back(std::move(particles)), ...);
+    return list;
+  }
+
+  // A schema with the type T.  The top compositor of T is a sequence of
+  // `top`.
+  schema
+  rg_schema(std::vector<particle> top) {
+    schema s;
+    s.set_target_namespace(rg_ns);
+    model_group seq(compositor_kind::sequence, std::move(top));
+    content_type ct(content_kind::element_only,
+                    complex_content(qname{}, derivation_method::restriction,
+                                    std::move(seq)));
+    s.add_complex_type(
+        complex_type(qname{rg_ns, "T"}, false, false, std::move(ct)));
+    return s;
+  }
+
+  // The group (a, b?) of the examples.
+  std::vector<particle>
+  rg_a_b_optional() {
+    return rg_list(rg_element("a", "string"),
+                   rg_element("b", "int", occurrence{0, 1}));
+  }
+
+  int
+  rg_declaration_index(const cpp_file& file, const std::string& name) {
+    int index = 0;
+    for (const auto& decl : file.namespaces.at(0).declarations) {
+      if (auto* st = std::get_if<cpp_struct>(&decl)) {
+        if (st->name == name) return index;
+      }
+      ++index;
+    }
+    return -1;
+  }
+
+  // The names and types of the fields of a struct, as "type name;" items.
+  std::string
+  rg_fields(const cpp_file& file, const std::string& struct_name) {
+    const auto* st = find_struct(file, struct_name);
+    std::string text;
+    if (st != nullptr) {
+      for (const auto& f : st->fields) {
+        text += f.type + " " + f.name + ";";
+      }
+    }
+    return text;
+  }
+
+} // namespace
+
+TEST_CASE("a repeated top sequence is a vector of one struct per repetition",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(
+      rg_schema(rg_list(rg_group(compositor_kind::sequence, rg_a_b_optional(),
+                                 occurrence{0, unbounded}))));
+
+  const auto* item = find_struct(file, "t_group");
+  REQUIRE(item != nullptr);
+  CHECK(item->generate_equality);
+  CHECK(rg_fields(file, "t_group") ==
+        "std::string a;std::optional<int32_t> b;");
+  CHECK(rg_fields(file, "t") == "std::vector<t_group> group;");
+  // The struct of a repetition comes before the type that holds it.
+  CHECK(rg_declaration_index(file, "t_group") >= 0);
+  CHECK(rg_declaration_index(file, "t_group") <
+        rg_declaration_index(file, "t"));
+}
+
+TEST_CASE("a repeated top all keeps the cardinality of each element in the "
+          "struct of a repetition",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(rg_schema(
+      rg_list(rg_group(compositor_kind::all,
+                       rg_list(rg_element("a", "string"),
+                               rg_element("c", "int", occurrence{0, unbounded}),
+                               particle(wildcard{}, occurrence{})),
+                       occurrence{1, 3}))));
+
+  CHECK(rg_fields(file, "t_group") == "std::string a;std::vector<int32_t> c;"
+                                      "std::vector<xb::any_element> any;");
+  CHECK(rg_fields(file, "t") == "std::vector<t_group> group;");
+}
+
+TEST_CASE("a type with two repeated groups numbers the structs and the fields",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(rg_schema(rg_list(
+      rg_group(compositor_kind::sequence, rg_list(rg_element("x", "string")),
+               occurrence{0, unbounded}),
+      rg_group(compositor_kind::all, rg_list(rg_element("y", "int")),
+               occurrence{1, unbounded}))));
+
+  CHECK(rg_fields(file, "t_group") == "std::string x;");
+  CHECK(rg_fields(file, "t_group_2") == "int32_t y;");
+  CHECK(rg_fields(file, "t") ==
+        "std::vector<t_group> group;std::vector<t_group_2> group_2;");
+}
+
+TEST_CASE("a repeated sequence inside a sequence is a vector of repetitions",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(
+      rg_schema(rg_list(rg_element("head", "string"),
+                        rg_group(compositor_kind::sequence, rg_a_b_optional(),
+                                 occurrence{1, unbounded}),
+                        rg_element("tail", "int", occurrence{0, 1}))));
+
+  CHECK(rg_fields(file, "t_group") ==
+        "std::string a;std::optional<int32_t> b;");
+  CHECK(rg_fields(file, "t") == "std::string head;std::vector<t_group> group;"
+                                "std::optional<int32_t> tail;");
+}
+
+// The type group exists in the schema for schemas.  A field named like a type
+// gets an underscore, and the reader and the writer use the same name.
+TEST_CASE("the field of a repeated group does not take the name of a type",
+          "[codegen][occurrence][group]") {
+  auto s = rg_schema(rg_list(rg_group(
+      compositor_kind::sequence, rg_a_b_optional(), occurrence{0, unbounded})));
+  s.add_complex_type(
+      complex_type(qname{rg_ns, "group"}, false, false, content_type{}));
+  const auto file = generate_one(std::move(s));
+
+  CHECK(rg_fields(file, "t") == "std::vector<t_group_> group_;");
+  const auto* write = find_function(file, "write_t");
+  REQUIRE(write != nullptr);
+  CHECK(write->body.find("value.group_") != std::string::npos);
+  const auto* read = find_function(file, "read_t");
+  REQUIRE(read != nullptr);
+  CHECK(read->body.find("result.group_.") != std::string::npos);
+  CHECK(read->body.find("result.group.") == std::string::npos);
+}
+
+// A choice with no element makes no field.  It is not a member of the
+// repetition struct, and it does not take the number of a choice.
+TEST_CASE("an empty choice in a repeated sequence is not a member of the "
+          "repetition struct",
+          "[codegen][occurrence][group]") {
+  {
+    const auto file = generate_one(rg_schema(rg_list(
+        rg_group(compositor_kind::sequence,
+                 rg_list(rg_group(compositor_kind::choice,
+                                  std::vector<particle>{}, occurrence{}),
+                         rg_element("a", "string")),
+                 occurrence{0, unbounded}))));
+    CHECK(rg_fields(file, "t_group") == "std::string a;");
+    const auto* write = find_function(file, "write_t");
+    REQUIRE(write != nullptr);
+    CHECK(write->body.find("group_item.a") != std::string::npos);
+  }
+  {
+    const auto file = generate_one(rg_schema(rg_list(rg_group(
+        compositor_kind::sequence,
+        rg_list(
+            rg_group(compositor_kind::choice, std::vector<particle>{},
+                     occurrence{}),
+            rg_group(compositor_kind::choice,
+                     rg_list(rg_element("c", "int"), rg_element("d", "string")),
+                     occurrence{})),
+        occurrence{0, unbounded}))));
+    CHECK(rg_fields(file, "t_group") ==
+          "std::variant<int32_t, std::string> choice;");
+    const auto* write = find_function(file, "write_t");
+    const auto* read = find_function(file, "read_t");
+    REQUIRE(write != nullptr);
+    REQUIRE(read != nullptr);
+    CHECK(write->body.find("group_item.choice") != std::string::npos);
+    CHECK(read->body.find("result.group.back().choice") != std::string::npos);
+  }
+}
+
+// The name of the field of a group is the first one that the type does not
+// use.
+TEST_CASE("the field of a repeated group takes the next name that is free",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(rg_schema(
+      rg_list(rg_element("group", "string"), rg_element("group_2", "int"),
+              rg_group(compositor_kind::sequence, rg_a_b_optional(),
+                       occurrence{0, unbounded}))));
+
+  CHECK(rg_fields(file, "t") ==
+        "std::string group;int32_t group_2;std::vector<t_group_3> group_3;");
+  CHECK(rg_fields(file, "t_group_3") ==
+        "std::string a;std::optional<int32_t> b;");
+}
+
+// The reader of an xs:all keeps one flag for each member.  The number of the
+// members is known when the code is generated, so the flags do not allocate.
+TEST_CASE("the reader of a repeated xs:all keeps the flags in a std::bitset",
+          "[codegen][occurrence][group]") {
+  const auto file = generate_one(rg_schema(rg_list(rg_group(
+      compositor_kind::all, rg_a_b_optional(), occurrence{0, unbounded}))));
+  const auto* read = find_function(file, "read_t");
+  REQUIRE(read != nullptr);
+  CHECK(read->body.find("std::bitset<2>") != std::string::npos);
+  CHECK(read->body.find("std::vector<bool>") == std::string::npos);
+}
+
+TEST_CASE("a group reference with maxOccurs above one is a vector of "
+          "repetitions",
+          "[codegen][occurrence][group]") {
+  auto s = rg_schema(
+      rg_list(particle(group_ref{qname{rg_ns, "G"}}, occurrence{0, 4})));
+  s.add_model_group_def(
+      model_group_def(qname{rg_ns, "G"}, model_group(compositor_kind::sequence,
+                                                     rg_a_b_optional())));
+  const auto file = generate_one(std::move(s));
+
+  CHECK(rg_fields(file, "t_group") ==
+        "std::string a;std::optional<int32_t> b;");
+  CHECK(rg_fields(file, "t") == "std::vector<t_group> group;");
+}
+
+namespace {
+
+  // The content of a repeated sequence that a repetition struct does not
+  // hold.  Each case gives the schema of the type T with that content.
+  schema
+  rg_unsupported_nested_sequence() {
+    return rg_schema(rg_list(rg_group(
+        compositor_kind::sequence,
+        rg_list(rg_element("a", "string"),
+                rg_group(compositor_kind::sequence,
+                         rg_list(rg_element("c", "int")), occurrence{})),
+        occurrence{0, unbounded})));
+  }
+
+  schema
+  rg_unsupported_nested_group_reference() {
+    auto s = rg_schema(rg_list(
+        rg_group(compositor_kind::sequence,
+                 rg_list(rg_element("a", "string"),
+                         particle(group_ref{qname{rg_ns, "G"}}, occurrence{})),
+                 occurrence{0, unbounded})));
+    s.add_model_group_def(model_group_def(
+        qname{rg_ns, "G"}, model_group(compositor_kind::sequence,
+                                       rg_list(rg_element("c", "int")))));
+    return s;
+  }
+
+  schema
+  rg_unsupported_substitution_group() {
+    auto s = rg_schema(rg_list(rg_group(
+        compositor_kind::sequence,
+        rg_list(rg_element("a", "string"),
+                particle(element_ref{qname{rg_ns, "Shape"}}, occurrence{})),
+        occurrence{0, unbounded})));
+    s.add_element(element_decl(qname{rg_ns, "Shape"}, qname{xs_ns, "string"},
+                               false, true));
+    s.add_element(element_decl(qname{rg_ns, "Circle"}, qname{xs_ns, "string"},
+                               false, false, {}, {}, qname{rg_ns, "Shape"}));
+    return s;
+  }
+
+  schema
+  rg_unsupported_conditional_type() {
+    std::vector<type_alternative> alts = {
+        {std::string("@k = '1'"), qname{rg_ns, "AType"}},
+        {std::nullopt, qname{rg_ns, "BType"}},
+    };
+    auto s = rg_schema(rg_list(
+        rg_group(compositor_kind::sequence,
+                 rg_list(particle(
+                     element_decl(qname{rg_ns, "item"}, qname{rg_ns, "BType"},
+                                  false, false, std::nullopt, std::nullopt,
+                                  std::nullopt, std::move(alts)),
+                     occurrence{})),
+                 occurrence{0, unbounded})));
+    s.add_complex_type(
+        complex_type(qname{rg_ns, "AType"}, false, false, content_type{}));
+    s.add_complex_type(
+        complex_type(qname{rg_ns, "BType"}, false, false, content_type{}));
+    return s;
+  }
+
+} // namespace
+
+// A repeated group with such a member is not a vector of repetitions.  The
+// generator gives the code that it gave before the repetition structs: the
+// members are fields of the type, and each of them is a vector.
+TEST_CASE("a repeated group with a nested sequence, a group reference to a "
+          "sequence, a substitution group or a conditional type still "
+          "generates, with the members as vectors of the type",
+          "[codegen][occurrence][group]") {
+  const auto nested_sequence = generate_one(rg_unsupported_nested_sequence());
+  CHECK(rg_fields(nested_sequence, "t") ==
+        "std::vector<std::string> a;std::vector<int32_t> c;");
+  CHECK(find_struct(nested_sequence, "t_group") == nullptr);
+
+  const auto group_reference =
+      generate_one(rg_unsupported_nested_group_reference());
+  CHECK(rg_fields(group_reference, "t") ==
+        "std::vector<std::string> a;std::vector<int32_t> c;");
+
+  const auto substitution = generate_one(rg_unsupported_substitution_group());
+  CHECK(rg_fields(substitution, "t") ==
+        "std::vector<std::string> a;"
+        "std::vector<std::variant<std::string>> shape;");
+
+  const auto conditional = generate_one(rg_unsupported_conditional_type());
+  CHECK(rg_fields(conditional, "t") ==
+        "std::vector<std::variant<a_type, b_type>> item;");
+}
+
+namespace {
+
+  // The group (a, (c | d)) of the type T, repeated.
+  schema
+  rg_choice_member(occurrence choice_occurs) {
+    return rg_schema(
+        rg_list(rg_group(compositor_kind::sequence,
+                         rg_list(rg_element("a", "string"),
+                                 rg_group(compositor_kind::choice,
+                                          rg_list(rg_element("c", "int"),
+                                                  rg_element("d", "string")),
+                                          choice_occurs)),
+                         occurrence{0, unbounded})));
+  }
+
+} // namespace
+
+TEST_CASE("a choice in a repeated sequence is a variant field of the "
+          "repetition struct, with the cardinality of the choice",
+          "[codegen][occurrence][group]") {
+  const auto required = generate_one(rg_choice_member(occurrence{}));
+  CHECK(rg_fields(required, "t_group") ==
+        "std::string a;std::variant<int32_t, std::string> choice;");
+  CHECK(rg_fields(required, "t") == "std::vector<t_group> group;");
+
+  const auto optional = generate_one(rg_choice_member(occurrence{0, 1}));
+  CHECK(rg_fields(optional, "t_group") ==
+        "std::string a;std::optional<std::variant<int32_t, std::string>> "
+        "choice;");
+
+  const auto repeated =
+      generate_one(rg_choice_member(occurrence{0, unbounded}));
+  CHECK(rg_fields(repeated, "t_group") ==
+        "std::string a;std::vector<std::variant<int32_t, std::string>> "
+        "choice;");
+}
+
+TEST_CASE("a group reference to a choice in a repeated sequence is a member "
+          "of the repetition struct, and the choices are numbered",
+          "[codegen][occurrence][group]") {
+  auto s = rg_schema(rg_list(rg_group(
+      compositor_kind::sequence,
+      rg_list(
+          particle(group_ref{qname{rg_ns, "G"}}, occurrence{}),
+          rg_element("annotation", "string", occurrence{0, unbounded}),
+          rg_group(compositor_kind::choice,
+                   rg_list(rg_element("x", "int"), rg_element("y", "boolean")),
+                   occurrence{})),
+      occurrence{0, unbounded})));
+  s.add_model_group_def(model_group_def(
+      qname{rg_ns, "G"},
+      model_group(compositor_kind::choice,
+                  rg_list(rg_element("c", "int"), rg_element("d", "string")))));
+  const auto file = generate_one(std::move(s));
+
+  CHECK(rg_fields(file, "t_group") ==
+        "std::variant<int32_t, std::string> choice;"
+        "std::vector<std::string> annotation;"
+        "std::variant<int32_t, bool> choice_2;");
+  CHECK(rg_fields(file, "t") == "std::vector<t_group> group;");
 }
 
 TEST_CASE("custom file suffixes in split mode", "[codegen]") {

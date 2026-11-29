@@ -39,6 +39,16 @@ generated code and other XML.
 - **`expat_reader` refuses nesting deeper than 10 000 levels.** Set
   `expat_reader_options::max_depth` for a deeper document from a trusted
   source.
+- **A repeated `xs:sequence` or `xs:all` group is a vector of structs.**
+  For a group with `maxOccurs` greater than 1 (at the top of a type, nested,
+  or through `xs:group ref`), the code generator writes a struct for one
+  repetition (`t_group`, `t_group_2`, ...) and a field `group` of type
+  `std::vector<t_group>`. The reader and the writer keep the order of the
+  repetitions. Before 0.18.0 each element of the group was a vector field of
+  the enclosing struct, and the generated code compiled only for some
+  schemas. A group that holds a nested sequence or all group, an abstract
+  element with a substitution group, or an element with several alternative
+  types keeps the old shape (issue 39).
 - **The schema parser reads `xs:boolean` values.** An attribute such as
   `nillable="1"` is now true. Before 0.18.0 the parser read it as false.
 

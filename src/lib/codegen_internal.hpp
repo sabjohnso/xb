@@ -1,10 +1,12 @@
 #pragma once
 
+#include <xb/cpp_code.hpp>
 #include <xb/naming.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/type_map.hpp>
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -34,6 +36,30 @@ namespace xb {
     std::vector<choice_alternative> sub_members;
   };
 
+  struct field_plan_entry;
+
+  // A member of the repetition struct of a repeated group: a particle of
+  // the group that is a field of the struct.  `choice_index` is the index of
+  // the choice among the choices of the struct, or -1 for another member.
+  struct group_member {
+    const particle* member = nullptr;
+    int choice_index = -1;
+  };
+
+  // The plan of a repeated sequence or all group, as the generator of the
+  // types decided it.  The particle that repeats the group is the key: the
+  // read and write generators find the plan with it.
+  struct repetition_plan {
+    const particle* repeating_particle = nullptr;
+    compositor_kind compositor = compositor_kind::sequence;
+    std::string field_name;        // the field of the type: a vector of structs
+    std::string struct_name;       // the struct of one repetition
+    std::vector<cpp_field> fields; // the fields of one repetition
+    std::vector<group_member> members;
+    // The plan of the repetition struct: the entries of its choices.
+    std::vector<field_plan_entry> plan;
+  };
+
   // One entry in a field plan — maps to one field in the generated struct.
   struct field_plan_entry {
     std::string cpp_field_name; // "choice", "annotation", "name", etc.
@@ -52,6 +78,10 @@ namespace xb {
     // For attribute fields:
     bool is_attribute = false;
     bool is_required = false;
+
+    // For the field of a repeated sequence or all group: a vector of one
+    // struct per repetition.
+    std::optional<repetition_plan> repetition;
   };
 
   using field_plan = std::vector<field_plan_entry>;
@@ -67,6 +97,23 @@ namespace xb {
     const std::set<std::string>* all_namespaces = nullptr;
     const std::set<std::string>* schema_type_names = nullptr;
     const std::map<std::string, std::string>* type_rename_map = nullptr;
+
+    // The same resolver with other options.  The caller keeps `other`
+    // alive.  This is the only place that lists all the members, so a new
+    // member cannot be lost in a copy.
+    type_resolver
+    with_options(const codegen_options& other) const {
+      return {schemas,
+              types,
+              other,
+              current_ns,
+              referenced_namespaces,
+              union_variant_map,
+              cycle_types,
+              all_namespaces,
+              schema_type_names,
+              type_rename_map};
+    }
 
     bool
     is_cycle_type(const qname& type_name) const {

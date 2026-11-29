@@ -24,9 +24,14 @@
 
 #include <sys/wait.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -444,13 +449,12 @@ TEST_CASE("generate from CTA element compiles", "[codegen][compile][cta]") {
 namespace {
 
   // Compiles the header-only `files` with a main function that holds
-  // `main_body`, runs the program, and gives its exit status (or -1 when
-  // the compiler fails).
-  int
-  compile_and_run(const std::vector<cpp_file>& files,
-                  const std::string& main_body, const std::string& test_name,
-                  const std::string& extra_link_flags = "") {
-    auto tmp_dir = fs::temp_directory_path() / ("xb_run_" + test_name);
+  // `main_body` in the directory `tmp_dir`.  Gives true when the compiler
+  // succeeds.  The program is `tmp_dir / "test_exe"`.
+  bool
+  build_program(const std::vector<cpp_file>& files,
+                const std::string& main_body, const fs::path& tmp_dir,
+                const std::string& extra_link_flags = "") {
     fs::create_directories(tmp_dir);
     cpp_writer writer;
     for (const auto& file : files) {
@@ -464,6 +468,9 @@ namespace {
           out << "#include \"" << file.filename << "\"\n";
       }
       out << "#include <xb/expat_reader.hpp>\n"
+          << "#include <xb/ostream_writer.hpp>\n"
+          << "#include <iostream>\n"
+          << "#include <sstream>\n"
           << "int main() {\n"
           << main_body << "\n}\n";
     }
@@ -476,9 +483,20 @@ namespace {
         STRINGIFY(XB_INCLUDE_DIR) + " -o " + exe + " " +
         (tmp_dir / "main.cpp").string() + " " + STRINGIFY(XB_LIB_FILE) +
         " -lexpat " + extra_link_flags + " 2>&1";
+    return std::system(compile.c_str()) == 0;
+  }
+
+  // Compiles the header-only `files` with a main function that holds
+  // `main_body`, runs the program, and gives its exit status (or -1 when
+  // the compiler fails).
+  int
+  compile_and_run(const std::vector<cpp_file>& files,
+                  const std::string& main_body, const std::string& test_name,
+                  const std::string& extra_link_flags = "") {
+    auto tmp_dir = fs::temp_directory_path() / ("xb_run_" + test_name);
     int status = -1;
-    if (std::system(compile.c_str()) == 0) {
-      const int raw = std::system(exe.c_str());
+    if (build_program(files, main_body, tmp_dir, extra_link_flags)) {
+      const int raw = std::system((tmp_dir / "test_exe").string().c_str());
       status = WIFEXITED(raw) ? WEXITSTATUS(raw) : -1;
     }
     fs::remove_all(tmp_dir);
@@ -1060,15 +1078,886 @@ TEST_CASE("generate from a repeated top compositor compiles",
                                 content_kind::element_only, false, true));
 }
 
-// Known gap: the generated reader and writer do not handle a repeated
-// sequence or all group (the fields are vectors, and the reader assigns one
-// value).  A nested repeated sequence has the same gap, so it is not new.
 TEST_CASE("generate from a repeated top sequence or all compiles",
-          "[codegen][compile][occurrence][!shouldfail]") {
+          "[codegen][compile][occurrence]") {
   CHECK(top_compositor_compiles("repeat_sequence", compositor_kind::sequence,
                                 content_kind::element_only, false, true));
   CHECK(top_compositor_compiles("repeat_all_wildcard", compositor_kind::all,
                                 content_kind::element_only, true, true));
+}
+
+namespace {
+
+  const std::string repeat_schema_head =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">)";
+
+  // (a, b?)* at the top of the type T.
+  const std::string repeat_top_sequence_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence minOccurs="0" maxOccurs="unbounded">
+    <xs:element name="a" type="xs:string"/>
+    <xs:element name="b" type="xs:int" minOccurs="0"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // head, (a, b?)+, tail? in the type T: the repeated sequence is nested.
+  const std::string repeat_nested_sequence_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="head" type="xs:string"/>
+    <xs:sequence maxOccurs="unbounded">
+      <xs:element name="a" type="xs:string"/>
+      <xs:element name="b" type="xs:int" minOccurs="0"/>
+    </xs:sequence>
+    <xs:element name="tail" type="xs:int" minOccurs="0"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // The group G is (a, b?).  The type T repeats a reference to G.
+  const std::string repeat_group_reference_schema = repeat_schema_head + R"(
+  <xs:group name="G"><xs:sequence>
+    <xs:element name="a" type="xs:string"/>
+    <xs:element name="b" type="xs:int" minOccurs="0"/>
+  </xs:sequence></xs:group>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:group ref="G" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // (a+, b)* of complex elements in the type T.
+  const std::string repeat_inner_repeat_schema = repeat_schema_head + R"(
+  <xs:complexType name="Leaf"><xs:sequence>
+    <xs:element name="v" type="xs:int"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:element name="a" type="Leaf" maxOccurs="unbounded"/>
+    <xs:element name="b" type="xs:string"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // (a, b?) of xs:all, repeated, in the type T.
+  const std::string repeat_all_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:all minOccurs="0" maxOccurs="unbounded">
+    <xs:element name="a" type="xs:string"/>
+    <xs:element name="b" type="xs:int" minOccurs="0"/>
+  </xs:all></xs:complexType></xs:schema>)";
+
+  std::vector<cpp_file>
+  generate_from_text(const std::string& xsd,
+                     const codegen_options& options = codegen_options{}) {
+    auto ss = parse_text_schema(xsd);
+    auto types = type_map::defaults();
+    codegen gen(ss, types, options);
+    return gen.generate();
+  }
+
+  // The program reads `document` (the element t), writes the value again
+  // as the element t, reads the written text, and runs `checks` on the first
+  // value (named v).  `checks` returns a number other than 0 for a failure.
+  // The program also checks that the writer output holds `written` and that
+  // the second reading gives the same value.
+  std::string
+  round_trip_program(const std::string& document, const std::string& checks,
+                     const std::string& written) {
+    return "xb::expat_reader reader(R\"xml(" + document +
+           ")xml\");\n reader.read();\n auto v = r::read_t(reader);\n" +
+           checks +
+           "\n std::ostringstream os;\n {\n"
+           "  xb::ostream_writer writer(os);\n"
+           "  writer.start_element(xb::qname{\"urn:r\", \"t\"});\n"
+           "  writer.namespace_declaration(\"\", \"urn:r\");\n"
+           "  r::write_t(v, writer);\n  writer.end_element();\n }\n"
+           " if (os.str().find(R\"xml(" +
+           written +
+           ")xml\") == std::string::npos) return 90;\n"
+           " xb::expat_reader again(os.str());\n again.read();\n"
+           " if (!(r::read_t(again) == v)) return 91;\n return 0;";
+  }
+
+} // namespace
+
+TEST_CASE("generate from a nested repeated sequence compiles",
+          "[codegen][compile][occurrence]") {
+  auto files = generate_from_text(repeat_nested_sequence_schema);
+  REQUIRE(files.size() == 1);
+  CHECK(compile_generated_files(files, "repeat_nested_sequence"));
+}
+
+TEST_CASE("generate from a repeated group reference compiles",
+          "[codegen][compile][occurrence]") {
+  auto files = generate_from_text(repeat_group_reference_schema);
+  REQUIRE(files.size() == 1);
+  CHECK(compile_generated_files(files, "repeat_group_reference"));
+}
+
+TEST_CASE("generate from a repeated sequence in the wrapped and split modes "
+          "compiles",
+          "[codegen][compile][occurrence]") {
+  codegen_options wrapped;
+  wrapped.encapsulation = encapsulation_mode::wrapped;
+  auto wrapped_files =
+      generate_from_text(repeat_nested_sequence_schema, wrapped);
+  CHECK(compile_generated_files(wrapped_files, "repeat_wrapped"));
+
+  codegen_options split;
+  split.mode = output_mode::split;
+  auto split_files = generate_from_text(repeat_top_sequence_schema, split);
+  CHECK(compile_generated_files(split_files, "repeat_split"));
+}
+
+TEST_CASE("a repeated top sequence: the reader starts a new repetition and "
+          "the writer gives the same elements",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_top_sequence_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a != \"1\" || v.group[0].b.has_value()) return 2;\n"
+      " if (v.group[1].a != \"2\" || !v.group[1].b.has_value() ||"
+      " *v.group[1].b != 2) return 3;";
+  CHECK(compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\"><a>1</a><a>2</a><b>2</b></t>",
+                            checks, "<a>1</a><a>2</a><b>2</b>"),
+                        "repeat_top_sequence_run") == 0);
+}
+
+TEST_CASE("a nested repeated sequence: the elements before and after the "
+          "group stay single fields",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_nested_sequence_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.head != \"h\" || !v.tail.has_value() || *v.tail != 4) return 1;\n"
+      " if (v.group.size() != 2) return 2;\n"
+      " if (v.group[0].a != \"1\" || !v.group[0].b.has_value() ||"
+      " *v.group[0].b != 2) return 3;\n"
+      " if (v.group[1].a != \"3\" || v.group[1].b.has_value()) return 4;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\"><head>h</head><a>1</a>"
+                               "<b>2</b><a>3</a><tail>4</tail></t>",
+                               checks,
+                               "<head>h</head><a>1</a><b>2</b><a>3</a>"
+                               "<tail>4</tail>"),
+            "repeat_nested_sequence_run") == 0);
+}
+
+TEST_CASE("a repeated group reference: the reader and the writer use the "
+          "elements of the group",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_group_reference_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a != \"x\" || v.group[0].b.has_value()) return 2;\n"
+      " if (v.group[1].a != \"y\" || !v.group[1].b.has_value() ||"
+      " *v.group[1].b != 7) return 3;";
+  CHECK(compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\"><a>x</a><a>y</a><b>7</b></t>",
+                            checks, "<a>x</a><a>y</a><b>7</b>"),
+                        "repeat_group_reference_run") == 0);
+}
+
+TEST_CASE("a repeated element in a repeated sequence stays in its repetition "
+          "until an earlier element comes",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_inner_repeat_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a.size() != 2 || v.group[0].a[1].v != 2 ||"
+      " v.group[0].b != \"p\") return 2;\n"
+      " if (v.group[1].a.size() != 1 || v.group[1].a[0].v != 3 ||"
+      " v.group[1].b != \"q\") return 3;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><a><v>1</v></a><a><v>2</v></a><b>p</b>"
+                "<a><v>3</v></a><b>q</b></t>",
+                checks,
+                "<a><v>1</v></a><a><v>2</v></a><b>p</b><a><v>3</v></a>"
+                "<b>q</b>"),
+            "repeat_inner_repeat_run") == 0);
+}
+
+TEST_CASE("a repeated xs:all: an element that is read twice starts a new "
+          "repetition, and the writer writes the elements in the order of the "
+          "schema",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_all_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a != \"1\" || !v.group[0].b.has_value() ||"
+      " *v.group[0].b != 2) return 2;\n"
+      " if (v.group[1].a != \"3\" || v.group[1].b.has_value()) return 3;";
+  CHECK(compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\"><b>2</b><a>1</a><a>3</a></t>",
+                            checks, "<a>1</a><b>2</b><a>3</a>"),
+                        "repeat_all_run") == 0);
+}
+
+namespace {
+
+  // (choice(x, y), z?)* in the type T.
+  const std::string repeat_choice_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:choice>
+      <xs:element name="x" type="xs:string"/>
+      <xs:element name="y" type="xs:int"/>
+    </xs:choice>
+    <xs:element name="z" type="xs:int" minOccurs="0"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // (G, annotation*)* where G is a choice group: the shape of the type
+  // schema in XMLSchema.xsd.
+  const std::string repeat_choice_group_schema = repeat_schema_head + R"(
+  <xs:group name="G"><xs:choice>
+    <xs:element name="c" type="xs:string"/>
+    <xs:element name="d" type="xs:int"/>
+  </xs:choice></xs:group>
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:group ref="G"/>
+    <xs:element name="annotation" type="xs:string" minOccurs="0"
+                maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // (choice(x, y))*: the shape of X509DataType in xmldsig.
+  const std::string repeat_only_choice_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:choice>
+      <xs:element name="x" type="xs:string"/>
+      <xs:element name="y" type="xs:int"/>
+    </xs:choice>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+} // namespace
+
+TEST_CASE("a choice in a repeated sequence: a choice that is read again "
+          "starts a new repetition, and the writer gives the same elements",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_choice_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 3) return 1;\n"
+      " if (v.group[0].choice.index() != 0 ||"
+      " std::get<0>(v.group[0].choice) != \"a\" ||"
+      " !v.group[0].z.has_value() || *v.group[0].z != 1) return 2;\n"
+      " if (v.group[1].choice.index() != 1 ||"
+      " std::get<1>(v.group[1].choice) != 5 || v.group[1].z.has_value())"
+      " return 3;\n"
+      " if (v.group[2].choice.index() != 0 ||"
+      " std::get<0>(v.group[2].choice) != \"b\") return 4;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\"><x>a</x><z>1</z><y>5</y>"
+                               "<x>b</x></t>",
+                               checks, "<x>a</x><z>1</z><y>5</y><x>b</x>"),
+            "repeat_choice_run") == 0);
+}
+
+TEST_CASE("a choice group and a repeated element in a repeated sequence",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_choice_group_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 3) return 1;\n"
+      " if (std::get<0>(v.group[0].choice) != \"1\" ||"
+      " v.group[0].annotation.size() != 2 ||"
+      " v.group[0].annotation[1] != \"q\") return 2;\n"
+      " if (v.group[1].choice.index() != 1 ||"
+      " v.group[1].annotation.size() != 0) return 3;\n"
+      " if (std::get<0>(v.group[2].choice) != \"3\") return 4;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><c>1</c><annotation>p</annotation>"
+                "<annotation>q</annotation><d>2</d><c>3</c></t>",
+                checks,
+                "<c>1</c><annotation>p</annotation><annotation>q</annotation>"
+                "<d>2</d><c>3</c>"),
+            "repeat_choice_group_run") == 0);
+}
+
+TEST_CASE("a repeated sequence with only a choice: each element is a "
+          "repetition",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_only_choice_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks = " if (v.group.size() != 3) return 1;\n"
+                             " if (std::get<0>(v.group[1].choice) != \"b\" ||"
+                             " std::get<1>(v.group[2].choice) != 1) return 2;";
+  CHECK(compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\"><x>a</x><x>b</x><y>1</y></t>",
+                            checks, "<x>a</x><x>b</x><y>1</y>"),
+                        "repeat_only_choice_run") == 0);
+}
+
+namespace {
+
+  // (a, any)* in the type T.  The wildcard has the occurrence 1 to 1, and
+  // its field is a vector: the wildcards in a row are in one repetition.
+  const std::string repeat_wildcard_schema = repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:element name="a" type="xs:string"/>
+    <xs:any processContents="lax"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // (a, c*) of xs:all, repeated, in the type T.
+  const std::string repeat_all_repeating_member_schema =
+      repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:all minOccurs="0" maxOccurs="unbounded">
+    <xs:element name="a" type="xs:string"/>
+    <xs:element name="c" type="xs:string" minOccurs="0"
+                maxOccurs="unbounded"/>
+  </xs:all></xs:complexType></xs:schema>)";
+
+  // (a, choice(x, y)?)* and (a, choice(x, y)*)* in the type T.
+  std::string
+  repeat_choice_cardinality_schema(const std::string& choice_occurrence) {
+    return repeat_schema_head + R"(
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:element name="a" type="xs:string"/>
+    <xs:choice )" +
+           choice_occurrence + R"(>
+      <xs:element name="x" type="xs:string"/>
+      <xs:element name="y" type="xs:int"/>
+    </xs:choice>
+  </xs:sequence></xs:complexType></xs:schema>)";
+  }
+
+  // A choice with every kind of alternative that the reader of a choice
+  // handles: an element, a repeated element (the alternative is a vector), a
+  // reference to an element, a reference to an abstract element with a
+  // substitution group, and a reference to a choice group.  The choice is a
+  // member of a repeated sequence.
+  const std::string repeat_choice_alternatives_schema = repeat_schema_head + R"(
+  <xs:complexType name="C"><xs:sequence>
+    <xs:element name="r" type="xs:int"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="e1" type="xs:int"/>
+  <xs:complexType name="D"><xs:sequence>
+    <xs:element name="s" type="xs:int"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="e2" type="D"/>
+  <xs:element name="shape" type="C" abstract="true"/>
+  <xs:element name="circle" type="C" substitutionGroup="shape"/>
+  <xs:group name="H"><xs:choice>
+    <xs:element name="h1" type="xs:boolean"/>
+    <xs:element ref="e2"/>
+  </xs:choice></xs:group>
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:choice>
+      <xs:element name="x" type="xs:string"/>
+      <xs:element name="y" type="xs:double" maxOccurs="unbounded"/>
+      <xs:element ref="e1"/>
+      <xs:element ref="shape"/>
+      <xs:group ref="H"/>
+    </xs:choice>
+    <xs:element name="z" type="xs:int" minOccurs="0"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  // The content of a repeated group that stays flattened: the abstract
+  // element with a substitution group, and the element with a conditional
+  // type.  The elements repeat, so the flattened code compiles.
+  const std::string flattened_substitution_schema = repeat_schema_head + R"(
+  <xs:complexType name="C"><xs:sequence>
+    <xs:element name="r" type="xs:int"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="shape" type="C" abstract="true"/>
+  <xs:element name="circle" type="C" substitutionGroup="shape"/>
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:element ref="shape" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+  const std::string flattened_conditional_type_schema = repeat_schema_head + R"(
+  <xs:complexType name="A"><xs:sequence>
+    <xs:element name="x" type="xs:string"/>
+  </xs:sequence><xs:attribute name="k" type="xs:string"/></xs:complexType>
+  <xs:complexType name="B"><xs:attribute name="k" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+    <xs:element name="item" type="B" maxOccurs="unbounded">
+      <xs:alternative test="@k = '1'" type="A"/>
+      <xs:alternative type="B"/>
+    </xs:element>
+  </xs:sequence></xs:complexType></xs:schema>)";
+
+} // namespace
+
+TEST_CASE("a wildcard in a repeated sequence repeats: wildcards in a row are "
+          "in one repetition",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_wildcard_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a != \"1\" || v.group[0].any.size() != 2) return 2;\n"
+      " if (v.group[1].a != \"2\" || v.group[1].any.size() != 1) return 3;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\"><a>1</a><q/><r/><a>2</a>"
+                               "<s/></t>",
+                               checks, "<a>1</a>"),
+            "repeat_wildcard_run") == 0);
+}
+
+TEST_CASE("a repeated xs:all with a repeating member: the member stays in its "
+          "repetition",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_all_repeating_member_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group.size() != 2) return 1;\n"
+      " if (v.group[0].a != \"1\" || v.group[0].c.size() != 2 ||"
+      " v.group[0].c[1] != \"y\") return 2;\n"
+      " if (v.group[1].a != \"2\" || v.group[1].c.size() != 0) return 3;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><a>1</a><c>x</c><c>y</c><a>2</a></t>",
+                checks, "<a>1</a><c>x</c><c>y</c><a>2</a>"),
+            "repeat_all_repeating_run") == 0);
+}
+
+TEST_CASE("an optional choice and a repeated choice in a repeated sequence: "
+          "the writer writes the std::optional and the std::vector",
+          "[codegen][compile][occurrence][run]") {
+  {
+    auto files =
+        generate_from_text(repeat_choice_cardinality_schema("minOccurs=\"0\""));
+    REQUIRE(files.size() == 1);
+    const std::string checks =
+        " if (v.group.size() != 2) return 1;\n"
+        " if (!v.group[0].choice.has_value() ||"
+        " std::get<0>(*v.group[0].choice) != \"q\") return 2;\n"
+        " if (v.group[1].choice.has_value()) return 3;";
+    CHECK(
+        compile_and_run(files,
+                        round_trip_program("<t xmlns=\"urn:r\"><a>1</a><x>q</x>"
+                                           "<a>2</a></t>",
+                                           checks, "<a>1</a><x>q</x><a>2</a>"),
+                        "repeat_optional_choice_run") == 0);
+  }
+  {
+    auto files = generate_from_text(
+        repeat_choice_cardinality_schema("minOccurs=\"0\" "
+                                         "maxOccurs=\"unbounded\""));
+    REQUIRE(files.size() == 1);
+    const std::string checks = " if (v.group.size() != 2) return 1;\n"
+                               " if (v.group[0].choice.size() != 3 ||"
+                               " v.group[0].choice[1].index() != 1) return 2;\n"
+                               " if (v.group[1].choice.size() != 0) return 3;";
+    CHECK(compile_and_run(
+              files,
+              round_trip_program("<t xmlns=\"urn:r\"><a>1</a><x>p</x><y>2</y>"
+                                 "<x>r</x><a>3</a></t>",
+                                 checks,
+                                 "<a>1</a><x>p</x><y>2</y><x>r</x><a>3</a>"),
+              "repeat_repeated_choice_run") == 0);
+  }
+}
+
+TEST_CASE("a choice in a repeated sequence: every kind of alternative is read "
+          "into the repetition",
+          "[codegen][compile][occurrence][run]") {
+  auto files = generate_from_text(repeat_choice_alternatives_schema);
+  REQUIRE(files.size() == 1);
+
+  // The element, the repeated element, the reference to an element and the
+  // reference to an abstract element: read and written back.  The index of
+  // the alternative in the variant is 0 to 3.
+  const std::string checks =
+      " if (v.group.size() != 4) return 1;\n"
+      " if (v.group[0].choice.index() != 0 ||"
+      " v.group[1].choice.index() != 1 ||"
+      " std::get<1>(v.group[1].choice).size() != 1 ||"
+      " v.group[2].choice.index() != 2 ||"
+      " std::get<2>(v.group[2].choice) != 7 ||"
+      " v.group[3].choice.index() != 3 ||"
+      " std::get<3>(v.group[3].choice).r != 3 ||"
+      " !v.group[3].z.has_value() || *v.group[3].z != 9) return 2;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><x>a</x><y>1.5</y><e1>7</e1>"
+                "<circle><r>3</r></circle><z>9</z></t>",
+                checks,
+                "<x>a</x><y>1.5</y><e1>7</e1><circle><r>3</r></circle>"
+                "<z>9</z>"),
+            "repeat_choice_alternatives_run") == 0);
+
+  // The elements of a choice group in the choice: they are read into the
+  // repetition (the writer of a choice does not write a group in a choice).
+  CHECK(compile_and_run(
+            files,
+            "xb::expat_reader reader(R\"xml(<t xmlns=\"urn:r\"><h1>true</h1>"
+            "<e2><s>8</s></e2></t>)xml\");\n reader.read();\n"
+            " auto v = r::read_t(reader);\n"
+            " if (v.group.size() != 2) return 1;\n"
+            " if (v.group[0].choice.index() != 4 ||"
+            " std::get<4>(v.group[0].choice) != true) return 2;\n"
+            " if (v.group[1].choice.index() != 5 ||"
+            " std::get<5>(v.group[1].choice).s != 8) return 3;\n"
+            " return 0;",
+            "repeat_choice_group_alternatives_run") == 0);
+}
+
+TEST_CASE("a repeated sequence in the wrapped mode: the reader and the writer "
+          "use the repetitions",
+          "[codegen][compile][occurrence][run]") {
+  codegen_options wrapped;
+  wrapped.encapsulation = encapsulation_mode::wrapped;
+  auto files = generate_from_text(repeat_top_sequence_schema, wrapped);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.group_size() != 2) return 1;\n"
+      " if (v.group(0).a != \"1\" || v.group(0).b.has_value()) return 2;\n"
+      " if (v.group(1).a != \"2\" || !v.group(1).b.has_value() ||"
+      " *v.group(1).b != 2) return 3;";
+  CHECK(compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\"><a>1</a><a>2</a><b>2</b></t>",
+                            checks, "<a>1</a><a>2</a><b>2</b>"),
+                        "repeat_wrapped_run") == 0);
+}
+
+TEST_CASE("a repeated group with a substitution group or a conditional type "
+          "stays flattened, and the flattened code compiles",
+          "[codegen][compile][occurrence]") {
+  auto substitution = generate_from_text(flattened_substitution_schema);
+  REQUIRE(substitution.size() == 1);
+  CHECK(compile_generated_files(substitution, "flattened_substitution"));
+
+  auto conditional = generate_from_text(flattened_conditional_type_schema);
+  REQUIRE(conditional.size() == 1);
+  CHECK(compile_generated_files(conditional, "flattened_conditional_type"));
+}
+
+// -- The property of the reader and the writer of a repeated group ----------
+//
+// The law is: document -> items -> document -> items.  The program reads a
+// valid document into the items, writes the items as a document, and reads
+// that document into the items again.  The second items are the same as the
+// first items, and the written document is the document that the test
+// generator built (for xs:all, with the members of each repetition in the
+// order of the schema).  The law does not say that "write, then read" is the
+// identity on items: for an ambiguous shape, different items give the same
+// document.  So the test starts with documents, and the generator only
+// builds documents whose repetitions the reader finds again.
+
+namespace {
+
+  using random_engine = std::mt19937;
+
+  std::size_t
+  random_in(random_engine& rng, std::size_t low, std::size_t high) {
+    return std::uniform_int_distribution<std::size_t>(low, high)(rng);
+  }
+
+  bool
+  coin(random_engine& rng) {
+    return random_in(rng, 0, 1) == 1;
+  }
+
+  std::string
+  random_word(random_engine& rng) {
+    std::string word;
+    for (std::size_t i = random_in(rng, 1, 6); i > 0; --i)
+      word += static_cast<char>('a' + random_in(rng, 0, 25));
+    return word;
+  }
+
+  // The text of an element: the text in the document, and the text that the
+  // writer gives for the same value.  For a word or a number they are the
+  // same.  For a string they differ: the document spells a character with a
+  // reference that the writer does not give.
+  struct text_value {
+    std::string document;
+    std::string written;
+  };
+
+  text_value
+  plain_text(const std::string& text) {
+    return {text, text};
+  }
+
+  text_value
+  random_number(random_engine& rng) {
+    switch (random_in(rng, 0, 5)) {
+      case 0:
+        return plain_text(std::to_string(std::numeric_limits<int>::min()));
+      case 1:
+        return plain_text(std::to_string(std::numeric_limits<int>::max()));
+      default:
+        return plain_text(
+            std::to_string(static_cast<int>(random_in(rng, 0, 2000)) - 1000));
+    }
+  }
+
+  // An xs:string value: a word, the empty string, or a text with the
+  // characters that need escaping.  `raw` is the value.
+  text_value
+  string_text(const std::string& raw) {
+    text_value text;
+    for (const char c : raw) {
+      switch (c) {
+        case '&':
+          text.document += "&#38;";
+          text.written += "&amp;";
+          break;
+        case '<':
+          text.document += "&lt;";
+          text.written += "&lt;";
+          break;
+        case '>':
+          text.document += ">";
+          text.written += "&gt;";
+          break;
+        case '"':
+          text.document += "&quot;";
+          text.written += "\"";
+          break;
+        default:
+          text.document += c;
+          text.written += c;
+          break;
+      }
+    }
+    return text;
+  }
+
+  text_value
+  random_string(random_engine& rng) {
+    static const std::vector<std::string> special = {
+        "",    "&",     "<",     ">",      "\"",
+        "a&b", "x<y>z", "&amp;", "<<&&>>", "say \"hi\""};
+    return string_text(random_in(rng, 0, 2) == 0
+                           ? special[random_in(rng, 0, special.size() - 1)]
+                           : random_word(rng));
+  }
+
+  std::string
+  element_text(const std::string& name, const std::string& text) {
+    return "<" + name + ">" + text + "</" + name + ">";
+  }
+
+  // The body of a document, and the body that the writer must give.
+  struct generated_document {
+    std::string document;
+    std::string expected;
+
+    void
+    add(const std::string& name, const text_value& text) {
+      document += element_text(name, text.document);
+      expected += element_text(name, text.written);
+    }
+  };
+
+  generated_document
+  top_sequence_document(random_engine& rng) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 0, 4); i > 0; --i) {
+      result.add("a", random_string(rng));
+      if (coin(rng)) result.add("b", random_number(rng));
+    }
+    return result;
+  }
+
+  generated_document
+  nested_sequence_document(random_engine& rng) {
+    generated_document result;
+    result.add("head", random_string(rng));
+    for (std::size_t i = random_in(rng, 1, 4); i > 0; --i) {
+      result.add("a", random_string(rng));
+      if (coin(rng)) result.add("b", random_number(rng));
+    }
+    if (coin(rng)) result.add("tail", random_number(rng));
+    return result;
+  }
+
+  generated_document
+  inner_repeat_document(random_engine& rng) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 1, 3); i > 0; --i) {
+      for (std::size_t j = random_in(rng, 1, 3); j > 0; --j) {
+        const auto leaf = element_text("v", random_number(rng).document);
+        result.add("a", plain_text(leaf));
+      }
+      result.add("b", random_string(rng));
+    }
+    return result;
+  }
+
+  generated_document
+  choice_document(random_engine& rng) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 1, 4); i > 0; --i) {
+      if (coin(rng))
+        result.add("x", random_string(rng));
+      else
+        result.add("y", random_number(rng));
+      if (coin(rng)) result.add("z", random_number(rng));
+    }
+    return result;
+  }
+
+  // (choice(c, d), annotation*)*
+  generated_document
+  choice_group_document(random_engine& rng) {
+    generated_document result;
+    for (std::size_t i = random_in(rng, 1, 4); i > 0; --i) {
+      if (coin(rng))
+        result.add("c", random_string(rng));
+      else
+        result.add("d", random_number(rng));
+      for (std::size_t j = random_in(rng, 0, 3); j > 0; --j)
+        result.add("annotation", random_string(rng));
+    }
+    return result;
+  }
+
+  // (a, any)*: one to three elements of any name follow each a.
+  generated_document
+  wildcard_document(random_engine& rng) {
+    static const std::vector<std::string> names = {"q", "r", "s"};
+    generated_document result;
+    for (std::size_t i = random_in(rng, 1, 3); i > 0; --i) {
+      result.add("a", random_string(rng));
+      for (std::size_t j = random_in(rng, 1, 3); j > 0; --j) {
+        // The writer of an any_element gives the namespace with a prefix.
+        const auto& name = names[random_in(rng, 0, names.size() - 1)];
+        const auto text = random_word(rng);
+        result.document += element_text(name, text);
+        result.expected += "<ns0:" + name + " xmlns:ns0=\"urn:r\">" + text +
+                           "</ns0:" + name + ">";
+      }
+    }
+    return result;
+  }
+
+  // The members a and b? in a random order.  The first member of a
+  // repetition is a member of the repetition before it: the reader starts a
+  // new repetition when a member comes twice, so the document is not
+  // ambiguous.  The writer gives the members in the order of the schema.
+  generated_document
+  all_document(random_engine& rng) {
+    generated_document result;
+    std::vector<std::string> previous;
+    for (std::size_t i = random_in(rng, 0, 4); i > 0; --i) {
+      std::vector<std::string> members = {"a"};
+      if (coin(rng)) members.push_back("b");
+      std::vector<std::string> order;
+      do {
+        order = members;
+        std::shuffle(order.begin(), order.end(), rng);
+      } while (!previous.empty() && std::find(previous.begin(), previous.end(),
+                                              order.front()) == previous.end());
+      const auto a_text = random_string(rng);
+      const auto b_text = random_number(rng);
+      for (const auto& member : order)
+        result.document += element_text(
+            member, member == "a" ? a_text.document : b_text.document);
+      result.expected += element_text("a", a_text.written);
+      if (members.size() == 2)
+        result.expected += element_text("b", b_text.written);
+      previous = members;
+    }
+    return result;
+  }
+
+  struct property_shape {
+    std::string name;
+    std::string schema_text;
+    std::function<generated_document(random_engine&)> generate;
+  };
+
+  // The program reads one document on each line of the standard input, and
+  // writes one line for each of them: the written document, followed by
+  // " FAIL" when the second reading differs from the first.
+  const std::string property_program =
+      "std::string line;\n"
+      "while (std::getline(std::cin, line)) {\n"
+      "  xb::expat_reader reader(line);\n  reader.read();\n"
+      "  auto first = r::read_t(reader);\n"
+      "  std::ostringstream os;\n  {\n"
+      "    xb::ostream_writer writer(os);\n"
+      "    writer.start_element(xb::qname{\"urn:r\", \"t\"});\n"
+      "    writer.namespace_declaration(\"\", \"urn:r\");\n"
+      "    r::write_t(first, writer);\n    writer.end_element();\n  }\n"
+      "  xb::expat_reader again(os.str());\n  again.read();\n"
+      "  auto second = r::read_t(again);\n"
+      "  std::cout << os.str() << (second == first ? \"\" : \" FAIL\")"
+      " << \"\\n\";\n}\nreturn 0;";
+
+  std::vector<std::string>
+  read_lines(const fs::path& path) {
+    std::ifstream in(path);
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(in, line);)
+      lines.push_back(line);
+    return lines;
+  }
+
+} // namespace
+
+TEST_CASE("the reader and the writer of a repeated group: document, items, "
+          "document, items",
+          "[codegen][compile][occurrence][run][property]") {
+  // The seed is 20260101 unless the environment variable names another one.
+  const char* const seed_text = std::getenv("XB_PROPERTY_SEED");
+  const unsigned seed = seed_text != nullptr
+                            ? static_cast<unsigned>(std::stoul(seed_text))
+                            : 20260101u;
+  std::cerr << "property test of the repeated groups: seed " << seed << "\n";
+  INFO("seed " << seed);
+
+  const std::vector<property_shape> shapes = {
+      {"top_sequence", repeat_top_sequence_schema, top_sequence_document},
+      {"group_reference", repeat_group_reference_schema, top_sequence_document},
+      {"choice_group", repeat_choice_group_schema, choice_group_document},
+      {"wildcard", repeat_wildcard_schema, wildcard_document},
+      {"nested_sequence", repeat_nested_sequence_schema,
+       nested_sequence_document},
+      {"inner_repeat", repeat_inner_repeat_schema, inner_repeat_document},
+      {"all", repeat_all_schema, all_document},
+      {"choice", repeat_choice_schema, choice_document},
+  };
+  constexpr std::size_t document_count = 200;
+
+  for (const auto& shape : shapes) {
+    INFO("shape " << shape.name);
+    random_engine rng(seed);
+    const std::string head = "<t xmlns=\"urn:r\">";
+    std::vector<std::string> expected;
+    const auto dir = fs::temp_directory_path() / ("xb_property_" + shape.name);
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    {
+      std::ofstream input(dir / "input.txt");
+      for (std::size_t i = 0; i < document_count; ++i) {
+        const auto generated = shape.generate(rng);
+        input << head << generated.document << "</t>\n";
+        // The writer gives an empty element for a document without content.
+        expected.push_back(generated.expected.empty()
+                               ? "<t xmlns=\"urn:r\"/>"
+                               : head + generated.expected + "</t>");
+      }
+    }
+
+    auto files = generate_from_text(shape.schema_text);
+    REQUIRE(files.size() == 1);
+    REQUIRE(build_program(files, property_program, dir / "program"));
+    const auto command = (dir / "program" / "test_exe").string() + " < " +
+                         (dir / "input.txt").string() + " > " +
+                         (dir / "output.txt").string();
+    REQUIRE(std::system(command.c_str()) == 0);
+
+    const auto actual = read_lines(dir / "output.txt");
+    REQUIRE(actual.size() == expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i)
+      CHECK(actual[i] == expected[i]);
+    fs::remove_all(dir);
+  }
 }
 
 TEST_CASE("generate from complex type with simple content facets compiles",

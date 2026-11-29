@@ -303,6 +303,127 @@ namespace xb {
       return "";
     }
 
+    bool
+    is_repeating(const occurrence& occurs) {
+      return occurs.is_unbounded() || occurs.max_occurs > 1;
+    }
+
+    // The model group that a particle holds: a model group, or the group that
+    // a group reference names.  Null for any other particle.
+    const model_group*
+    group_of(const particle& p, const schema_set& schemas) {
+      const model_group* group = nullptr;
+      if (const auto* inner =
+              std::get_if<std::unique_ptr<model_group>>(&p.term)) {
+        group = inner->get();
+      } else if (const auto* ref = std::get_if<group_ref>(&p.term)) {
+        const auto* def = schemas.find_model_group_def(ref->ref);
+        if (def != nullptr) group = &def->group();
+      }
+      return group;
+    }
+
+    // The particles of the choice that a particle holds: a choice group with
+    // or a reference to a choice group.  Null for any other particle.
+    const std::vector<particle>*
+    choice_particles_of(const particle& p, const schema_set& schemas) {
+      const auto* group = group_of(p, schemas);
+      const bool is_choice =
+          group != nullptr && group->compositor() == compositor_kind::choice;
+      return is_choice ? &group->particles() : nullptr;
+    }
+
+    // The content of a particle that repeats a sequence or all group: a
+    // model group with the occurrence, or a group reference with it.  The
+    // group is not a choice: a repeated choice is one field with a vector
+    // of variants.  The members are the particles that are fields of one
+    // repetition.
+    struct repeated_group {
+      compositor_kind compositor;
+      std::vector<const particle*> members;
+    };
+
+    // The members of a group when the generator supports all of them: an
+    // element, a wildcard or a choice.  A nested sequence or all group, an
+    // abstract element with substitution members and an element with
+    // alternatives of its type are not supported.  The generator flattens a
+    // group with such a member, as it did before the repetition structs.
+    // A group that is not a choice (a missing group, a null group and a nested
+    // sequence are not) is not a member that the repetition struct holds.
+    bool
+    is_supported_member(const particle& p, const type_resolver& resolver) {
+      return std::visit(
+          [&](const auto& term) -> bool {
+            using T = std::decay_t<decltype(term)>;
+            if constexpr (std::is_same_v<T, element_decl>) {
+              return deduplicate_alternatives(term.type_alternatives(),
+                                              resolver)
+                         .size() <= 1;
+            } else if constexpr (std::is_same_v<T, element_ref>) {
+              const auto* elem = resolver.schemas.find_element(term.ref);
+              const bool has_substitutes =
+                  elem != nullptr && elem->abstract() &&
+                  !find_substitution_members(resolver.schemas, term.ref)
+                       .empty();
+              return !has_substitutes;
+            } else if constexpr (std::is_same_v<T, group_ref> ||
+                                 std::is_same_v<T,
+                                                std::unique_ptr<model_group>>) {
+              return choice_particles_of(p, resolver.schemas) != nullptr;
+            } else {
+              return true; // a wildcard
+            }
+          },
+          p.term);
+    }
+
+    std::optional<std::vector<const particle*>>
+    supported_members(const std::vector<particle>& particles,
+                      const type_resolver& resolver) {
+      std::optional<std::vector<const particle*>> members;
+      if (std::ranges::all_of(particles, [&](const particle& p) {
+            return is_supported_member(p, resolver);
+          })) {
+        members.emplace();
+        std::ranges::transform(particles, std::back_inserter(*members),
+                               [](const particle& p) { return &p; });
+      }
+      return members;
+    }
+
+    // The analysis of a particle that repeats a group.  This is the only
+    // place that makes it: the generator of the types records the result in
+    // the plan, and the generators of the readers and the writers read the
+    // plan.
+    std::optional<repeated_group>
+    find_repeated_group(const particle& p, const type_resolver& resolver) {
+      const auto* group =
+          is_repeating(p.occurs) ? group_of(p, resolver.schemas) : nullptr;
+      std::optional<std::vector<const particle*>> members;
+      if (group != nullptr && group->compositor() != compositor_kind::choice)
+        members = supported_members(group->particles(), resolver);
+      std::optional<repeated_group> found;
+      if (members.has_value())
+        found = repeated_group{group->compositor(), std::move(*members)};
+      return found;
+    }
+
+    // The plan of the group that the particle repeats, or null when the
+    // generator of the types did not make a repetition struct for it.
+    const repetition_plan*
+    find_repetition(const field_plan* plan, const particle& p) {
+      const repetition_plan* found = nullptr;
+      if (plan != nullptr) {
+        const auto entry =
+            std::ranges::find_if(*plan, [&](const field_plan_entry& e) {
+              return e.repetition.has_value() &&
+                     e.repetition->repeating_particle == &p;
+            });
+        if (entry != plan->end()) found = &*entry->repetition;
+      }
+      return found;
+    }
+
     void
     translate_particles(const std::vector<particle>& particles,
                         compositor_kind compositor,
@@ -313,13 +434,32 @@ namespace xb {
                         field_plan* plan = nullptr);
 
     void
+    translate_repeated_group(const particle& p, const repeated_group& group,
+                             std::vector<cpp_field>& fields,
+                             const type_resolver& resolver,
+                             const qname& containing_type_name,
+                             field_plan& plan);
+
+    void
     translate_particle_term(const particle& p, std::vector<cpp_field>& fields,
                             const type_resolver& resolver,
                             const qname& containing_type_name,
                             field_plan* plan = nullptr,
                             occurrence seq_outer_occurs = {1, 1}) {
+      // The plan of the type records a repeated group.  Without a plan the
+      // group is flattened.
+      const auto group = plan != nullptr ? find_repeated_group(p, resolver)
+                                         : std::optional<repeated_group>();
+      if (group.has_value()) {
+        translate_repeated_group(p, *group, fields, resolver,
+                                 containing_type_name, *plan);
+        return;
+      }
+
       // Compute effective occurrence: if the enclosing sequence repeats,
-      // inner particles inherit the repeating cardinality.
+      // inner particles inherit the repeating cardinality.  This is the
+      // flattening of a repeated group that has a member that the
+      // repetition struct does not support.
       occurrence eff_occurs = p.occurs;
       if (seq_outer_occurs.is_unbounded() || seq_outer_occurs.max_occurs > 1) {
         eff_occurs.max_occurs = xb::unbounded;
@@ -573,6 +713,89 @@ namespace xb {
       for (const auto& p : particles)
         translate_particle_term(p, fields, resolver, containing_type_name, plan,
                                 outer_occurs);
+    }
+
+    // The name of the field of a repeated group: group, group_2, ...  The
+    // names are unique in the type, as the names of the choices are.  A name
+    // that a type of the schema has gets an underscore, as the name of any
+    // field does.
+    std::string
+    unique_group_field_name(const std::vector<cpp_field>& fields,
+                            const type_resolver& resolver,
+                            const std::string& enclosing_type) {
+      std::string name = resolver.field_name("group", enclosing_type);
+      int suffix = 2;
+      while (std::ranges::any_of(
+          fields, [&](const cpp_field& f) { return f.name == name; }))
+        name = resolver.field_name("group_" + std::to_string(suffix++),
+                                   enclosing_type);
+      return name;
+    }
+
+    // A repeated sequence or all group is one field: a vector of the struct
+    // of one repetition.  The struct is named after the type of the field.
+    // The plan keeps the struct for the generator of the declarations.
+    void
+    translate_repeated_group(const particle& p, const repeated_group& group,
+                             std::vector<cpp_field>& fields,
+                             const type_resolver& resolver,
+                             const qname& containing_type_name,
+                             field_plan& plan) {
+      repetition_plan repetition;
+      repetition.repeating_particle = &p;
+      repetition.compositor = group.compositor;
+
+      // A choice member is a variant field, named and wrapped as the choice
+      // fields of a type.  Its plan is the plan of the repetition struct.
+      int choice_count = 0;
+      for (const particle* member : group.members) {
+        const auto field_count = repetition.fields.size();
+        const auto* choice = choice_particles_of(*member, resolver.schemas);
+        if (choice != nullptr) {
+          translate_particles(*choice, compositor_kind::choice,
+                              repetition.fields, resolver, containing_type_name,
+                              member->occurs, &repetition.plan);
+        } else {
+          translate_particle_term(*member, repetition.fields, resolver,
+                                  containing_type_name);
+        }
+        // A member that makes no field (a choice with no element) is not
+        // a member of the struct.
+        if (repetition.fields.size() > field_count)
+          repetition.members.push_back(
+              {member, choice != nullptr ? choice_count++ : -1});
+      }
+
+      const std::string enclosing =
+          resolver.type_name(containing_type_name.local_name());
+      repetition.field_name =
+          unique_group_field_name(fields, resolver, enclosing);
+      repetition.struct_name = enclosing + "_" + repetition.field_name;
+      fields.push_back({"std::vector<" + repetition.struct_name + ">",
+                        repetition.field_name, ""});
+
+      field_plan_entry entry;
+      entry.cpp_field_name = repetition.field_name;
+      entry.cpp_type = fields.back().type;
+      entry.cardinality = field_cardinality::repeating;
+      entry.repetition = std::move(repetition);
+      plan.push_back(std::move(entry));
+    }
+
+    // The struct declarations of the repetitions of the groups of a type.
+    std::vector<cpp_decl>
+    repetition_structs(const field_plan& plan) {
+      std::vector<cpp_decl> structs;
+      for (const auto& entry : plan) {
+        if (entry.repetition.has_value()) {
+          cpp_struct s;
+          s.name = entry.repetition->struct_name;
+          s.fields = entry.repetition->fields;
+          s.generate_equality = true;
+          structs.push_back(std::move(s));
+        }
+      }
+      return structs;
     }
 
     std::string
@@ -834,8 +1057,7 @@ namespace xb {
     cpp_decl
     translate_complex_type(const complex_type& ct,
                            const type_resolver& resolver,
-                           const schema& current_schema,
-                           field_plan* plan = nullptr) {
+                           const schema& current_schema, field_plan& plan) {
       cpp_struct s;
       s.name = resolver.type_name(ct.name().local_name());
       s.generate_equality = true;
@@ -939,13 +1161,13 @@ namespace xb {
               (!cc->base_type_name.namespace_uri().empty() ||
                !cc->base_type_name.local_name().empty())) {
             collect_base_fields(resolver.schemas, cc->base_type_name, s.fields,
-                                resolver, ct.name(), plan);
+                                resolver, ct.name(), &plan);
           }
 
           if (cc->content_model.has_value()) {
             translate_particles(cc->content_model->particles(),
                                 cc->content_model->compositor(), s.fields,
-                                resolver, ct.name(), {}, plan);
+                                resolver, ct.name(), {}, &plan);
           }
         }
       }
@@ -974,7 +1196,7 @@ namespace xb {
 
       // Record the wildcard field's final name in the plan (it may have
       // been renamed to "any_attribute_" by disambiguate_fields).
-      if (plan && ct.attribute_wildcard().has_value()) {
+      if (ct.attribute_wildcard().has_value()) {
         for (const auto& f : s.fields) {
           if (f.type == "std::vector<xb::any_attribute>") {
             field_plan_entry wc_entry;
@@ -982,7 +1204,7 @@ namespace xb {
             wc_entry.cpp_type = f.type;
             wc_entry.cardinality = field_cardinality::repeating;
             wc_entry.is_attribute = true; // mark as wildcard, not element
-            plan->push_back(std::move(wc_entry));
+            plan.push_back(std::move(wc_entry));
             break;
           }
         }
@@ -1346,6 +1568,15 @@ namespace xb {
           });
     }
 
+    bool
+    has_bitset_usage(const std::vector<cpp_decl>& declarations) {
+      return std::any_of(
+          declarations.begin(), declarations.end(), [](const cpp_decl& d) {
+            auto* fn = std::get_if<cpp_function>(&d);
+            return fn && fn->body.find("std::bitset<") != std::string::npos;
+          });
+    }
+
     std::vector<cpp_include>
     compute_includes(const std::set<std::string>& referenced_namespaces,
                      const std::vector<schema>& schemas,
@@ -1366,6 +1597,7 @@ namespace xb {
         }
         if (has_regex_usage(declarations)) includes.insert("<regex>");
         if (has_re2_usage(declarations)) includes.insert("<re2/re2.h>");
+        if (has_bitset_usage(declarations)) includes.insert("<bitset>");
         if (has_json_functions(declarations)) {
           includes.insert("<nlohmann/json.hpp>");
           includes.insert("\"xb/json_value.hpp\"");
@@ -1420,6 +1652,7 @@ namespace xb {
 
         if (has_regex_usage(declarations)) includes.insert("<regex>");
         if (has_re2_usage(declarations)) includes.insert("<re2/re2.h>");
+        if (has_bitset_usage(declarations)) includes.insert("<bitset>");
 
         // JSON includes when to_json/from_json functions are present
         if (has_json_functions(declarations)) {
@@ -1858,6 +2091,9 @@ namespace xb {
       occurrence occurs;
       bool nillable;
       bool is_recursive;
+      // The expression of the object that holds the field: the value of the
+      // type, or one repetition of a repeated group.
+      std::string owner = "value";
     };
 
     // Emit inline write code for a simple-typed element value.
@@ -1888,7 +2124,7 @@ namespace xb {
                        const type_resolver& resolver) {
       std::string qn = "xb::qname{\"" + info.element_name.namespace_uri() +
                        "\", \"" + info.element_name.local_name() + "\"}";
-      std::string field = resolver.field_access("value", info.field_name);
+      std::string field = resolver.field_access(info.owner, info.field_name);
 
       bool is_complex = is_complex_type(schemas, info.type_name);
 
@@ -1906,8 +2142,8 @@ namespace xb {
 
       if (info.occurs.is_unbounded() || info.occurs.max_occurs > 1) {
         // vector field
-        body += "  " +
-                resolver.sequence_for_begin("value", info.field_name, "item");
+        body += "  " + resolver.sequence_for_begin(info.owner, info.field_name,
+                                                   "item");
         if (is_complex) {
           std::string write_fn = resolver.qualify_fn("write_", info.type_name);
           std::string val = info.is_recursive ? "*item" : "item";
@@ -1952,18 +2188,36 @@ namespace xb {
 
     // Forward declare
     void
-    emit_write_particles(
-        std::string& body, const std::vector<particle>& particles,
-        compositor_kind compositor, const type_resolver& resolver,
-        const qname& containing_type_name, occurrence outer_occurs = {},
-        const field_plan* plan = nullptr, int choice_index = 0);
+    emit_write_particles(std::string& body,
+                         const std::vector<particle>& particles,
+                         compositor_kind compositor,
+                         const type_resolver& resolver,
+                         const qname& containing_type_name,
+                         occurrence outer_occurs = {},
+                         const field_plan* plan = nullptr, int choice_index = 0,
+                         const std::string& owner = "value");
 
+    void
+    emit_write_repeated_group(std::string& body,
+                              const repetition_plan& repetition,
+                              const type_resolver& resolver,
+                              const qname& containing_type_name);
+
+    // `owner` is the expression of the object that holds the fields: the
+    // value of the type, or one repetition of a repeated group.
     void
     emit_write_particle_term(std::string& body, const particle& p,
                              const type_resolver& resolver,
                              const qname& containing_type_name,
                              const field_plan* plan = nullptr,
-                             int* choice_index_ptr = nullptr) {
+                             int* choice_index_ptr = nullptr,
+                             const std::string& owner = "value") {
+      if (const auto* repetition = find_repetition(plan, p)) {
+        emit_write_repeated_group(body, *repetition, resolver,
+                                  containing_type_name);
+        return;
+      }
+
       std::visit(
           [&](const auto& term) {
             using T = std::decay_t<decltype(term)>;
@@ -2022,7 +2276,7 @@ namespace xb {
                     body,
                     {resolver.field_name(term.name().local_name(), enc_type),
                      term.name(), deduped[0].type_name, p.occurs,
-                     term.nillable(), false},
+                     term.nillable(), false, owner},
                     resolver.schemas, resolver);
               } else {
                 bool is_recursive =
@@ -2032,7 +2286,7 @@ namespace xb {
                     body,
                     {resolver.field_name(term.name().local_name(), enc_type),
                      term.name(), term.type_name(), p.occurs, term.nillable(),
-                     is_recursive},
+                     is_recursive, owner},
                     resolver.schemas, resolver);
               }
             } else if constexpr (std::is_same_v<T, element_ref>) {
@@ -2092,7 +2346,7 @@ namespace xb {
                   body,
                   {resolver.field_name(elem->name().local_name(), enc_type),
                    elem->name(), elem->type_name(), p.occurs, elem->nillable(),
-                   resolver.is_cycle_type(elem->type_name())},
+                   resolver.is_cycle_type(elem->type_name()), owner},
                   resolver.schemas, resolver);
             } else if constexpr (std::is_same_v<T, group_ref>) {
               auto* group_def = resolver.schemas.find_model_group_def(term.ref);
@@ -2154,12 +2408,40 @@ namespace xb {
                 }
               }
             } else if constexpr (std::is_same_v<T, wildcard>) {
-              body += "  " + resolver.sequence_for_begin("value", "any", "e");
+              body += "  " + resolver.sequence_for_begin(owner, "any", "e");
               body += "    e.write(writer);\n";
               body += "  }\n";
             }
           },
           p.term);
+    }
+
+    // The writer of a repeated group writes the members of each repetition
+    // in the order of the group, as it does for the content of a type.  The
+    // repetition is a plain struct, also in the wrapped mode.
+    void
+    emit_write_repeated_group(std::string& body,
+                              const repetition_plan& repetition,
+                              const type_resolver& resolver,
+                              const qname& containing_type_name) {
+      codegen_options plain_options = resolver.options;
+      plain_options.encapsulation = encapsulation_mode::raw_struct;
+      const type_resolver plain = resolver.with_options(plain_options);
+
+      body += "  " + resolver.sequence_for_begin("value", repetition.field_name,
+                                                 "group_item");
+      for (const auto& [member, choice_index] : repetition.members) {
+        const auto* choice = choice_particles_of(*member, resolver.schemas);
+        if (choice != nullptr) {
+          emit_write_particles(body, *choice, compositor_kind::choice, plain,
+                               containing_type_name, member->occurs,
+                               &repetition.plan, choice_index, "group_item");
+        } else {
+          emit_write_particle_term(body, *member, plain, containing_type_name,
+                                   nullptr, nullptr, "group_item");
+        }
+      }
+      body += "  }\n";
     }
 
     void
@@ -2169,7 +2451,7 @@ namespace xb {
                          const type_resolver& resolver,
                          const qname& containing_type_name,
                          occurrence outer_occurs, const field_plan* plan,
-                         int choice_index) {
+                         int choice_index, const std::string& owner) {
       if (compositor == compositor_kind::choice) {
         // Use field plan for name and cardinality if available.
         std::string choice_field_name = "choice";
@@ -2197,7 +2479,7 @@ namespace xb {
           // the type generator didn't create a field — skip entirely.
           if (!found_in_plan) return;
         }
-        std::string field = resolver.field_access("value", choice_field_name);
+        std::string field = resolver.field_access(owner, choice_field_name);
 
         std::string visit_target = is_repeating  ? "choice_item"
                                    : is_optional ? ("*" + field)
@@ -2208,7 +2490,7 @@ namespace xb {
         // If not, remove the visit preamble.
         auto body_before = body.size();
         if (is_repeating) {
-          body += "  " + resolver.sequence_for_begin("value", choice_field_name,
+          body += "  " + resolver.sequence_for_begin(owner, choice_field_name,
                                                      "choice_item");
         } else if (is_optional) {
           body += "  if (" + field + ") {\n";
@@ -2342,7 +2624,8 @@ namespace xb {
     // Used to prevent attribute field names from colliding with element fields.
     std::set<std::string>
     collect_element_field_names(const complex_type& ct,
-                                const type_resolver& resolver) {
+                                const type_resolver& resolver,
+                                const field_plan* plan = nullptr) {
       std::set<std::string> names;
       auto enc_type = resolver.type_name(ct.name().local_name());
 
@@ -2354,6 +2637,9 @@ namespace xb {
       std::function<void(const std::vector<particle>&)> scan;
       scan = [&](const std::vector<particle>& particles) {
         for (const auto& p : particles) {
+          // The elements of a repeated group are fields of the struct of a
+          // repetition, not of the type.
+          if (find_repetition(plan, p) != nullptr) continue;
           std::visit(
               [&](const auto& term) {
                 using T = std::decay_t<decltype(term)>;
@@ -2544,7 +2830,7 @@ namespace xb {
       }
 
       // Handle attributes first
-      auto occupied = collect_element_field_names(ct, resolver);
+      auto occupied = collect_element_field_names(ct, resolver, plan);
       emit_write_attributes(body, ct.attributes(), resolver.schemas, resolver,
                             occupied);
       emit_write_attribute_group_refs(body, ct.attribute_group_refs(),
@@ -2726,12 +3012,15 @@ namespace xb {
       occurrence occurs;
       bool nillable;
       bool is_recursive;
+      // The expression of the object that holds the field: the result, or
+      // one repetition of a repeated group.
+      std::string object = "result";
     };
 
     std::string
     emit_read_element(const read_element_info& info, const schema_set& schemas,
                       const type_resolver& resolver) {
-      std::string field = "result." + info.field_name;
+      std::string field = info.object + "." + info.field_name;
       bool is_complex = is_complex_type(schemas, info.type_name);
       std::string cpp_type = resolver.resolve(info.type_name);
 
@@ -2765,6 +3054,14 @@ namespace xb {
              ">(reader);\n";
     }
 
+    // Where the branch of an element stores the value that it reads: in the
+    // result, or in the last repetition of a repeated group.  The statements
+    // of `before_store` run in the branch before the value is stored.
+    struct read_target {
+      std::string object = "result";
+      std::string before_store;
+    };
+
     // Forward declare
     void
     emit_read_particles(
@@ -2772,7 +3069,15 @@ namespace xb {
         compositor_kind compositor, const type_resolver& resolver,
         const qname& containing_type_name, bool has_open_content = false,
         occurrence outer_occurs = {}, const field_plan* plan = nullptr,
-        int choice_index = 0, bool* outer_first_branch = nullptr);
+        int choice_index = 0, bool* outer_first_branch = nullptr,
+        const read_target& target = {});
+
+    void
+    emit_read_repeated_group(std::string& body,
+                             const repetition_plan& repetition,
+                             const type_resolver& resolver,
+                             const qname& containing_type_name,
+                             bool& first_branch);
 
     void
     emit_read_particle_match(std::string& body, const particle& p,
@@ -2780,7 +3085,14 @@ namespace xb {
                              const qname& containing_type_name,
                              bool& first_branch,
                              const field_plan* plan = nullptr,
-                             int* choice_index_ptr = nullptr) {
+                             int* choice_index_ptr = nullptr,
+                             const read_target& target = {}) {
+      if (const auto* repetition = find_repetition(plan, p)) {
+        emit_read_repeated_group(body, *repetition, resolver,
+                                 containing_type_name, first_branch);
+        return;
+      }
+
       std::visit(
           [&](const auto& term) {
             using T = std::decay_t<decltype(term)>;
@@ -2791,6 +3103,7 @@ namespace xb {
                                "\", \"" + term.name().local_name() + "\"}";
               std::string kw = first_branch ? "if" : "else if";
               body += "    " + kw + " (name == " + qn + ") {\n";
+              body += target.before_store;
 
               {
                 auto deduped = deduplicate_alternatives(
@@ -2858,7 +3171,7 @@ namespace xb {
                   body += emit_read_element(
                       {resolver.field_name(term.name().local_name(), enc_type),
                        term.name(), deduped[0].type_name, p.occurs,
-                       term.nillable(), false},
+                       term.nillable(), false, target.object},
                       resolver.schemas, resolver);
                 } else {
                   // No alternatives — normal read path
@@ -2868,7 +3181,7 @@ namespace xb {
                   body += emit_read_element(
                       {resolver.field_name(term.name().local_name(), enc_type),
                        term.name(), term.type_name(), p.occurs, term.nillable(),
-                       is_recursive},
+                       is_recursive, target.object},
                       resolver.schemas, resolver);
                 }
               }
@@ -2918,10 +3231,11 @@ namespace xb {
                                "\", \"" + elem->name().local_name() + "\"}";
               std::string kw = first_branch ? "if" : "else if";
               body += "    " + kw + " (name == " + qn + ") {\n";
+              body += target.before_store;
               body += emit_read_element(
                   {resolver.field_name(elem->name().local_name(), enc_type),
                    elem->name(), elem->type_name(), p.occurs, elem->nillable(),
-                   resolver.is_cycle_type(elem->type_name())},
+                   resolver.is_cycle_type(elem->type_name()), target.object},
                   resolver.schemas, resolver);
               body += "    }\n";
               first_branch = false;
@@ -2975,13 +3289,112 @@ namespace xb {
             } else if constexpr (std::is_same_v<T, wildcard>) {
               std::string kw = first_branch ? "if" : "else if";
               body += "    " + kw + " (true) {\n";
-              body +=
-                  "      result.any.emplace_back(xb::any_element(reader));\n";
+              body += target.before_store;
+              body += "      " + target.object +
+                      ".any.emplace_back(xb::any_element(reader));\n";
               body += "    }\n";
               first_branch = false;
             }
           },
           p.term);
+    }
+
+    // The reader of a repeated group.  Each branch of a member starts a new
+    // repetition or fills the last one.  A lambda of the read function makes
+    // that decision, so the declaration of the state and the calls of the
+    // branches are made here, from the same plan:
+    //  - sequence: `<field>_last` is the index of the member that the last
+    //    branch filled.  A member that is not after it starts a repetition,
+    //    and so does the same member when it does not repeat.
+    //  - all: `<field>_filled` has a flag for each member of the last
+    //    repetition.  A member with its flag set starts a repetition, when it
+    //    does not repeat.
+    class repetition_reader {
+    public:
+      explicit repetition_reader(const repetition_plan& repetition)
+          : items_("result." + repetition.field_name),
+            state_(repetition.field_name +
+                   (is_unordered(repetition) ? "_filled" : "_last")),
+            next_(repetition.field_name + "_next"),
+            count_(repetition.members.size()),
+            unordered_(is_unordered(repetition)) {}
+
+      // The declarations before the loop of the read function.
+      std::string
+      declaration() const {
+        std::string code;
+        if (unordered_) {
+          code +=
+              "  std::bitset<" + std::to_string(count_) + "> " + state_ + ";\n";
+          code += "  [[maybe_unused]] auto " + next_ +
+                  " = [&](std::size_t index, bool repeats) {\n";
+          code += "    if (" + items_ + ".empty() || (!repeats && " + state_ +
+                  ".test(index))) {\n";
+          code += "      " + items_ + ".emplace_back();\n";
+          code += "      " + state_ + ".reset();\n";
+          code += "    }\n";
+          code += "    " + state_ + ".set(index);\n";
+        } else {
+          code += "  std::size_t " + state_ + " = 0;\n";
+          code += "  [[maybe_unused]] auto " + next_ +
+                  " = [&](std::size_t index, bool repeats) {\n";
+          code += "    if (" + items_ + ".empty() || index < " + state_ +
+                  " || (!repeats && index == " + state_ + ")) {\n";
+          code += "      " + items_ + ".emplace_back();\n";
+          code += "    }\n";
+          code += "    " + state_ + " = index;\n";
+        }
+        code += "  };\n";
+        return code;
+      }
+
+      // The statement in the branch of member `index`.  A wildcard repeats:
+      // its field is a vector that takes each element.
+      std::string
+      branch_call(std::size_t index, const particle& member) const {
+        const bool repeats = is_repeating(member.occurs) ||
+                             std::holds_alternative<wildcard>(member.term);
+        return "      " + next_ + "(" + std::to_string(index) + "u, " +
+               (repeats ? "true" : "false") + ");\n";
+      }
+
+    private:
+      static bool
+      is_unordered(const repetition_plan& repetition) {
+        return repetition.compositor != compositor_kind::sequence;
+      }
+
+      std::string items_;
+      std::string state_;
+      std::string next_;
+      std::size_t count_;
+      bool unordered_;
+    };
+
+    void
+    emit_read_repeated_group(std::string& body,
+                             const repetition_plan& repetition,
+                             const type_resolver& resolver,
+                             const qname& containing_type_name,
+                             bool& first_branch) {
+      const repetition_reader reader(repetition);
+      const auto& members = repetition.members;
+      for (std::size_t index = 0; index < members.size(); ++index) {
+        const particle& member = *members[index].member;
+        read_target target;
+        target.object = "result." + repetition.field_name + ".back()";
+        target.before_store = reader.branch_call(index, member);
+        const auto* choice = choice_particles_of(member, resolver.schemas);
+        if (choice != nullptr) {
+          emit_read_particles(body, *choice, compositor_kind::choice, resolver,
+                              containing_type_name, false, member.occurs,
+                              &repetition.plan, members[index].choice_index,
+                              &first_branch, target);
+        } else {
+          emit_read_particle_match(body, member, resolver, containing_type_name,
+                                   first_branch, nullptr, nullptr, target);
+        }
+      }
     }
 
     void
@@ -2992,7 +3405,7 @@ namespace xb {
                         const qname& containing_type_name,
                         bool has_open_content, occurrence outer_occurs,
                         const field_plan* plan, int choice_index,
-                        bool* outer_first_branch) {
+                        bool* outer_first_branch, const read_target& target) {
       if (compositor == compositor_kind::choice) {
         // Use field plan for name and cardinality if available —
         // this is the single source of truth computed by translate_particles.
@@ -3015,12 +3428,13 @@ namespace xb {
         }
 
         // Helper: emit assignment or push_back depending on outer cardinality
+        const std::string choice_object = target.object + "." + choice_field;
         auto emit_choice_assign = [&](const std::string& read_expr) {
           if (outer_repeating)
-            body += "      result." + choice_field + ".push_back(" + read_expr +
-                    ");\n";
+            body +=
+                "      " + choice_object + ".push_back(" + read_expr + ");\n";
           else
-            body += "      result." + choice_field + " = " + read_expr + ";\n";
+            body += "      " + choice_object + " = " + read_expr + ";\n";
         };
 
         // Choice: element name selects variant alternative.
@@ -3046,6 +3460,7 @@ namespace xb {
 
                   std::string kw = first_branch ? "if" : "else if";
                   body += "    " + kw + " (name == " + qn + ") {\n";
+                  body += target.before_store;
                   if (is_repeating && !outer_repeating) {
                     // Vector alternative: push_back each occurrence
                     std::string vec_type = "std::vector<" + cpp_type + ">";
@@ -3057,11 +3472,11 @@ namespace xb {
                     else
                       read_expr = "xb::read_simple<" + cpp_type + ">(reader)";
                     body += "      if (auto* vec = std::get_if<" + vec_type +
-                            ">(&result.choice)) {\n";
+                            ">(&" + choice_object + ")) {\n";
                     body += "        vec->push_back(" + read_expr + ");\n";
                     body += "      } else {\n";
-                    body += "        result.choice = " + vec_type + "{" +
-                            read_expr + "};\n";
+                    body += "        " + choice_object + " = " + vec_type +
+                            "{" + read_expr + "};\n";
                     body += "      }\n";
                   } else if (is_complex) {
                     std::string read_fn =
@@ -3090,6 +3505,7 @@ namespace xb {
                                         m->name().local_name() + "\"}";
                       std::string kw = first_branch ? "if" : "else if";
                       body += "    " + kw + " (name == " + mqn + ") {\n";
+                      body += target.before_store;
                       std::string read_fn =
                           resolver.qualify_fn("read_", m->type_name());
                       if (resolver.is_cycle_type(m->type_name())) {
@@ -3111,6 +3527,7 @@ namespace xb {
                         is_complex_type(resolver.schemas, elem->type_name());
                     std::string kw = first_branch ? "if" : "else if";
                     body += "    " + kw + " (name == " + qn + ") {\n";
+                    body += target.before_store;
                     if (is_complex) {
                       std::string read_fn =
                           resolver.qualify_fn("read_", elem->type_name());
@@ -3146,6 +3563,7 @@ namespace xb {
                               std::string kw = first_branch ? "if" : "else if";
                               body +=
                                   "    " + kw + " (name == " + gqn + ") {\n";
+                              body += target.before_store;
                               std::string cpp_type =
                                   resolver.resolve(gt.type_name());
                               bool gc = is_complex_type(resolver.schemas,
@@ -3177,6 +3595,7 @@ namespace xb {
                               std::string kw = first_branch ? "if" : "else if";
                               body +=
                                   "    " + kw + " (name == " + gqn + ") {\n";
+                              body += target.before_store;
                               std::string rfn = resolver.qualify_fn(
                                   "read_", elem->type_name());
                               if (resolver.is_cycle_type(elem->type_name())) {
@@ -3364,7 +3783,7 @@ namespace xb {
       }
 
       // Read attributes from current start_element
-      auto occupied_read = collect_element_field_names(ct, resolver);
+      auto occupied_read = collect_element_field_names(ct, resolver, plan);
       emit_read_attributes(body, ct.attributes(), resolver.schemas, resolver,
                            occupied_read);
       emit_read_attribute_group_refs(body, ct.attribute_group_refs(),
@@ -3468,6 +3887,13 @@ namespace xb {
       }
 
       if (has_children) {
+        // The plan is null for a type without a field that needs a plan.
+        if (plan != nullptr) {
+          for (const auto& entry : *plan) {
+            if (entry.repetition.has_value())
+              body += repetition_reader(*entry.repetition).declaration();
+          }
+        }
         body += "  auto start_depth = reader.depth();\n";
         body += "  while (reader.read()) {\n";
         body += "    if (reader.node_type() == xb::xml_node_type::end_element "
@@ -4049,7 +4475,11 @@ namespace xb {
       std::unordered_map<std::string, field_plan> type_plans;
       for (const auto& ct : s.complex_types()) {
         field_plan plan;
-        declarations.push_back(translate_complex_type(ct, resolver, s, &plan));
+        auto type_decl = translate_complex_type(ct, resolver, s, plan);
+        // The struct of a repetition comes before the type that holds it.
+        for (auto& repetition : repetition_structs(plan))
+          declarations.push_back(std::move(repetition));
+        declarations.push_back(std::move(type_decl));
         if (!plan.empty()) {
           std::string name = resolver.type_name(ct.name().local_name());
           type_plans[name] = std::move(plan);
