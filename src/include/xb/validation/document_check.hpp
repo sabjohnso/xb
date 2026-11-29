@@ -22,7 +22,12 @@
 ///   - The outcome is invalid when the document has at least one error, also
 ///     when the limit is 0 and errors is empty.  Otherwise it is valid.
 ///   - format_error_line gives one line, without a line break.  It is
-///     "<document>:<line>:<column>: <path>: <message>".
+///     "<document>:<line>:<column>: <path>: <message>".  The column of the
+///     line is error.column + 1: validation_error keeps the 0-based column
+///     of xml_reader, and the line shows it 1-based, as compilers and
+///     editors count columns.
+///   - An error for an attribute has the position of its element (expat
+///     gives no position for an attribute).
 ///
 /// Cost.  A path in an error has at most 2 * 8 + 1 steps (see validator.hpp),
 /// so the size of an error does not depend on the depth of the document.

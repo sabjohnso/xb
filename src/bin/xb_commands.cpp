@@ -21,6 +21,7 @@
 #include <xb/rng_translator.hpp>
 #include <xb/rng_writer.hpp>
 #include <xb/safe_output.hpp>
+#include <xb/schema_documents.hpp>
 #include <xb/schema_fetcher.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
@@ -121,38 +122,63 @@ namespace {
     return true;
   }
 
-  // Parse a schema file into a schema_set, auto-detecting format by extension.
-  // Supports .xsd (XSD), .rng (RELAX NG XML), .rnc (RELAX NG compact),
-  // and .dtd (DTD).
+  // The format of a schema file, from its extension.
+  enum class schema_format { xsd, rng, rnc, dtd };
+
+  // .rng is RELAX NG XML, .rnc is RELAX NG compact, .dtd is DTD, and a file
+  // with another extension is XSD.
+  schema_format
+  schema_format_of(const std::string& file) {
+    if (has_extension(file, ".rnc")) {
+      return schema_format::rnc;
+    } else if (has_extension(file, ".rng")) {
+      return schema_format::rng;
+    } else if (has_extension(file, ".dtd")) {
+      return schema_format::dtd;
+    } else {
+      return schema_format::xsd;
+    }
+  }
+
+  // Parse a schema file into a schema_set, in the format that
+  // schema_format_of gives.
   void
   parse_schema_file(const std::string& file, const std::string& content,
                     xb::schema_set& schemas) {
-    if (has_extension(file, ".rnc")) {
-      xb::rng_compact_parser parser;
-      auto pattern = parser.parse(content);
-      auto simplified = xb::rng_simplify(std::move(pattern));
-      auto ss = xb::rng_translate(simplified);
-      for (auto& s : ss.take_schemas())
-        schemas.add(std::move(s));
-    } else if (has_extension(file, ".rng")) {
-      xb::expat_reader reader(content);
-      xb::rng_xml_parser parser;
-      auto pattern = parser.parse(reader);
-      auto simplified = xb::rng_simplify(std::move(pattern));
-      auto ss = xb::rng_translate(simplified);
-      for (auto& s : ss.take_schemas())
-        schemas.add(std::move(s));
-    } else if (has_extension(file, ".dtd")) {
-      xb::dtd_parser parser;
-      auto doc = parser.parse(content);
-      auto ss = xb::dtd_translate(doc);
-      for (auto& s : ss.take_schemas())
-        schemas.add(std::move(s));
-    } else {
-      // Default: XSD
-      xb::expat_reader reader(content);
-      xb::schema_parser parser;
-      schemas.add(parser.parse(reader));
+    switch (schema_format_of(file)) {
+      case schema_format::rnc: {
+        xb::rng_compact_parser parser;
+        auto pattern = parser.parse(content);
+        auto simplified = xb::rng_simplify(std::move(pattern));
+        auto ss = xb::rng_translate(simplified);
+        for (auto& s : ss.take_schemas())
+          schemas.add(std::move(s));
+        break;
+      }
+      case schema_format::rng: {
+        xb::expat_reader reader(content);
+        xb::rng_xml_parser parser;
+        auto pattern = parser.parse(reader);
+        auto simplified = xb::rng_simplify(std::move(pattern));
+        auto ss = xb::rng_translate(simplified);
+        for (auto& s : ss.take_schemas())
+          schemas.add(std::move(s));
+        break;
+      }
+      case schema_format::dtd: {
+        xb::dtd_parser parser;
+        auto doc = parser.parse(content);
+        auto ss = xb::dtd_translate(doc);
+        for (auto& s : ss.take_schemas())
+          schemas.add(std::move(s));
+        break;
+      }
+      case schema_format::xsd: {
+        xb::expat_reader reader(content);
+        xb::schema_parser parser;
+        schemas.add(parser.parse(reader));
+        break;
+      }
     }
   }
 
@@ -1870,13 +1896,43 @@ namespace {
     }
   }
 
+  bool
+  is_xsd_file(const std::string& file) {
+    return schema_format_of(file) == schema_format::xsd;
+  }
+
+  // Reads the XSD files and the files that they include and import, each
+  // file one time.
+  int
+  load_xsd_files(const std::vector<std::string>& files,
+                 xb::schema_set& schemas) {
+    try {
+      xb::add_schema_documents({files.begin(), files.end()}, schemas);
+      return exit_success;
+    } catch (const xb::unreadable_schema_file& e) {
+      std::cerr << "xb validate: cannot open schema file: " << e.path().string()
+                << "\n";
+      return exit_io;
+    } catch (const std::exception& e) {
+      std::cerr << "xb validate: error parsing schema: " << e.what() << "\n";
+      return exit_parse;
+    }
+  }
+
   int
   load_schema_set(const std::vector<std::string>& files,
                   xb::schema_set& schemas) {
+    std::vector<std::string> xsd_files;
     int status = exit_success;
     for (auto file = files.begin();
-         status == exit_success && file != files.end(); ++file)
-      status = load_schema_file(*file, schemas);
+         status == exit_success && file != files.end(); ++file) {
+      if (is_xsd_file(*file)) {
+        xsd_files.push_back(*file);
+      } else {
+        status = load_schema_file(*file, schemas);
+      }
+    }
+    if (status == exit_success) status = load_xsd_files(xsd_files, schemas);
     if (status == exit_success) status = resolve_schema_set(schemas);
     return status;
   }

@@ -18,9 +18,13 @@ xb validate -s a.xsd -s b.xsd doc1.xml doc2.xml
 ```
 
 Give each schema file with `--schema` (`-s`). The schema can be XSD,
-RELAX NG (`.rng` or `.rnc`) or DTD. `xb validate` does not follow the
-`schemaLocation` of `xs:import` and `xs:include`. Give each file of the
-schema with `--schema`.
+RELAX NG (`.rng` or `.rnc`) or DTD. For an XSD file, `xb validate` also
+reads each file that an `xs:include` or an `xs:import` names with a
+`schemaLocation`. It resolves the location against the directory of the file
+that names it, and it reads each file one time. It ignores a location that is
+not a file on disk (for example a URL or a missing file). A schema that needs
+such a file then fails with an unresolved reference. `xb validate` does not
+follow the locations in a RELAX NG or DTD file.
 
 For each error, `xb validate` writes one line to the standard error:
 
@@ -29,7 +33,8 @@ order.xml:3:4: /{http://example.com/order}order/{http://example.com/order}item[2
 ```
 
 The line is `<document>:<line>:<column>: <path>: <message>`. The line
-number starts at 1, and the column starts at 0.
+number and the column start at 1, as in the messages of a compiler. An
+error for an attribute has the position of its element.
 
 | Option | Description |
 |--------|-------------|

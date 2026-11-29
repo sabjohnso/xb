@@ -538,8 +538,9 @@ TEST_CASE("validate: an invalid document exits 5, one line per error",
   CHECK(run_cli_stderr("validate --schema " + xsd + " " + doc, err) == 5);
   auto lines = lines_of(err);
   REQUIRE(lines.size() == 2);
-  CHECK(lines[0].rfind(doc + ":3:4: /list/n[2]: ", 0) == 0);
-  CHECK(lines[1].rfind(doc + ":4:4: /list/n[3]: ", 0) == 0);
+  // The column of the line is 1-based.
+  CHECK(lines[0].rfind(doc + ":3:5: /list/n[2]: ", 0) == 0);
+  CHECK(lines[1].rfind(doc + ":4:5: /list/n[3]: ", 0) == 0);
   cleanup_dir(dir);
 }
 
@@ -576,6 +577,70 @@ TEST_CASE("validate: a schema that does not compile exits 3",
                  "<xs:element name=\"b\" type=\"missing\"/></xs:schema>");
   auto doc = write_file(dir, "d.xml", "<b>1</b>");
   CHECK(run_cli("validate --schema " + xsd + " " + doc) == 3);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a schema that includes a file needs only the root",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_include");
+  auto xsd =
+      write_file(dir, "s.xsd",
+                 "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+                 "<xs:include schemaLocation=\"parts/p.xsd\"/>"
+                 "<xs:element name=\"list\" type=\"listType\"/></xs:schema>");
+  fs::create_directories(fs::path(dir) / "parts");
+  write_file(dir, "parts/p.xsd",
+             "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+             "<xs:complexType name=\"listType\"><xs:sequence>"
+             "<xs:element name=\"n\" type=\"xs:int\" maxOccurs=\"unbounded\"/>"
+             "</xs:sequence></xs:complexType></xs:schema>");
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  CHECK(run_cli("validate --schema " + xsd + " " + good) == 0);
+  CHECK(run_cli("validate --schema " + xsd + " " + bad) == 5);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a schema that imports a file needs only the root",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_import");
+  auto xsd =
+      write_file(dir, "s.xsd",
+                 "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+                 " xmlns:p=\"urn:parts\">"
+                 "<xs:import namespace=\"urn:parts\" schemaLocation=\"p.xsd\"/>"
+                 "<xs:element name=\"list\" type=\"p:listType\"/></xs:schema>");
+  write_file(dir, "p.xsd",
+             "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\""
+             " targetNamespace=\"urn:parts\">"
+             "<xs:complexType name=\"listType\"><xs:sequence>"
+             "<xs:element name=\"n\" type=\"xs:int\" maxOccurs=\"unbounded\""
+             " form=\"unqualified\"/>"
+             "</xs:sequence></xs:complexType></xs:schema>");
+  auto good = write_file(dir, "good.xml", good_xml);
+  auto bad = write_file(dir, "bad.xml", bad_xml);
+  CHECK(run_cli("validate --schema " + xsd + " " + good) == 0);
+  CHECK(run_cli("validate --schema " + xsd + " " + bad) == 5);
+  cleanup_dir(dir);
+}
+
+TEST_CASE("validate: a root and an included file on the command line",
+          "[cli][validate]") {
+  auto dir = make_tmp_dir("validate_include_twice");
+  auto xsd =
+      write_file(dir, "s.xsd",
+                 "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+                 "<xs:include schemaLocation=\"p.xsd\"/>"
+                 "<xs:element name=\"list\" type=\"listType\"/></xs:schema>");
+  auto part = write_file(
+      dir, "p.xsd",
+      "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">"
+      "<xs:complexType name=\"listType\"><xs:sequence>"
+      "<xs:element name=\"n\" type=\"xs:int\" maxOccurs=\"unbounded\"/>"
+      "</xs:sequence></xs:complexType></xs:schema>");
+  auto good = write_file(dir, "good.xml", good_xml);
+  CHECK(run_cli("validate --schema " + xsd + " --schema " + part + " " +
+                good) == 0);
   cleanup_dir(dir);
 }
 
@@ -654,10 +719,10 @@ TEST_CASE("validate: a schema file that cannot be read exits 2",
           "[cli][validate]") {
   auto dir = make_tmp_dir("validate_noschema");
   auto doc = write_file(dir, "d.xml", good_xml);
+  const auto missing = dir + "/none.xsd";
   std::string err;
-  CHECK(run_cli_stderr("validate --schema " + dir + "/none.xsd " + doc, err) ==
-        2);
-  CHECK(err.rfind("xb validate: ", 0) == 0);
+  CHECK(run_cli_stderr("validate --schema " + missing + " " + doc, err) == 2);
+  CHECK(err == "xb validate: cannot open schema file: " + missing + "\n");
   cleanup_dir(dir);
 }
 
@@ -681,7 +746,7 @@ TEST_CASE("validate: a schema with an XSD 1.1 built-in type",
   CHECK(err.empty());
   CHECK(run_cli_stderr("validate --schema " + xsd + " " + bad, err) == 5);
   // The value error has the position of the end tag.
-  CHECK(err == bad + ":1:26: /stamp: Invalid value: The text is not a valid "
+  CHECK(err == bad + ":1:27: /stamp: Invalid value: The text is not a valid "
                      "date or time of this type.\n");
   cleanup_dir(dir);
 }

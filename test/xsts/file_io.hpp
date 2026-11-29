@@ -16,10 +16,16 @@
 
 namespace xb::xsts {
 
+  /// The detail for a file that the driver cannot read.
+  inline std::string
+  unreadable_message(const std::filesystem::path& path) {
+    return "cannot read " + path.string();
+  }
+
   class unreadable_file : public std::runtime_error {
   public:
     explicit unreadable_file(const std::filesystem::path& path)
-        : std::runtime_error("cannot read " + path.string()) {}
+        : std::runtime_error(unreadable_message(path)) {}
   };
 
   std::string

@@ -58,7 +58,12 @@ generated code and other XML.
   compiled schema set. See [Document Validation](docs/guides/validation.md).
   A program that does not use it has no added cost.
 - `xb validate` validates documents from the command line. The exit status
-  is 5 for a document that is not valid.
+  is 5 for a document that is not valid. For an XSD file, it reads the files
+  that `xs:include` and `xs:import` name with a `schemaLocation` on disk.
+- `xb::add_schema_documents` (`<xb/schema_documents.hpp>`) reads XSD
+  documents with the documents that they include and import into a
+  `schema_set`. It throws `xb::unreadable_schema_file` for a root that is
+  not a file, and for a file on disk that it cannot read.
 - The schema parser reads all patterns of a restriction step, the
   `whiteSpace` facet, `nillable` and `abstract` on local elements, and
   `anyAttribute` in simple content.
@@ -85,13 +90,13 @@ generated code and other XML.
   table of the built-in simple types. The default type map maps
   `xs:dateTimeStamp` to `xb::date_time`, and the two durations to
   `xb::duration`.
+- The error lines of `xb validate` gave the column from 0. They now give it
+  from 1, as compilers do. `validation_error::column` stays 0-based.
 
 ### Known limits
 
 - The validator does not evaluate `xs:assert`, does not check identity
   constraints, `explicitTimezone`, `block` or `final`, and does not apply
   `defaultAttributes`. `xb/validation/grammar.hpp` lists all limits.
-- `xb validate` does not follow the `schemaLocation` of `xs:import` and
-  `xs:include`. Give each schema file with `--schema`.
 
 [0.18.0]: https://github.com/sabjohnso/xb/releases/tag/v0.18.0

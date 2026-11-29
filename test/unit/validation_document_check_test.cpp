@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -207,17 +208,45 @@ TEST_CASE("check_document: errors equal the errors of validate",
       }));
 }
 
+// validation_error::column is 0-based, as xml_reader::column() gives it.  The
+// line shows it 1-based, as compilers and editors count columns.
 TEST_CASE("format_error_line: the format of one line",
           "[validation][document_check]") {
   validation_error e{3, 4, "/list/n[2]", "The value is not an int."};
   CHECK(format_error_line("a.xml", e) ==
-        "a.xml:3:4: /list/n[2]: The value is not an int.");
+        "a.xml:3:5: /list/n[2]: The value is not an int.");
+}
+
+TEST_CASE("format_error_line: the column of the line is the 0-based column "
+          "plus 1",
+          "[validation][document_check]") {
+  CHECK(rc::check("1-based column", [](std::size_t line, std::size_t column) {
+    RC_PRE(column < std::numeric_limits<std::size_t>::max());
+    const auto text =
+        format_error_line("d", validation_error{line, column, "/p", "m"});
+    RC_ASSERT(text == "d:" + std::to_string(line) + ':' +
+                          std::to_string(column + 1) + ": /p: m");
+  }));
+}
+
+// Characterization: expat gives no position for an attribute, so an error for
+// an attribute has the position of the start tag of its element.
+TEST_CASE("check_document: an attribute error has the position of its element",
+          "[validation][document_check]") {
+  const auto result =
+      check_document(shared_grammar(), "<list>\n  <n x=\"1\">5</n>\n</list>");
+  REQUIRE(result.outcome == document_outcome::invalid);
+  REQUIRE(result.errors.size() == 1);
+  const auto& error = result.errors[0];
+  CHECK(error.path.find("@x") != std::string::npos);
+  CHECK(error.line == 2);
+  CHECK(error.column == 2);
 }
 
 TEST_CASE("format_error_line: a line break becomes a space",
           "[validation][document_check]") {
   validation_error e{1, 0, "/a\n/b", "one\r\ntwo\tthree"};
-  CHECK(format_error_line("d", e) == "d:1:0: /a /b: one  two three");
+  CHECK(format_error_line("d", e) == "d:1:1: /a /b: one  two three");
 }
 
 TEST_CASE("format_error_line: never holds a line break",
@@ -228,7 +257,7 @@ TEST_CASE("format_error_line: never holds a line break",
             format_error_line("doc.xml", validation_error{1, 2, path, message});
         RC_ASSERT(line.find('\n') == std::string::npos);
         RC_ASSERT(line.find('\r') == std::string::npos);
-        RC_ASSERT(line.size() == std::string("doc.xml:1:2: ").size() +
+        RC_ASSERT(line.size() == std::string("doc.xml:1:3: ").size() +
                                      path.size() + 2 + message.size());
       }));
 }

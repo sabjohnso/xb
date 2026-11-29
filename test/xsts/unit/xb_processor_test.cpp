@@ -109,7 +109,7 @@ TEST_CASE("Instance documents get the verdict of check_document",
   const auto invalid = loaded.schema->check(data("invalid.xml"));
   CHECK(invalid.result == verdict::invalid);
   CHECK(invalid.detail == data("invalid.xml").string() +
-                              ":2:34: /{urn:root}root/{urn:root}item[1]: "
+                              ":2:35: /{urn:root}root/{urn:root}item[1]: "
                               "Invalid value: The text is not an integer.");
 
   const auto broken = loaded.schema->check(data("not-well-formed.xml"));

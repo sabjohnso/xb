@@ -2,13 +2,11 @@
 
 #include "file_io.hpp"
 
-#include <xb/expat_reader.hpp>
-#include <xb/schema_parser.hpp>
+#include <xb/schema_documents.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/validation/document_check.hpp>
 #include <xb/validation/grammar.hpp>
 
-#include <set>
 #include <utility>
 
 namespace xb::xsts {
@@ -17,70 +15,10 @@ namespace xb::xsts {
 
     namespace fs = std::filesystem;
 
-    bool
-    is_file(const fs::path& path) {
-      std::error_code ignored;
-      return fs::is_regular_file(path, ignored);
-    }
-
-    // Reads schema documents and the documents that they include and
-    // import into one schema_set.  Each file is read one time.
-    class schema_loader {
-    public:
-      void
-      add(const fs::path& path) {
-        if (is_file(path)) {
-          add_file(path);
-        } else {
-          throw unreadable_file(path);
-        }
-      }
-
-      schema_set
-      take() {
-        return std::move(set_);
-      }
-
-    private:
-      // `path` names a file.  The loader keeps its canonical path, so that
-      // two paths of one file (for example in an include cycle) read it one
-      // time.
-      void
-      add_file(const fs::path& path) {
-        const auto canonical = fs::canonical(path);
-        if (parsed_.insert(canonical).second) {
-          expat_reader reader(read_file(canonical));
-          auto parsed = schema_parser().parse(reader);
-          add_dependencies(parsed, canonical.parent_path());
-          set_.add(std::move(parsed));
-        }
-      }
-
-      void
-      add_dependencies(const schema& parsed, const fs::path& dir) {
-        for (const auto& include : parsed.includes())
-          add_if_file(dir / include.schema_location);
-        for (const auto& import : parsed.imports())
-          add_if_file(dir / import.schema_location);
-      }
-
-      // A location that is not a file on disk (an empty location gives the
-      // directory) is ignored: see xb_processor.hpp.
-      void
-      add_if_file(const fs::path& path) {
-        if (is_file(path)) add_file(path);
-      }
-
-      std::set<fs::path> parsed_;
-      schema_set set_;
-    };
-
     validation::grammar
     compile(const std::vector<fs::path>& documents) {
-      schema_loader loader;
-      for (const auto& document : documents)
-        loader.add(document);
-      auto schemas = loader.take();
+      schema_set schemas;
+      add_schema_documents(documents, schemas);
       schemas.resolve();
       return validation::grammar::compile(schemas);
     }
@@ -143,8 +81,9 @@ namespace xb::xsts {
     try {
       return {{verdict::valid, ""},
               std::make_unique<xb_loaded_schema>(compile(documents))};
-    } catch (const unreadable_file& e) {
-      return {{verdict::not_checked, e.what()}, nullptr};
+    } catch (const unreadable_schema_file& e) {
+      // The same detail as a file of the suite that the driver cannot read.
+      return {{verdict::not_checked, unreadable_message(e.path())}, nullptr};
     } catch (const std::exception& e) {
       return {{verdict::invalid, e.what()}, nullptr};
     }

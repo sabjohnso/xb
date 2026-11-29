@@ -36,6 +36,7 @@ add_library(xb_objects OBJECT
   railroad.cpp
   railroad_svg.cpp
   schema_fetcher.cpp
+  schema_documents.cpp
   rng_parser.cpp
   rng_simplify.cpp
   rng_translator.cpp

@@ -639,3 +639,9 @@ target_link_libraries(xb_validation_document_check_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_document_check_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_validation_document_check_test TARGET xb_validation_document_check_test)
+
+add_executable(xb_schema_documents_test schema_documents_test.cpp)
+target_link_libraries(xb_schema_documents_test PRIVATE
+  Catch2::Catch2WithMain rapidcheck xb::library)
+target_compile_features(xb_schema_documents_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_schema_documents_test TARGET xb_schema_documents_test)

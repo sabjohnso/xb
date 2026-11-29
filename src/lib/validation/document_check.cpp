@@ -119,7 +119,8 @@ namespace xb::validation {
     line += ':';
     line += std::to_string(error.line);
     line += ':';
-    line += std::to_string(error.column);
+    // The column of the error is 0-based; editors count from 1.
+    line += std::to_string(error.column + 1);
     line += ": ";
     line += one_line(error.path);
     line += ": ";
