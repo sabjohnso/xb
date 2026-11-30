@@ -12,8 +12,9 @@
 ///     includes, name the file with different paths.  It identifies a file
 ///     by its canonical path.
 ///   - It ignores a schemaLocation that is not a regular file on disk (a
-///     URL, a missing file, an empty location).  XSD 1.1 Part 1, 4.2.3:
-///     a location that does not resolve is not an error by itself.
+///     URL, a missing file, an empty location).  XSD 1.1 Part 1, 4.2.1:
+///     the location of an import is a hint, and for an include it is not
+///     an error when the location does not resolve (4.2.3, clause 2.4).
 ///   - It throws unreadable_schema_file for a root that is not a regular
 ///     file.  It also throws it for a regular file that it cannot read: a
 ///     root, or a document that a schemaLocation names.  The exception

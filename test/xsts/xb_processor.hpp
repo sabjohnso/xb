@@ -7,10 +7,11 @@
 /// load reads each schema document, and each document that an include or an
 /// import names with a schemaLocation of a file on disk.  It reads each file
 /// one time.  An include or an import whose schemaLocation is not a file
-/// (for example a URL) is ignored.  XSD 1.1 Part 1, section 4.2.3,
-/// "Inclusion Constraints and Semantics": "It is not an error for the actual
-/// value of the schemaLocation [attribute] to fail to resolve at all, in
-/// which case the corresponding inclusion must not be performed."
+/// (for example a URL) is ignored.  XSD 1.1 Part 1, section 4.2.1: the
+/// schemaLocation of an import is a hint; for an include "the attempt must
+/// be made but it is not an error for it to fail".  Section 4.2.3, clause 2.4
+/// of "Inclusion Constraints and Semantics", permits an included document
+/// that does not exist.
 ///
 /// Verdicts (unit/xb_processor_test.cpp checks them):
 ///   - load: valid when xb parses, resolves and compiles the schema;

@@ -19,6 +19,9 @@ doc/
 DataBinding/
 Asm/
 
+# specifications that scripts/fetch-specs.py downloads
+/specs/
+
 # binaries
 *.o
 *.O

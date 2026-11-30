@@ -36,6 +36,24 @@ Current version: **0.18.0**
 - **XSD is the data model, BES is the encoding**: Same XSD type can have
   XML serialization and multiple binary encodings. Analogous to ASN.1 + ACN.
 
+## The Specifications Are the Requirements (Mandatory)
+
+The specifications of the supported schema languages are the requirements
+of xb: XSD 1.1 Parts 1 and 2, RELAX NG and its compact syntax, XML 1.0
+(DTD), Namespaces in XML, and Schematron. Each feature that a
+specification defines is a requirement. It is never a corner case.
+
+- Run `scripts/fetch-specs.py` to get the texts in `specs/`. Read and cite
+  the text of the specification. Do not use your memory of it.
+- `REQUIREMENTS.org` lists the features of each specification, and the
+  functions of xb (Read, Codegen, Validate, Convert) for each feature.
+- Before you plan or change a feature, find it in the specification and in
+  `REQUIREMENTS.org`. The plan covers each related feature: each function,
+  and for a simple type each place where a simple value occurs.
+- After each code change, run the `spec-coverage-reviewer` agent
+  (`.claude/agents/`) with the TDD, NST, property-test and efficiency
+  reviewers.
+
 ## Obstacle Check (Mandatory)
 
 Before starting any implementation task, consult `OBSTACLES.org`. If the

@@ -1,0 +1,13 @@
+# The specifications of the schema languages that xb supports.  They are
+# the requirements of xb (see REQUIREMENTS.org).  scripts/fetch-specs.py
+# downloads each file into specs/ and stops when its SHA-256 differs.
+#
+# <sha256> <file> <url>
+5ffb773f81fb81cfc9ac54dfb871c333cefb12fbdffe4caeb28170054b21fc6a xsd11-1-structures.html https://www.w3.org/TR/2012/REC-xmlschema11-1-20120405/
+cc2ae20cdeab02600c73fd13f1cc31dbbdd61f62aa455026fa84388b540443b8 xsd11-2-datatypes.html https://www.w3.org/TR/2012/REC-xmlschema11-2-20120405/
+f58a4b9e1e5b8bac13fb55c4e5c7c8c5e2c176aa45ee68e2f1ab2498511927ec xml10-5e.html https://www.w3.org/TR/2008/REC-xml-20081126/
+b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8 xml-names-3e.html https://www.w3.org/TR/2009/REC-xml-names-20091208/
+0fa249a19c2b926ec2663df691db86b9cf933d3cdfca91950b4d3f08c898eadf relaxng-20011203.html https://relaxng.org/spec-20011203.html
+1ee707c756975e20c5b490336d6e5837bd4e35993aed1f91595531c2713ca405 relaxng-compact-20021121.html https://relaxng.org/compact-20021121.html
+# ISO/IEC 19757-3 (Schematron) is not free to copy.  Its reference is
+# https://www.iso.org/standard/74515.html
