@@ -2059,6 +2059,213 @@ TEST_CASE("generate from complex type with simple content facets compiles",
   CHECK(compile_generated_files(files, "facet_simple_content_compile"));
 }
 
+namespace {
+
+  // Elements with a simple type that is not built in: an enumeration (one,
+  // repeated, optional), a restriction of an enumeration, a union with an
+  // enumeration member, and the simple content of an enumeration (issue 46).
+  const char* const enum_element_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:simpleType name="Phase"><xs:restriction base="xs:string">
+    <xs:enumeration value="start"/><xs:enumeration value="stop"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Step"><xs:restriction base="Phase"/></xs:simpleType>
+  <xs:simpleType name="Size"><xs:union memberTypes="xs:int Phase"/>
+  </xs:simpleType>
+  <xs:complexType name="Tagged"><xs:simpleContent>
+    <xs:extension base="Phase"><xs:attribute name="n" type="xs:int"/>
+    </xs:extension>
+  </xs:simpleContent></xs:complexType>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="p" type="Phase"/>
+    <xs:element name="ps" type="Phase" maxOccurs="unbounded"/>
+    <xs:element name="maybe" type="Phase" minOccurs="0"/>
+    <xs:element name="step" type="Step"/>
+    <xs:element name="u" type="Size"/>
+    <xs:element name="tag" type="Tagged"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+
+  // Enumeration elements in each kind of choice branch: an element, a
+  // repeated element, a reference to a global element, and a group of the
+  // choice (issue 46).
+  const char* const enum_choice_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:simpleType name="Phase"><xs:restriction base="xs:string">
+    <xs:enumeration value="start"/><xs:enumeration value="stop"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="g" type="Phase"/>
+  <xs:group name="G"><xs:choice><xs:element name="h" type="Phase"/>
+  </xs:choice></xs:group>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:choice><xs:element name="a" type="Phase"/>
+      <xs:element name="b" type="xs:int"/></xs:choice>
+    <xs:choice><xs:element name="c" type="Phase" maxOccurs="unbounded"/>
+      <xs:element name="d" type="xs:int"/></xs:choice>
+    <xs:choice><xs:element ref="g"/><xs:element name="e" type="xs:int"/>
+    </xs:choice>
+    <xs:choice><xs:group ref="G"/><xs:element name="f" type="xs:int"/>
+    </xs:choice>
+  </xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+
+  // An element with an enumeration type alternative (issue 46).
+  const char* const enum_alternative_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:simpleType name="Phase"><xs:restriction base="xs:string">
+    <xs:enumeration value="start"/><xs:enumeration value="stop"/>
+  </xs:restriction></xs:simpleType>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="v" type="xs:anySimpleType">
+      <xs:alternative test="@kind = 'n'" type="xs:int"/>
+      <xs:alternative type="Phase"/>
+    </xs:element>
+  </xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+
+  // An element with built-in type alternatives.
+  const char* const builtin_alternative_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="v" type="xs:anySimpleType">
+      <xs:alternative test="@kind = 'n'" type="xs:int"/>
+      <xs:alternative type="xs:string"/>
+    </xs:element>
+  </xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+
+} // namespace
+
+TEST_CASE("an element with an enumeration type alternative: the reader links "
+          "and reads the value",
+          "[codegen][compile][run][cta]") {
+  auto files = generate_from_text(enum_alternative_schema);
+  REQUIRE(files.size() == 1);
+  const std::string body =
+      "xb::expat_reader reader(R\"xml(<t "
+      "xmlns=\"urn:r\"><v>stop</v></t>)xml\");"
+      "\n reader.read();\n auto v = r::read_t(reader);\n"
+      " if (!std::holds_alternative<r::phase>(v.v) ||"
+      " std::get<r::phase>(v.v) != r::phase::stop) return 1;\n"
+      " xb::expat_reader other(R\"xml(<t xmlns=\"urn:r\"><v kind=\"n\">3</v>"
+      "</t>)xml\");\n other.read();\n auto n = r::read_t(other);\n"
+      " if (!std::holds_alternative<int32_t>(n.v) ||"
+      " std::get<int32_t>(n.v) != 3) return 2;\n return 0;";
+  CHECK(compile_and_run(files, body, "enum_alternative_run") == 0);
+
+  // The writer writes the value of a simple alternative as the text of one
+  // element.
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\"><v>stop</v></t>",
+                               " if (std::get<r::phase>(v.v) != r::phase::stop)"
+                               " return 1;",
+                               "<v>stop</v></t>"),
+            "enum_alternative_round_trip") == 0);
+}
+
+TEST_CASE("an element with a built-in type alternative: the writer writes "
+          "one element",
+          "[codegen][compile][run][cta]") {
+  auto files = generate_from_text(builtin_alternative_schema);
+  REQUIRE(files.size() == 1);
+  const std::string write_int =
+      "r::t value;\n value.v = int32_t{3};\n std::ostringstream os;\n {\n"
+      "  xb::ostream_writer writer(os);\n"
+      "  writer.start_element(xb::qname{\"urn:r\", \"t\"});\n"
+      "  writer.namespace_declaration(\"\", \"urn:r\");\n"
+      "  r::write_t(value, writer);\n  writer.end_element();\n }\n"
+      " return os.str().find(\"><v>3</v></t>\") == std::string::npos ? 1 : 0;";
+  CHECK(compile_and_run(files, write_int, "int_alternative_write") == 0);
+}
+
+TEST_CASE("an enumeration element in a choice: the reader links and the "
+          "value survives a round trip",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(enum_choice_schema);
+  REQUIRE(files.size() == 1);
+  const std::string elements =
+      "<a>stop</a><c>start</c><c>stop</c><g>stop</g><f>3</f>";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\">" + elements + "</t>", "",
+                               elements),
+            "enum_choice_run") == 0);
+
+  // The writer does not write an element of a group in a choice (issue 48),
+  // so this part checks only the reader.
+  const std::string read_group_element =
+      "xb::expat_reader reader(R\"xml(<t xmlns=\"urn:r\"><a>stop</a>"
+      "<c>start</c><g>stop</g><h>start</h></t>)xml\");\n"
+      " reader.read();\n auto v = r::read_t(reader);\n"
+      " if (!std::holds_alternative<r::phase>(v.choice_4) ||"
+      " std::get<r::phase>(v.choice_4) != r::phase::start) return 1;\n"
+      " return 0;";
+  CHECK(compile_and_run(files, read_group_element, "enum_choice_group_run") ==
+        0);
+}
+
+TEST_CASE("an element with an enumeration or a union type: the reader links "
+          "and reads the value",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(enum_element_schema);
+  REQUIRE(files.size() == 1);
+  const std::string checks =
+      " if (v.p != r::phase::start) return 1;\n"
+      " if (v.ps.size() != 2 || v.ps[0] != r::phase::stop ||"
+      " v.ps[1] != r::phase::start) return 2;\n"
+      " if (!v.maybe || *v.maybe != r::phase::stop) return 3;\n"
+      " if (v.step_ != r::phase::stop) return 4;\n"
+      " if (!std::holds_alternative<r::phase>(v.u) ||"
+      " std::get<r::phase>(v.u) != r::phase::stop) return 5;\n"
+      " if (v.tag.value != r::phase::start || v.tag.n != 7) return 6;";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><p>start</p><ps>stop</ps><ps>start</ps>"
+                "<maybe>stop</maybe><step>stop</step><u>stop</u>"
+                "<tag n=\"7\">start</tag></t>",
+                checks,
+                "<p>start</p><ps>stop</ps><ps>start</ps><maybe>stop</maybe>"
+                "<step>stop</step><u>stop</u>"),
+            "enum_element_run") == 0);
+
+  // Law: read(write(v)) == v, for each enumerator in each field, for union
+  // values of each member (with the limits of xs:int), and for each count
+  // of the repeated and the optional element.  One program checks all
+  // 720 values.
+  const std::string all_values =
+      " const r::phase all[] = {r::phase::start, r::phase::stop};\n"
+      " const r::t::u_type unions[] = {int32_t{0}, INT32_MIN, INT32_MAX,"
+      " r::phase::start, r::phase::stop};\n"
+      " const std::optional<r::phase> maybes[] = {std::nullopt,"
+      " r::phase::start, r::phase::stop};\n"
+      " for (auto p : all) for (auto s : all) for (const auto& m : maybes)\n"
+      " for (std::size_t len = 1; len <= 3; ++len) for (const auto& u : unions)"
+      "\n for (auto tv : all) for (int with_n = 0; with_n < 2; ++with_n) {\n"
+      "  r::t v;\n  v.p = p;\n  v.step_ = s;\n  v.maybe = m;\n  v.u = u;\n"
+      "  for (std::size_t i = 0; i < len; ++i) v.ps.push_back(all[i % 2]);\n"
+      "  v.tag.value = tv;\n  if (with_n) v.tag.n = 7;\n"
+      "  std::ostringstream os;\n  {\n"
+      "   xb::ostream_writer writer(os);\n"
+      "   writer.start_element(xb::qname{\"urn:r\", \"t\"});\n"
+      "   writer.namespace_declaration(\"\", \"urn:r\");\n"
+      "   r::write_t(v, writer);\n   writer.end_element();\n  }\n"
+      "  xb::expat_reader reader(os.str());\n  reader.read();\n"
+      "  if (!(r::read_t(reader) == v)) {\n"
+      "   std::cerr << os.str() << '\\n';\n   return 1;\n  }\n }\n"
+      " return 0;";
+  CHECK(compile_and_run(files, all_values, "enum_element_all_values") == 0);
+}
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif

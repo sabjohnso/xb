@@ -2050,6 +2050,14 @@ namespace xb {
       return false;
     }
 
+    // True when the generator writes a parse function for the simple type
+    // (see parse_expr): the library has no xb::parse<T> for it.
+    bool
+    has_generated_parse(const schema_set& schemas, const qname& type_name) {
+      return is_enum_type(schemas, type_name) ||
+             is_union_type(schemas, type_name);
+    }
+
     // Determine if a type name resolves to a complex type
     bool
     is_complex_type(const schema_set& schemas, const qname& type_name) {
@@ -2248,8 +2256,10 @@ namespace xb {
                           resolver.qualify_fn("write_", alt.type_name);
                       body += "      " + write_fn + "(v, writer);\n";
                     } else {
-                      body +=
-                          "      xb::write_simple(writer, " + qn + ", v);\n";
+                      body += "      writer.characters(" +
+                              format_expr("v", alt.type_name, resolver.schemas,
+                                          resolver) +
+                              ");\n";
                     }
                     body += "      writer.end_element();\n";
                     body += "    }\n";
@@ -3004,6 +3014,35 @@ namespace xb {
       return "xb::parse<" + cpp_type + ">(" + text_expr + ")";
     }
 
+    // The expression that reads the text of the current element as a value
+    // of the simple type `type_name`.  read_text_value_expr does the same
+    // for simple content; only the text for a built-in type is different.
+    std::string
+    read_simple_expr(const qname& type_name, const type_resolver& resolver) {
+      if (has_generated_parse(resolver.schemas, type_name)) {
+        return parse_expr("xb::read_text(reader)", type_name, resolver.schemas,
+                          resolver);
+      } else {
+        return "xb::read_simple<" + resolver.resolve(type_name) + ">(reader)";
+      }
+    }
+
+    // The expression that parses the text of the current element, the
+    // simple content of a complex type, as a value of `type_name`.  It is
+    // read_simple_expr with the text xb::parse<T>(xb::read_text(reader))
+    // for a built-in type, the text that the simple-content reader always
+    // had.
+    std::string
+    read_text_value_expr(const qname& type_name,
+                         const type_resolver& resolver) {
+      const std::string text = "xb::read_text(reader)";
+      if (has_generated_parse(resolver.schemas, type_name)) {
+        return parse_expr(text, type_name, resolver.schemas, resolver);
+      } else {
+        return "xb::parse<" + resolver.resolve(type_name) + ">(" + text + ")";
+      }
+    }
+
     // Element read info
     struct read_element_info {
       std::string field_name;
@@ -3041,8 +3080,8 @@ namespace xb {
                    cpp_type + ">(" + read_fn + "(reader)));\n";
           return "      " + field + ".push_back(" + read_fn + "(reader));\n";
         }
-        return "      " + field + ".push_back(xb::read_simple<" + cpp_type +
-               ">(reader));\n";
+        return "      " + field + ".push_back(" +
+               read_simple_expr(info.type_name, resolver) + ");\n";
       }
 
       // Required or optional (both assign directly — optional::operator= works)
@@ -3050,8 +3089,8 @@ namespace xb {
         std::string read_fn = resolver.qualify_fn("read_", info.type_name);
         return "      " + field + " = " + read_fn + "(reader);\n";
       }
-      return "      " + field + " = xb::read_simple<" + cpp_type +
-             ">(reader);\n";
+      return "      " + field + " = " +
+             read_simple_expr(info.type_name, resolver) + ";\n";
     }
 
     // Where the branch of an element stores the value that it reads: in the
@@ -3127,14 +3166,13 @@ namespace xb {
                         body += "        " + field + " = " + read_fn +
                                 "(reader);\n";
                     } else {
-                      std::string cpp_type = resolver.resolve(alt.type_name);
+                      const std::string read_expr =
+                          read_simple_expr(alt.type_name, resolver);
                       if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1)
-                        body += "        " + field +
-                                ".push_back(xb::read_simple<" + cpp_type +
-                                ">(reader));\n";
+                        body += "        " + field + ".push_back(" + read_expr +
+                                ");\n";
                       else
-                        body += "        " + field + " = xb::read_simple<" +
-                                cpp_type + ">(reader);\n";
+                        body += "        " + field + " = " + read_expr + ";\n";
                     }
                   };
 
@@ -3470,7 +3508,7 @@ namespace xb {
                           resolver.qualify_fn("read_", term.type_name()) +
                           "(reader)";
                     else
-                      read_expr = "xb::read_simple<" + cpp_type + ">(reader)";
+                      read_expr = read_simple_expr(term.type_name(), resolver);
                     body += "      if (auto* vec = std::get_if<" + vec_type +
                             ">(&" + choice_object + ")) {\n";
                     body += "        vec->push_back(" + read_expr + ");\n";
@@ -3487,8 +3525,8 @@ namespace xb {
                     else
                       emit_choice_assign(read_fn + "(reader)");
                   } else {
-                    emit_choice_assign("xb::read_simple<" + cpp_type +
-                                       ">(reader)");
+                    emit_choice_assign(
+                        read_simple_expr(term.type_name(), resolver));
                   }
                   body += "    }\n";
                   first_branch = false;
@@ -3537,8 +3575,8 @@ namespace xb {
                       else
                         emit_choice_assign(read_fn + "(reader)");
                     } else {
-                      emit_choice_assign("xb::read_simple<" + cpp_type +
-                                         ">(reader)");
+                      emit_choice_assign(
+                          read_simple_expr(elem->type_name(), resolver));
                     }
                     body += "    }\n";
                     first_branch = false;
@@ -3578,8 +3616,8 @@ namespace xb {
                                 else
                                   emit_choice_assign(rfn + "(reader)");
                               } else {
-                                emit_choice_assign("xb::read_simple<" +
-                                                   cpp_type + ">(reader)");
+                                emit_choice_assign(
+                                    read_simple_expr(gt.type_name(), resolver));
                               }
                               body += "    }\n";
                               first_branch = false;
@@ -3772,9 +3810,8 @@ namespace xb {
           // Resolve through the chain to get the ultimate simple type
           qname value_qname = resolve_simple_content_value_type(
               resolver.schemas, sc->base_type_name);
-          std::string cpp_type = resolver.resolve(value_qname);
-          body += "  result.value = xb::parse<" + cpp_type +
-                  ">(xb::read_text(reader));\n";
+          body += "  result.value = " +
+                  read_text_value_expr(value_qname, resolver) + ";\n";
         }
 
         body += "  return result;\n";

@@ -92,6 +92,14 @@ generated code and other XML.
   `xb::duration`.
 - The error lines of `xb validate` gave the column from 0. They now give it
   from 1, as compilers do. `validation_error::column` stays 0-based.
+- The generated reader of an element with an enumeration or a union type
+  called `xb::parse<T>`, which the library does not define, so the program
+  did not link. The reader now calls the generated parse function, as the
+  reader of an attribute does. This also applies to an element in a
+  choice, a type alternative and simple content.
+- The generated writer of a type alternative with a simple type wrote the
+  element two times, one in the other. For an enumeration it did not
+  compile. It now writes the value as the text of one element.
 
 ### Known limits
 
