@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<testSet xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/"
+         xmlns:xlink="http://www.w3.org/1999/xlink"
+         name="mini2" contributor="fixture">
+  <!-- The second test set of the contributor "mini".  The report shows the
+       order of the sets by the failure of this set after the failure of
+       mini.testSet. -->
+  <testGroup name="h1">
+    <schemaTest name="s">
+      <schemaDocument xlink:href="../../root.xsd"/>
+      <expected validity="valid"/>
+    </schemaTest>
+    <instanceTest name="invalid">
+      <instanceDocument xlink:href="../../invalid.xml"/>
+      <expected validity="valid"/>
+    </instanceTest>
+  </testGroup>
+</testSet>

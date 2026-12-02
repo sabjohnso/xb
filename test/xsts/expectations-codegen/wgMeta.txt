@@ -1,0 +1,16 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+wgMeta/IRI.testSet#iri-001/URI-3986-valid-001	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/URI-3986-valid-002	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/URI-3986-valid-003	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/absolute-URI-3986-valid-001	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/absolute-URI-3986-valid-002	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/absolute-URI-3986-valid-003	not_checked	untriaged: the schema did not load: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_stri
+wgMeta/IRI.testSet#iri-001/iri-001	invalid	untriaged: type_library.hpp:46:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'uri_reference_3986' (aka 'variant<basic_string<char>, basic_string<ch
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/esn	invalid	untriaged: the value of the written document is not equal to the first value
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/n1sn	invalid	untriaged: the value of the written document is not equal to the first value
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snea	invalid	untriaged: the validator rejects the written document: the written document:2:31: /{http://www.w3.org/XML/2008/xsdl-exx/ns1}test: The content is incomplete. Expected: {http://www.w3.org/XML/2008/xsdl-exx/ns1}s, 
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snn1c	invalid	untriaged: the validator rejects the written document: the written document:2:31: /{http://www.w3.org/XML/2008/xsdl-exx/ns1}test: The content is incomplete. Expected: {http://www.w3.org/XML/2008/xsdl-exx/ns1}s, 
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/sns1b	invalid	untriaged: the validator rejects the written document: the written document:2:31: /{http://www.w3.org/XML/2008/xsdl-exx/ns1}test: The content is incomplete. Expected: {http://www.w3.org/XML/2008/xsdl-exx/ns1}s, 

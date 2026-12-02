@@ -1,0 +1,67 @@
+# Tests of the W3C XML Conformance Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xmlconf_suite --write-expectations writes this file.  Edit only
+# the reasons.
+attr01	valid	xb accepts a document that breaks a validity constraint
+attr02	valid	xb accepts a document that breaks a validity constraint
+attr03	valid	xb accepts a document that breaks a validity constraint
+attr04	valid	xb accepts a document that breaks a validity constraint
+attr11	valid	xb accepts a document that breaks a validity constraint
+attr12	valid	xb accepts a document that breaks a validity constraint
+attr13	valid	xb accepts a document that breaks a validity constraint
+attr14	valid	xb accepts a document that breaks a validity constraint
+attr15	valid	xb accepts a document that breaks a validity constraint
+attr16	valid	xb accepts a document that breaks a validity constraint
+decl01	valid	xb accepts a document that breaks a validity constraint
+dtd07	valid	xb accepts a document that breaks a validity constraint
+el04	valid	xb accepts a document that breaks a validity constraint
+el05	valid	xb accepts a document that breaks a validity constraint
+element	invalid	the validator reports an unexpected element in a valid document
+empty	valid	xb accepts a document that breaks a validity constraint
+ext01	invalid	untriaged: cannot read the document: XML parse error at line 10: error in processing external entity reference; well-formedness check: XML parse error at line 9: error in processing external entity reference
+ext02	invalid	untriaged: cannot read the document: XML parse error at line 9: error in processing external entity reference; well-formedness check: XML parse error at line 8: error in processing external entity reference
+id05	valid	xb accepts a document that breaks a validity constraint
+inv-dtd01	valid	xb accepts a document that breaks a validity constraint
+inv-dtd02	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa01	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa02	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa04	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa05	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa06	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa07	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa08	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa09	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa10	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa11	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa12	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa13	valid	xb accepts a document that breaks a validity constraint
+inv-not-sa14	valid	xb accepts a document that breaks a validity constraint
+not-wf-sa03	valid	untriaged: xb accepted the document
+optional	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional01	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional02	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional03	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional04	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional05	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional06	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional07	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional08	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional09	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional10	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional11	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional12	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional13	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional14	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional20	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional21	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional22	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional23	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional24	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+optional25	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+v-lang01	invalid	the validator reports xml:lang or xml:space as undeclared
+v-lang02	invalid	the validator reports xml:lang or xml:space as undeclared
+v-lang03	invalid	the validator reports xml:lang or xml:space as undeclared
+v-lang04	invalid	the validator reports xml:lang or xml:space as undeclared
+v-lang05	invalid	the validator reports xml:lang or xml:space as undeclared
+v-lang06	invalid	the validator reports xml:lang or xml:space as undeclared
+v-pe00	invalid	untriaged: cannot read the document: XML parse error at line 7: illegal parameter entity reference; well-formedness check: XML parse error at line 7: illegal parameter entity reference

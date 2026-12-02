@@ -3,6 +3,7 @@
            xmlns:xlink="http://www.w3.org/1999/xlink"
            name="mini" releaseDate="2026-11-28" schemaVersion="fixture">
   <testSetRef xlink:href="mini/mini.testSet"/>
+  <testSetRef xlink:href="mini/mini2.testSet"/>
   <!-- These two files do not exist, so a run of the contributor "mini" that
        reads a test set of another contributor fails.  "minix" starts with
        the name "mini". -->

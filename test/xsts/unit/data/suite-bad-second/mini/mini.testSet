@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<testSet xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/"
+         xmlns:xlink="http://www.w3.org/1999/xlink"
+         name="mini" contributor="fixture">
+  <!-- The verdicts of the fake processor of unit/driver_test.cpp: root.xsd,
+       valid.xml valid; invalid.xml, unresolved.xsd invalid. -->
+  <testGroup name="g1">
+    <schemaTest name="s">
+      <schemaDocument xlink:href="../../root.xsd"/>
+      <expected validity="valid"/>
+    </schemaTest>
+    <instanceTest name="valid">
+      <instanceDocument xlink:href="../../valid.xml"/>
+      <expected validity="valid"/>
+    </instanceTest>
+    <!-- The expected result is wrong on purpose: xb fails this test. -->
+    <instanceTest name="invalid">
+      <instanceDocument xlink:href="../../invalid.xml"/>
+      <expected validity="valid"/>
+    </instanceTest>
+    <instanceTest name="queried">
+      <instanceDocument xlink:href="../../valid.xml"/>
+      <expected validity="valid"/>
+      <current status="queried" date="2026-11-28"/>
+    </instanceTest>
+  </testGroup>
+  <testGroup name="g2">
+    <schemaTest name="s">
+      <schemaDocument xlink:href="../../unresolved.xsd"/>
+      <expected validity="invalid"/>
+    </schemaTest>
+  </testGroup>
+</testSet>

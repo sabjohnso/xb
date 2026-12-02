@@ -50,6 +50,27 @@ set(xsdtests_ARCHIVE_SHA256
     "2aeff935632a3a13967fbe3d9a99a874de4bad7d9dde2987ac7adcc517b603ab"
     CACHE STRING "SHA-256 hash of the archive of the pinned suite" FORCE)
 
+# The RELAX NG test suite of James Clark is one file, spectest.xml, in the
+# jing-trang repository.  The pin is a commit and the SHA-256 hash of the
+# file.  Only test/relaxng uses it.
+set(relaxng_spectest_GIT_COMMIT "231ada6c1e4d245fd1310c45ac178482638472a7"
+    CACHE STRING "Pinned jing-trang revision of spectest.xml (test-time only)"
+    FORCE)
+set(relaxng_spectest_SHA256
+    "3812289f941d4a1aa8ad0ab0f5e16f85f59d912eec710feb86b6b14a6e942a96"
+    CACHE STRING "SHA-256 hash of the pinned spectest.xml" FORCE)
+
+# The W3C XML Conformance Test Suite is one archive, which extracts to the
+# directory xmlconf.  The pin is the URL and the SHA-256 hash of the archive.
+# Only test/xmlconf uses it.
+set(xmlconf_ARCHIVE_URL
+    "https://www.w3.org/XML/Test/xmlts20130923.tar.gz"
+    CACHE STRING "URL of the pinned XML Conformance Test Suite (test-time only)"
+    FORCE)
+set(xmlconf_ARCHIVE_SHA256
+    "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f"
+    CACHE STRING "SHA-256 hash of the archive of the pinned suite" FORCE)
+
 find_package(CMakeUtilities)
 find_package(CTestDeps REQUIRED)
 find_package(EXPAT REQUIRED)

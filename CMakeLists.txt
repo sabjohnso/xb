@@ -12,9 +12,32 @@ option(xb_BUILD_XSTS
  The configure downloads the pinned suite unless xb_XSTS_SOURCE_DIR names a\
  local copy."
   OFF)
+option(xb_FEATURE_COVERAGE
+  "Add the CTest test xb_feature_coverage_gate and the target\
+ xb_feature_coverage_write (scripts/feature_coverage.py).  The tests that\
+ have a function label then run their executable under ctest, so that the\
+ feature log records the documents that they read."
+  OFF)
+option(xb_BUILD_RELAX_NG_SUITE
+  "Build the RELAX NG test suite of James Clark (spectest.xml) conformance\
+ run (test/relaxng).  The configure downloads the pinned file unless\
+ xb_RELAX_NG_SPECTEST_FILE names a local copy."
+  OFF)
+set(xb_RELAX_NG_SPECTEST_FILE "" CACHE FILEPATH
+  "A local copy of spectest.xml of the RELAX NG test suite.  Empty: download\
+ the pinned file.")
 set(xb_XSTS_SOURCE_DIR "" CACHE PATH
   "A local copy of the W3C XML Schema Test Suite.  Empty: download the\
  pinned archive.")
+option(xb_BUILD_XML_CONFORMANCE
+  "Build the W3C XML Conformance Test Suite (xmlts20130923) run for the DTD\
+ support (test/xmlconf).  The configure downloads the pinned archive unless\
+ xb_XML_CONFORMANCE_SOURCE_DIR names a local copy."
+  OFF)
+set(xb_XML_CONFORMANCE_SOURCE_DIR "" CACHE PATH
+  "A local copy of the directory xmlconf of the W3C XML Conformance Test\
+ Suite (the directory that holds xmlconf.xml).  Empty: download the pinned\
+ archive.")
 if(xb_BUILD_XSTS AND NOT xb_BUILD_TESTING)
   message(WARNING
     "xb_BUILD_XSTS is ON but xb_BUILD_TESTING is OFF, so the XSTS run is not "

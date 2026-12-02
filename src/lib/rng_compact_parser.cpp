@@ -1,5 +1,6 @@
 #include <xb/rng_compact_parser.hpp>
 
+#include "feature_log.hpp"
 #include "xml_names.hpp"
 
 #include <cctype>
@@ -1205,6 +1206,7 @@ namespace xb {
 
   rng::pattern
   rng_compact_parser::parse(const std::string& source) {
+    feature_log::record_compact(source);
     parser p(source);
     return p.parse_top_level();
   }

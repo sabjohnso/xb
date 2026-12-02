@@ -1,0 +1,19 @@
+# Tests of the W3C XML Conformance Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xmlconf_suite --write-expectations writes this file.  Edit only
+# the reasons.
+o-p01pass2	invalid	the validator reports an unexpected element in a valid document
+o-p06pass1	invalid	the validator reports an unexpected element in a valid document
+o-p08pass1	valid	untriaged: xb accepted the document
+o-p09pass1	invalid	untriaged: cannot read the document: XML parse error at line 5: illegal parameter entity reference; well-formedness check: XML parse error at line 5: illegal parameter entity reference
+o-p30fail1	valid	xb accepts a document that breaks a validity constraint
+o-p31pass2	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+o-p54pass1	invalid	the validator reports incomplete content in a valid document
+o-p56pass1	invalid	the validator reports incomplete content in a valid document
+o-p57pass1	invalid	the validator reports incomplete content in a valid document
+o-p58pass1	invalid	the validator reports incomplete content in a valid document
+o-p60pass1	invalid	the validator reports an unexpected element in a valid document
+o-p61pass1	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+o-p62pass1	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+o-p63pass1	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+o-p64pass1	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'

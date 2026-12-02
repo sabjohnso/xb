@@ -1,0 +1,16 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+boeingMeta/BoeingXSDTestSet.testSet#ipo3/ipo3	invalid	untriaged: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo3/ipo_1	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo3/ipo_2	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo4/ipo4	invalid	untriaged: ipo.hpp:149:32: error: use of undeclared identifier 'xml_schema'
+boeingMeta/BoeingXSDTestSet.testSet#ipo4/ipo_1	not_checked	untriaged: the schema did not load: ipo.hpp:149:32: error: use of undeclared identifier 'xml_schema'
+boeingMeta/BoeingXSDTestSet.testSet#ipo4/ipo_2	not_checked	untriaged: the schema did not load: ipo.hpp:149:32: error: use of undeclared identifier 'xml_schema'
+boeingMeta/BoeingXSDTestSet.testSet#ipo5/ipo5	invalid	untriaged: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo5/ipo_1	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo5/ipo_2	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo6/ipo6	invalid	untriaged: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo6/ipo_1	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'
+boeingMeta/BoeingXSDTestSet.testSet#ipo6/ipo_2	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference 'http://www.example.com/IPO:ItemDelivery'

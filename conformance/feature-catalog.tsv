@@ -1,0 +1,1062 @@
+id	language	section	description
+xsd:element:schema	xsd	XMLSchema.xsd	element schema
+xsd:attribute:schema@attributeFormDefault	xsd	XMLSchema.xsd	attribute attributeFormDefault of schema
+xsd:value:schema@attributeFormDefault=qualified	xsd	XMLSchema.xsd	value qualified of attribute attributeFormDefault of schema
+xsd:value:schema@attributeFormDefault=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute attributeFormDefault of schema
+xsd:attribute:schema@blockDefault	xsd	XMLSchema.xsd	attribute blockDefault of schema
+xsd:value:schema@blockDefault=#all	xsd	XMLSchema.xsd	value #all of attribute blockDefault of schema
+xsd:value:schema@blockDefault=extension	xsd	XMLSchema.xsd	value extension of attribute blockDefault of schema
+xsd:value:schema@blockDefault=list	xsd	XMLSchema.xsd	value list of attribute blockDefault of schema
+xsd:value:schema@blockDefault=restriction	xsd	XMLSchema.xsd	value restriction of attribute blockDefault of schema
+xsd:value:schema@blockDefault=substitution	xsd	XMLSchema.xsd	value substitution of attribute blockDefault of schema
+xsd:value:schema@blockDefault=union	xsd	XMLSchema.xsd	value union of attribute blockDefault of schema
+xsd:attribute:schema@defaultAttributes	xsd	XMLSchema.xsd	attribute defaultAttributes of schema
+xsd:attribute:schema@elementFormDefault	xsd	XMLSchema.xsd	attribute elementFormDefault of schema
+xsd:value:schema@elementFormDefault=qualified	xsd	XMLSchema.xsd	value qualified of attribute elementFormDefault of schema
+xsd:value:schema@elementFormDefault=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute elementFormDefault of schema
+xsd:attribute:schema@finalDefault	xsd	XMLSchema.xsd	attribute finalDefault of schema
+xsd:value:schema@finalDefault=#all	xsd	XMLSchema.xsd	value #all of attribute finalDefault of schema
+xsd:value:schema@finalDefault=extension	xsd	XMLSchema.xsd	value extension of attribute finalDefault of schema
+xsd:value:schema@finalDefault=list	xsd	XMLSchema.xsd	value list of attribute finalDefault of schema
+xsd:value:schema@finalDefault=restriction	xsd	XMLSchema.xsd	value restriction of attribute finalDefault of schema
+xsd:value:schema@finalDefault=substitution	xsd	XMLSchema.xsd	value substitution of attribute finalDefault of schema
+xsd:value:schema@finalDefault=union	xsd	XMLSchema.xsd	value union of attribute finalDefault of schema
+xsd:attribute:schema@id	xsd	XMLSchema.xsd	attribute id of schema
+xsd:attribute:schema@targetNamespace	xsd	XMLSchema.xsd	attribute targetNamespace of schema
+xsd:attribute:schema@version	xsd	XMLSchema.xsd	attribute version of schema
+xsd:attribute:schema@xml:lang	xsd	XMLSchema.xsd	attribute xml:lang of schema
+xsd:attribute:schema@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of schema
+xsd:value:schema@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of schema
+xsd:value:schema@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of schema
+xsd:value:schema@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of schema
+xsd:element:typeDefParticle/group	xsd	XMLSchema.xsd	element typeDefParticle/group
+xsd:attribute:typeDefParticle/group@id	xsd	XMLSchema.xsd	attribute id of typeDefParticle/group
+xsd:attribute:typeDefParticle/group@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of typeDefParticle/group
+xsd:value:typeDefParticle/group@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of typeDefParticle/group
+xsd:attribute:typeDefParticle/group@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of typeDefParticle/group
+xsd:attribute:typeDefParticle/group@ref	xsd	XMLSchema.xsd	attribute ref of typeDefParticle/group
+xsd:element:nestedParticle/element	xsd	XMLSchema.xsd	element nestedParticle/element
+xsd:attribute:nestedParticle/element@block	xsd	XMLSchema.xsd	attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=#all	xsd	XMLSchema.xsd	value #all of attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=extension	xsd	XMLSchema.xsd	value extension of attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=list	xsd	XMLSchema.xsd	value list of attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=restriction	xsd	XMLSchema.xsd	value restriction of attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=substitution	xsd	XMLSchema.xsd	value substitution of attribute block of nestedParticle/element
+xsd:value:nestedParticle/element@block=union	xsd	XMLSchema.xsd	value union of attribute block of nestedParticle/element
+xsd:attribute:nestedParticle/element@default	xsd	XMLSchema.xsd	attribute default of nestedParticle/element
+xsd:attribute:nestedParticle/element@fixed	xsd	XMLSchema.xsd	attribute fixed of nestedParticle/element
+xsd:attribute:nestedParticle/element@form	xsd	XMLSchema.xsd	attribute form of nestedParticle/element
+xsd:value:nestedParticle/element@form=qualified	xsd	XMLSchema.xsd	value qualified of attribute form of nestedParticle/element
+xsd:value:nestedParticle/element@form=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute form of nestedParticle/element
+xsd:attribute:nestedParticle/element@id	xsd	XMLSchema.xsd	attribute id of nestedParticle/element
+xsd:attribute:nestedParticle/element@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of nestedParticle/element
+xsd:value:nestedParticle/element@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of nestedParticle/element
+xsd:attribute:nestedParticle/element@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of nestedParticle/element
+xsd:attribute:nestedParticle/element@name	xsd	XMLSchema.xsd	attribute name of nestedParticle/element
+xsd:attribute:nestedParticle/element@nillable	xsd	XMLSchema.xsd	attribute nillable of nestedParticle/element
+xsd:attribute:nestedParticle/element@ref	xsd	XMLSchema.xsd	attribute ref of nestedParticle/element
+xsd:attribute:nestedParticle/element@targetNamespace	xsd	XMLSchema.xsd	attribute targetNamespace of nestedParticle/element
+xsd:attribute:nestedParticle/element@type	xsd	XMLSchema.xsd	attribute type of nestedParticle/element
+xsd:element:nestedParticle/group	xsd	XMLSchema.xsd	element nestedParticle/group
+xsd:attribute:nestedParticle/group@id	xsd	XMLSchema.xsd	attribute id of nestedParticle/group
+xsd:attribute:nestedParticle/group@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of nestedParticle/group
+xsd:value:nestedParticle/group@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of nestedParticle/group
+xsd:attribute:nestedParticle/group@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of nestedParticle/group
+xsd:attribute:nestedParticle/group@ref	xsd	XMLSchema.xsd	attribute ref of nestedParticle/group
+xsd:element:particle/element	xsd	XMLSchema.xsd	element particle/element
+xsd:attribute:particle/element@block	xsd	XMLSchema.xsd	attribute block of particle/element
+xsd:value:particle/element@block=#all	xsd	XMLSchema.xsd	value #all of attribute block of particle/element
+xsd:value:particle/element@block=extension	xsd	XMLSchema.xsd	value extension of attribute block of particle/element
+xsd:value:particle/element@block=list	xsd	XMLSchema.xsd	value list of attribute block of particle/element
+xsd:value:particle/element@block=restriction	xsd	XMLSchema.xsd	value restriction of attribute block of particle/element
+xsd:value:particle/element@block=substitution	xsd	XMLSchema.xsd	value substitution of attribute block of particle/element
+xsd:value:particle/element@block=union	xsd	XMLSchema.xsd	value union of attribute block of particle/element
+xsd:attribute:particle/element@default	xsd	XMLSchema.xsd	attribute default of particle/element
+xsd:attribute:particle/element@fixed	xsd	XMLSchema.xsd	attribute fixed of particle/element
+xsd:attribute:particle/element@form	xsd	XMLSchema.xsd	attribute form of particle/element
+xsd:value:particle/element@form=qualified	xsd	XMLSchema.xsd	value qualified of attribute form of particle/element
+xsd:value:particle/element@form=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute form of particle/element
+xsd:attribute:particle/element@id	xsd	XMLSchema.xsd	attribute id of particle/element
+xsd:attribute:particle/element@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of particle/element
+xsd:value:particle/element@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of particle/element
+xsd:attribute:particle/element@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of particle/element
+xsd:attribute:particle/element@name	xsd	XMLSchema.xsd	attribute name of particle/element
+xsd:attribute:particle/element@nillable	xsd	XMLSchema.xsd	attribute nillable of particle/element
+xsd:attribute:particle/element@ref	xsd	XMLSchema.xsd	attribute ref of particle/element
+xsd:attribute:particle/element@targetNamespace	xsd	XMLSchema.xsd	attribute targetNamespace of particle/element
+xsd:attribute:particle/element@type	xsd	XMLSchema.xsd	attribute type of particle/element
+xsd:element:particle/group	xsd	XMLSchema.xsd	element particle/group
+xsd:attribute:particle/group@id	xsd	XMLSchema.xsd	attribute id of particle/group
+xsd:attribute:particle/group@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of particle/group
+xsd:value:particle/group@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of particle/group
+xsd:attribute:particle/group@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of particle/group
+xsd:attribute:particle/group@ref	xsd	XMLSchema.xsd	attribute ref of particle/group
+xsd:element:attribute/simpleType	xsd	XMLSchema.xsd	element attribute/simpleType
+xsd:attribute:attribute/simpleType@id	xsd	XMLSchema.xsd	attribute id of attribute/simpleType
+xsd:element:topLevelAttribute/simpleType	xsd	XMLSchema.xsd	element topLevelAttribute/simpleType
+xsd:attribute:topLevelAttribute/simpleType@id	xsd	XMLSchema.xsd	attribute id of topLevelAttribute/simpleType
+xsd:element:attrDecls/attribute	xsd	XMLSchema.xsd	element attrDecls/attribute
+xsd:attribute:attrDecls/attribute@default	xsd	XMLSchema.xsd	attribute default of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@fixed	xsd	XMLSchema.xsd	attribute fixed of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@form	xsd	XMLSchema.xsd	attribute form of attrDecls/attribute
+xsd:value:attrDecls/attribute@form=qualified	xsd	XMLSchema.xsd	value qualified of attribute form of attrDecls/attribute
+xsd:value:attrDecls/attribute@form=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute form of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@id	xsd	XMLSchema.xsd	attribute id of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@inheritable	xsd	XMLSchema.xsd	attribute inheritable of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@name	xsd	XMLSchema.xsd	attribute name of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@ref	xsd	XMLSchema.xsd	attribute ref of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@targetNamespace	xsd	XMLSchema.xsd	attribute targetNamespace of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@type	xsd	XMLSchema.xsd	attribute type of attrDecls/attribute
+xsd:attribute:attrDecls/attribute@use	xsd	XMLSchema.xsd	attribute use of attrDecls/attribute
+xsd:value:attrDecls/attribute@use=optional	xsd	XMLSchema.xsd	value optional of attribute use of attrDecls/attribute
+xsd:value:attrDecls/attribute@use=prohibited	xsd	XMLSchema.xsd	value prohibited of attribute use of attrDecls/attribute
+xsd:value:attrDecls/attribute@use=required	xsd	XMLSchema.xsd	value required of attribute use of attrDecls/attribute
+xsd:element:attrDecls/attributeGroup	xsd	XMLSchema.xsd	element attrDecls/attributeGroup
+xsd:attribute:attrDecls/attributeGroup@id	xsd	XMLSchema.xsd	attribute id of attrDecls/attributeGroup
+xsd:attribute:attrDecls/attributeGroup@ref	xsd	XMLSchema.xsd	attribute ref of attrDecls/attributeGroup
+xsd:element:anyAttribute	xsd	XMLSchema.xsd	element anyAttribute
+xsd:attribute:anyAttribute@id	xsd	XMLSchema.xsd	attribute id of anyAttribute
+xsd:attribute:anyAttribute@namespace	xsd	XMLSchema.xsd	attribute namespace of anyAttribute
+xsd:value:anyAttribute@namespace=##any	xsd	XMLSchema.xsd	value ##any of attribute namespace of anyAttribute
+xsd:value:anyAttribute@namespace=##local	xsd	XMLSchema.xsd	value ##local of attribute namespace of anyAttribute
+xsd:value:anyAttribute@namespace=##other	xsd	XMLSchema.xsd	value ##other of attribute namespace of anyAttribute
+xsd:value:anyAttribute@namespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute namespace of anyAttribute
+xsd:attribute:anyAttribute@notNamespace	xsd	XMLSchema.xsd	attribute notNamespace of anyAttribute
+xsd:value:anyAttribute@notNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute notNamespace of anyAttribute
+xsd:value:anyAttribute@notNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute notNamespace of anyAttribute
+xsd:attribute:anyAttribute@notQName	xsd	XMLSchema.xsd	attribute notQName of anyAttribute
+xsd:value:anyAttribute@notQName=##defined	xsd	XMLSchema.xsd	value ##defined of attribute notQName of anyAttribute
+xsd:attribute:anyAttribute@processContents	xsd	XMLSchema.xsd	attribute processContents of anyAttribute
+xsd:value:anyAttribute@processContents=lax	xsd	XMLSchema.xsd	value lax of attribute processContents of anyAttribute
+xsd:value:anyAttribute@processContents=skip	xsd	XMLSchema.xsd	value skip of attribute processContents of anyAttribute
+xsd:value:anyAttribute@processContents=strict	xsd	XMLSchema.xsd	value strict of attribute processContents of anyAttribute
+xsd:element:assertions/assert	xsd	XMLSchema.xsd	element assertions/assert
+xsd:attribute:assertions/assert@id	xsd	XMLSchema.xsd	attribute id of assertions/assert
+xsd:attribute:assertions/assert@test	xsd	XMLSchema.xsd	attribute test of assertions/assert
+xsd:attribute:assertions/assert@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of assertions/assert
+xsd:value:assertions/assert@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of assertions/assert
+xsd:value:assertions/assert@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of assertions/assert
+xsd:value:assertions/assert@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of assertions/assert
+xsd:element:complexContent	xsd	XMLSchema.xsd	element complexContent
+xsd:attribute:complexContent@id	xsd	XMLSchema.xsd	attribute id of complexContent
+xsd:attribute:complexContent@mixed	xsd	XMLSchema.xsd	attribute mixed of complexContent
+xsd:element:complexContent/restriction	xsd	XMLSchema.xsd	element complexContent/restriction
+xsd:attribute:complexContent/restriction@base	xsd	XMLSchema.xsd	attribute base of complexContent/restriction
+xsd:attribute:complexContent/restriction@id	xsd	XMLSchema.xsd	attribute id of complexContent/restriction
+xsd:element:complexContent/extension	xsd	XMLSchema.xsd	element complexContent/extension
+xsd:attribute:complexContent/extension@base	xsd	XMLSchema.xsd	attribute base of complexContent/extension
+xsd:attribute:complexContent/extension@id	xsd	XMLSchema.xsd	attribute id of complexContent/extension
+xsd:element:openContent	xsd	XMLSchema.xsd	element openContent
+xsd:attribute:openContent@id	xsd	XMLSchema.xsd	attribute id of openContent
+xsd:attribute:openContent@mode	xsd	XMLSchema.xsd	attribute mode of openContent
+xsd:value:openContent@mode=interleave	xsd	XMLSchema.xsd	value interleave of attribute mode of openContent
+xsd:value:openContent@mode=none	xsd	XMLSchema.xsd	value none of attribute mode of openContent
+xsd:value:openContent@mode=suffix	xsd	XMLSchema.xsd	value suffix of attribute mode of openContent
+xsd:element:openContent/any	xsd	XMLSchema.xsd	element openContent/any
+xsd:attribute:openContent/any@id	xsd	XMLSchema.xsd	attribute id of openContent/any
+xsd:attribute:openContent/any@namespace	xsd	XMLSchema.xsd	attribute namespace of openContent/any
+xsd:value:openContent/any@namespace=##any	xsd	XMLSchema.xsd	value ##any of attribute namespace of openContent/any
+xsd:value:openContent/any@namespace=##local	xsd	XMLSchema.xsd	value ##local of attribute namespace of openContent/any
+xsd:value:openContent/any@namespace=##other	xsd	XMLSchema.xsd	value ##other of attribute namespace of openContent/any
+xsd:value:openContent/any@namespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute namespace of openContent/any
+xsd:attribute:openContent/any@notNamespace	xsd	XMLSchema.xsd	attribute notNamespace of openContent/any
+xsd:value:openContent/any@notNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute notNamespace of openContent/any
+xsd:value:openContent/any@notNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute notNamespace of openContent/any
+xsd:attribute:openContent/any@processContents	xsd	XMLSchema.xsd	attribute processContents of openContent/any
+xsd:value:openContent/any@processContents=lax	xsd	XMLSchema.xsd	value lax of attribute processContents of openContent/any
+xsd:value:openContent/any@processContents=skip	xsd	XMLSchema.xsd	value skip of attribute processContents of openContent/any
+xsd:value:openContent/any@processContents=strict	xsd	XMLSchema.xsd	value strict of attribute processContents of openContent/any
+xsd:element:defaultOpenContent	xsd	XMLSchema.xsd	element defaultOpenContent
+xsd:attribute:defaultOpenContent@appliesToEmpty	xsd	XMLSchema.xsd	attribute appliesToEmpty of defaultOpenContent
+xsd:attribute:defaultOpenContent@id	xsd	XMLSchema.xsd	attribute id of defaultOpenContent
+xsd:attribute:defaultOpenContent@mode	xsd	XMLSchema.xsd	attribute mode of defaultOpenContent
+xsd:value:defaultOpenContent@mode=interleave	xsd	XMLSchema.xsd	value interleave of attribute mode of defaultOpenContent
+xsd:value:defaultOpenContent@mode=suffix	xsd	XMLSchema.xsd	value suffix of attribute mode of defaultOpenContent
+xsd:element:defaultOpenContent/any	xsd	XMLSchema.xsd	element defaultOpenContent/any
+xsd:attribute:defaultOpenContent/any@id	xsd	XMLSchema.xsd	attribute id of defaultOpenContent/any
+xsd:attribute:defaultOpenContent/any@namespace	xsd	XMLSchema.xsd	attribute namespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@namespace=##any	xsd	XMLSchema.xsd	value ##any of attribute namespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@namespace=##local	xsd	XMLSchema.xsd	value ##local of attribute namespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@namespace=##other	xsd	XMLSchema.xsd	value ##other of attribute namespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@namespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute namespace of defaultOpenContent/any
+xsd:attribute:defaultOpenContent/any@notNamespace	xsd	XMLSchema.xsd	attribute notNamespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@notNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute notNamespace of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@notNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute notNamespace of defaultOpenContent/any
+xsd:attribute:defaultOpenContent/any@processContents	xsd	XMLSchema.xsd	attribute processContents of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@processContents=lax	xsd	XMLSchema.xsd	value lax of attribute processContents of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@processContents=skip	xsd	XMLSchema.xsd	value skip of attribute processContents of defaultOpenContent/any
+xsd:value:defaultOpenContent/any@processContents=strict	xsd	XMLSchema.xsd	value strict of attribute processContents of defaultOpenContent/any
+xsd:element:simpleContent	xsd	XMLSchema.xsd	element simpleContent
+xsd:attribute:simpleContent@id	xsd	XMLSchema.xsd	attribute id of simpleContent
+xsd:element:simpleContent/restriction	xsd	XMLSchema.xsd	element simpleContent/restriction
+xsd:attribute:simpleContent/restriction@base	xsd	XMLSchema.xsd	attribute base of simpleContent/restriction
+xsd:attribute:simpleContent/restriction@id	xsd	XMLSchema.xsd	attribute id of simpleContent/restriction
+xsd:element:simpleContent/extension	xsd	XMLSchema.xsd	element simpleContent/extension
+xsd:attribute:simpleContent/extension@base	xsd	XMLSchema.xsd	attribute base of simpleContent/extension
+xsd:attribute:simpleContent/extension@id	xsd	XMLSchema.xsd	attribute id of simpleContent/extension
+xsd:element:complexType	xsd	XMLSchema.xsd	element complexType
+xsd:attribute:complexType@abstract	xsd	XMLSchema.xsd	attribute abstract of complexType
+xsd:attribute:complexType@block	xsd	XMLSchema.xsd	attribute block of complexType
+xsd:value:complexType@block=#all	xsd	XMLSchema.xsd	value #all of attribute block of complexType
+xsd:value:complexType@block=extension	xsd	XMLSchema.xsd	value extension of attribute block of complexType
+xsd:value:complexType@block=list	xsd	XMLSchema.xsd	value list of attribute block of complexType
+xsd:value:complexType@block=restriction	xsd	XMLSchema.xsd	value restriction of attribute block of complexType
+xsd:value:complexType@block=substitution	xsd	XMLSchema.xsd	value substitution of attribute block of complexType
+xsd:value:complexType@block=union	xsd	XMLSchema.xsd	value union of attribute block of complexType
+xsd:attribute:complexType@defaultAttributesApply	xsd	XMLSchema.xsd	attribute defaultAttributesApply of complexType
+xsd:attribute:complexType@final	xsd	XMLSchema.xsd	attribute final of complexType
+xsd:value:complexType@final=#all	xsd	XMLSchema.xsd	value #all of attribute final of complexType
+xsd:value:complexType@final=extension	xsd	XMLSchema.xsd	value extension of attribute final of complexType
+xsd:value:complexType@final=list	xsd	XMLSchema.xsd	value list of attribute final of complexType
+xsd:value:complexType@final=restriction	xsd	XMLSchema.xsd	value restriction of attribute final of complexType
+xsd:value:complexType@final=substitution	xsd	XMLSchema.xsd	value substitution of attribute final of complexType
+xsd:value:complexType@final=union	xsd	XMLSchema.xsd	value union of attribute final of complexType
+xsd:attribute:complexType@id	xsd	XMLSchema.xsd	attribute id of complexType
+xsd:attribute:complexType@mixed	xsd	XMLSchema.xsd	attribute mixed of complexType
+xsd:attribute:complexType@name	xsd	XMLSchema.xsd	attribute name of complexType
+xsd:element:element/simpleType	xsd	XMLSchema.xsd	element element/simpleType
+xsd:attribute:element/simpleType@id	xsd	XMLSchema.xsd	attribute id of element/simpleType
+xsd:element:element/complexType	xsd	XMLSchema.xsd	element element/complexType
+xsd:attribute:element/complexType@defaultAttributesApply	xsd	XMLSchema.xsd	attribute defaultAttributesApply of element/complexType
+xsd:attribute:element/complexType@id	xsd	XMLSchema.xsd	attribute id of element/complexType
+xsd:attribute:element/complexType@mixed	xsd	XMLSchema.xsd	attribute mixed of element/complexType
+xsd:element:element/alternative	xsd	XMLSchema.xsd	element element/alternative
+xsd:attribute:element/alternative@id	xsd	XMLSchema.xsd	attribute id of element/alternative
+xsd:attribute:element/alternative@test	xsd	XMLSchema.xsd	attribute test of element/alternative
+xsd:attribute:element/alternative@type	xsd	XMLSchema.xsd	attribute type of element/alternative
+xsd:attribute:element/alternative@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of element/alternative
+xsd:value:element/alternative@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of element/alternative
+xsd:value:element/alternative@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of element/alternative
+xsd:value:element/alternative@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of element/alternative
+xsd:element:topLevelElement/simpleType	xsd	XMLSchema.xsd	element topLevelElement/simpleType
+xsd:attribute:topLevelElement/simpleType@id	xsd	XMLSchema.xsd	attribute id of topLevelElement/simpleType
+xsd:element:topLevelElement/complexType	xsd	XMLSchema.xsd	element topLevelElement/complexType
+xsd:attribute:topLevelElement/complexType@defaultAttributesApply	xsd	XMLSchema.xsd	attribute defaultAttributesApply of topLevelElement/complexType
+xsd:attribute:topLevelElement/complexType@id	xsd	XMLSchema.xsd	attribute id of topLevelElement/complexType
+xsd:attribute:topLevelElement/complexType@mixed	xsd	XMLSchema.xsd	attribute mixed of topLevelElement/complexType
+xsd:element:topLevelElement/alternative	xsd	XMLSchema.xsd	element topLevelElement/alternative
+xsd:attribute:topLevelElement/alternative@id	xsd	XMLSchema.xsd	attribute id of topLevelElement/alternative
+xsd:attribute:topLevelElement/alternative@test	xsd	XMLSchema.xsd	attribute test of topLevelElement/alternative
+xsd:attribute:topLevelElement/alternative@type	xsd	XMLSchema.xsd	attribute type of topLevelElement/alternative
+xsd:attribute:topLevelElement/alternative@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of topLevelElement/alternative
+xsd:value:topLevelElement/alternative@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of topLevelElement/alternative
+xsd:value:topLevelElement/alternative@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of topLevelElement/alternative
+xsd:value:topLevelElement/alternative@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of topLevelElement/alternative
+xsd:element:localElement/simpleType	xsd	XMLSchema.xsd	element localElement/simpleType
+xsd:attribute:localElement/simpleType@id	xsd	XMLSchema.xsd	attribute id of localElement/simpleType
+xsd:element:localElement/complexType	xsd	XMLSchema.xsd	element localElement/complexType
+xsd:attribute:localElement/complexType@defaultAttributesApply	xsd	XMLSchema.xsd	attribute defaultAttributesApply of localElement/complexType
+xsd:attribute:localElement/complexType@id	xsd	XMLSchema.xsd	attribute id of localElement/complexType
+xsd:attribute:localElement/complexType@mixed	xsd	XMLSchema.xsd	attribute mixed of localElement/complexType
+xsd:element:localElement/alternative	xsd	XMLSchema.xsd	element localElement/alternative
+xsd:attribute:localElement/alternative@id	xsd	XMLSchema.xsd	attribute id of localElement/alternative
+xsd:attribute:localElement/alternative@test	xsd	XMLSchema.xsd	attribute test of localElement/alternative
+xsd:attribute:localElement/alternative@type	xsd	XMLSchema.xsd	attribute type of localElement/alternative
+xsd:attribute:localElement/alternative@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of localElement/alternative
+xsd:value:localElement/alternative@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of localElement/alternative
+xsd:value:localElement/alternative@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of localElement/alternative
+xsd:value:localElement/alternative@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of localElement/alternative
+xsd:element:element	xsd	XMLSchema.xsd	element element
+xsd:attribute:element@abstract	xsd	XMLSchema.xsd	attribute abstract of element
+xsd:attribute:element@block	xsd	XMLSchema.xsd	attribute block of element
+xsd:value:element@block=#all	xsd	XMLSchema.xsd	value #all of attribute block of element
+xsd:value:element@block=extension	xsd	XMLSchema.xsd	value extension of attribute block of element
+xsd:value:element@block=list	xsd	XMLSchema.xsd	value list of attribute block of element
+xsd:value:element@block=restriction	xsd	XMLSchema.xsd	value restriction of attribute block of element
+xsd:value:element@block=substitution	xsd	XMLSchema.xsd	value substitution of attribute block of element
+xsd:value:element@block=union	xsd	XMLSchema.xsd	value union of attribute block of element
+xsd:attribute:element@default	xsd	XMLSchema.xsd	attribute default of element
+xsd:attribute:element@final	xsd	XMLSchema.xsd	attribute final of element
+xsd:value:element@final=#all	xsd	XMLSchema.xsd	value #all of attribute final of element
+xsd:value:element@final=extension	xsd	XMLSchema.xsd	value extension of attribute final of element
+xsd:value:element@final=list	xsd	XMLSchema.xsd	value list of attribute final of element
+xsd:value:element@final=restriction	xsd	XMLSchema.xsd	value restriction of attribute final of element
+xsd:value:element@final=substitution	xsd	XMLSchema.xsd	value substitution of attribute final of element
+xsd:value:element@final=union	xsd	XMLSchema.xsd	value union of attribute final of element
+xsd:attribute:element@fixed	xsd	XMLSchema.xsd	attribute fixed of element
+xsd:attribute:element@id	xsd	XMLSchema.xsd	attribute id of element
+xsd:attribute:element@name	xsd	XMLSchema.xsd	attribute name of element
+xsd:attribute:element@nillable	xsd	XMLSchema.xsd	attribute nillable of element
+xsd:attribute:element@substitutionGroup	xsd	XMLSchema.xsd	attribute substitutionGroup of element
+xsd:attribute:element@type	xsd	XMLSchema.xsd	attribute type of element
+xsd:element:altType/simpleType	xsd	XMLSchema.xsd	element altType/simpleType
+xsd:attribute:altType/simpleType@id	xsd	XMLSchema.xsd	attribute id of altType/simpleType
+xsd:element:altType/complexType	xsd	XMLSchema.xsd	element altType/complexType
+xsd:attribute:altType/complexType@defaultAttributesApply	xsd	XMLSchema.xsd	attribute defaultAttributesApply of altType/complexType
+xsd:attribute:altType/complexType@id	xsd	XMLSchema.xsd	attribute id of altType/complexType
+xsd:attribute:altType/complexType@mixed	xsd	XMLSchema.xsd	attribute mixed of altType/complexType
+xsd:element:namedGroup/all	xsd	XMLSchema.xsd	element namedGroup/all
+xsd:attribute:namedGroup/all@id	xsd	XMLSchema.xsd	attribute id of namedGroup/all
+xsd:element:namedGroup/choice	xsd	XMLSchema.xsd	element namedGroup/choice
+xsd:attribute:namedGroup/choice@id	xsd	XMLSchema.xsd	attribute id of namedGroup/choice
+xsd:element:namedGroup/sequence	xsd	XMLSchema.xsd	element namedGroup/sequence
+xsd:attribute:namedGroup/sequence@id	xsd	XMLSchema.xsd	attribute id of namedGroup/sequence
+xsd:element:allModel/element	xsd	XMLSchema.xsd	element allModel/element
+xsd:attribute:allModel/element@block	xsd	XMLSchema.xsd	attribute block of allModel/element
+xsd:value:allModel/element@block=#all	xsd	XMLSchema.xsd	value #all of attribute block of allModel/element
+xsd:value:allModel/element@block=extension	xsd	XMLSchema.xsd	value extension of attribute block of allModel/element
+xsd:value:allModel/element@block=list	xsd	XMLSchema.xsd	value list of attribute block of allModel/element
+xsd:value:allModel/element@block=restriction	xsd	XMLSchema.xsd	value restriction of attribute block of allModel/element
+xsd:value:allModel/element@block=substitution	xsd	XMLSchema.xsd	value substitution of attribute block of allModel/element
+xsd:value:allModel/element@block=union	xsd	XMLSchema.xsd	value union of attribute block of allModel/element
+xsd:attribute:allModel/element@default	xsd	XMLSchema.xsd	attribute default of allModel/element
+xsd:attribute:allModel/element@fixed	xsd	XMLSchema.xsd	attribute fixed of allModel/element
+xsd:attribute:allModel/element@form	xsd	XMLSchema.xsd	attribute form of allModel/element
+xsd:value:allModel/element@form=qualified	xsd	XMLSchema.xsd	value qualified of attribute form of allModel/element
+xsd:value:allModel/element@form=unqualified	xsd	XMLSchema.xsd	value unqualified of attribute form of allModel/element
+xsd:attribute:allModel/element@id	xsd	XMLSchema.xsd	attribute id of allModel/element
+xsd:attribute:allModel/element@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of allModel/element
+xsd:value:allModel/element@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of allModel/element
+xsd:attribute:allModel/element@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of allModel/element
+xsd:attribute:allModel/element@name	xsd	XMLSchema.xsd	attribute name of allModel/element
+xsd:attribute:allModel/element@nillable	xsd	XMLSchema.xsd	attribute nillable of allModel/element
+xsd:attribute:allModel/element@ref	xsd	XMLSchema.xsd	attribute ref of allModel/element
+xsd:attribute:allModel/element@targetNamespace	xsd	XMLSchema.xsd	attribute targetNamespace of allModel/element
+xsd:attribute:allModel/element@type	xsd	XMLSchema.xsd	attribute type of allModel/element
+xsd:element:allModel/group	xsd	XMLSchema.xsd	element allModel/group
+xsd:attribute:allModel/group@id	xsd	XMLSchema.xsd	attribute id of allModel/group
+xsd:attribute:allModel/group@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of allModel/group
+xsd:attribute:allModel/group@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of allModel/group
+xsd:attribute:allModel/group@ref	xsd	XMLSchema.xsd	attribute ref of allModel/group
+xsd:element:all	xsd	XMLSchema.xsd	element all
+xsd:attribute:all@id	xsd	XMLSchema.xsd	attribute id of all
+xsd:attribute:all@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of all
+xsd:value:all@maxOccurs=0	xsd	XMLSchema.xsd	value 0 of attribute maxOccurs of all
+xsd:value:all@maxOccurs=1	xsd	XMLSchema.xsd	value 1 of attribute maxOccurs of all
+xsd:value:all@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of all
+xsd:attribute:all@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of all
+xsd:value:all@minOccurs=0	xsd	XMLSchema.xsd	value 0 of attribute minOccurs of all
+xsd:value:all@minOccurs=1	xsd	XMLSchema.xsd	value 1 of attribute minOccurs of all
+xsd:element:choice	xsd	XMLSchema.xsd	element choice
+xsd:attribute:choice@id	xsd	XMLSchema.xsd	attribute id of choice
+xsd:attribute:choice@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of choice
+xsd:value:choice@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of choice
+xsd:attribute:choice@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of choice
+xsd:element:sequence	xsd	XMLSchema.xsd	element sequence
+xsd:attribute:sequence@id	xsd	XMLSchema.xsd	attribute id of sequence
+xsd:attribute:sequence@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of sequence
+xsd:value:sequence@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of sequence
+xsd:attribute:sequence@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of sequence
+xsd:element:group	xsd	XMLSchema.xsd	element group
+xsd:attribute:group@id	xsd	XMLSchema.xsd	attribute id of group
+xsd:attribute:group@name	xsd	XMLSchema.xsd	attribute name of group
+xsd:element:any	xsd	XMLSchema.xsd	element any
+xsd:attribute:any@id	xsd	XMLSchema.xsd	attribute id of any
+xsd:attribute:any@maxOccurs	xsd	XMLSchema.xsd	attribute maxOccurs of any
+xsd:value:any@maxOccurs=unbounded	xsd	XMLSchema.xsd	value unbounded of attribute maxOccurs of any
+xsd:attribute:any@minOccurs	xsd	XMLSchema.xsd	attribute minOccurs of any
+xsd:attribute:any@namespace	xsd	XMLSchema.xsd	attribute namespace of any
+xsd:value:any@namespace=##any	xsd	XMLSchema.xsd	value ##any of attribute namespace of any
+xsd:value:any@namespace=##local	xsd	XMLSchema.xsd	value ##local of attribute namespace of any
+xsd:value:any@namespace=##other	xsd	XMLSchema.xsd	value ##other of attribute namespace of any
+xsd:value:any@namespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute namespace of any
+xsd:attribute:any@notNamespace	xsd	XMLSchema.xsd	attribute notNamespace of any
+xsd:value:any@notNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute notNamespace of any
+xsd:value:any@notNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute notNamespace of any
+xsd:attribute:any@notQName	xsd	XMLSchema.xsd	attribute notQName of any
+xsd:value:any@notQName=##defined	xsd	XMLSchema.xsd	value ##defined of attribute notQName of any
+xsd:value:any@notQName=##definedSibling	xsd	XMLSchema.xsd	value ##definedSibling of attribute notQName of any
+xsd:attribute:any@processContents	xsd	XMLSchema.xsd	attribute processContents of any
+xsd:value:any@processContents=lax	xsd	XMLSchema.xsd	value lax of attribute processContents of any
+xsd:value:any@processContents=skip	xsd	XMLSchema.xsd	value skip of attribute processContents of any
+xsd:value:any@processContents=strict	xsd	XMLSchema.xsd	value strict of attribute processContents of any
+xsd:element:attribute	xsd	XMLSchema.xsd	element attribute
+xsd:attribute:attribute@default	xsd	XMLSchema.xsd	attribute default of attribute
+xsd:attribute:attribute@fixed	xsd	XMLSchema.xsd	attribute fixed of attribute
+xsd:attribute:attribute@id	xsd	XMLSchema.xsd	attribute id of attribute
+xsd:attribute:attribute@inheritable	xsd	XMLSchema.xsd	attribute inheritable of attribute
+xsd:attribute:attribute@name	xsd	XMLSchema.xsd	attribute name of attribute
+xsd:attribute:attribute@type	xsd	XMLSchema.xsd	attribute type of attribute
+xsd:element:attributeGroup	xsd	XMLSchema.xsd	element attributeGroup
+xsd:attribute:attributeGroup@id	xsd	XMLSchema.xsd	attribute id of attributeGroup
+xsd:attribute:attributeGroup@name	xsd	XMLSchema.xsd	attribute name of attributeGroup
+xsd:element:include	xsd	XMLSchema.xsd	element include
+xsd:attribute:include@id	xsd	XMLSchema.xsd	attribute id of include
+xsd:attribute:include@schemaLocation	xsd	XMLSchema.xsd	attribute schemaLocation of include
+xsd:element:redefine	xsd	XMLSchema.xsd	element redefine
+xsd:attribute:redefine@id	xsd	XMLSchema.xsd	attribute id of redefine
+xsd:attribute:redefine@schemaLocation	xsd	XMLSchema.xsd	attribute schemaLocation of redefine
+xsd:element:override	xsd	XMLSchema.xsd	element override
+xsd:attribute:override@id	xsd	XMLSchema.xsd	attribute id of override
+xsd:attribute:override@schemaLocation	xsd	XMLSchema.xsd	attribute schemaLocation of override
+xsd:element:import	xsd	XMLSchema.xsd	element import
+xsd:attribute:import@id	xsd	XMLSchema.xsd	attribute id of import
+xsd:attribute:import@namespace	xsd	XMLSchema.xsd	attribute namespace of import
+xsd:attribute:import@schemaLocation	xsd	XMLSchema.xsd	attribute schemaLocation of import
+xsd:element:selector	xsd	XMLSchema.xsd	element selector
+xsd:attribute:selector@id	xsd	XMLSchema.xsd	attribute id of selector
+xsd:attribute:selector@xpath	xsd	XMLSchema.xsd	attribute xpath of selector
+xsd:attribute:selector@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of selector
+xsd:value:selector@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of selector
+xsd:value:selector@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of selector
+xsd:value:selector@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of selector
+xsd:element:field	xsd	XMLSchema.xsd	element field
+xsd:attribute:field@id	xsd	XMLSchema.xsd	attribute id of field
+xsd:attribute:field@xpath	xsd	XMLSchema.xsd	attribute xpath of field
+xsd:attribute:field@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of field
+xsd:value:field@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of field
+xsd:value:field@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of field
+xsd:value:field@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of field
+xsd:element:unique	xsd	XMLSchema.xsd	element unique
+xsd:attribute:unique@id	xsd	XMLSchema.xsd	attribute id of unique
+xsd:attribute:unique@name	xsd	XMLSchema.xsd	attribute name of unique
+xsd:attribute:unique@ref	xsd	XMLSchema.xsd	attribute ref of unique
+xsd:element:key	xsd	XMLSchema.xsd	element key
+xsd:attribute:key@id	xsd	XMLSchema.xsd	attribute id of key
+xsd:attribute:key@name	xsd	XMLSchema.xsd	attribute name of key
+xsd:attribute:key@ref	xsd	XMLSchema.xsd	attribute ref of key
+xsd:element:keyref	xsd	XMLSchema.xsd	element keyref
+xsd:attribute:keyref@id	xsd	XMLSchema.xsd	attribute id of keyref
+xsd:attribute:keyref@name	xsd	XMLSchema.xsd	attribute name of keyref
+xsd:attribute:keyref@ref	xsd	XMLSchema.xsd	attribute ref of keyref
+xsd:attribute:keyref@refer	xsd	XMLSchema.xsd	attribute refer of keyref
+xsd:element:notation	xsd	XMLSchema.xsd	element notation
+xsd:attribute:notation@id	xsd	XMLSchema.xsd	attribute id of notation
+xsd:attribute:notation@name	xsd	XMLSchema.xsd	attribute name of notation
+xsd:attribute:notation@public	xsd	XMLSchema.xsd	attribute public of notation
+xsd:attribute:notation@system	xsd	XMLSchema.xsd	attribute system of notation
+xsd:element:appinfo	xsd	XMLSchema.xsd	element appinfo
+xsd:attribute:appinfo@source	xsd	XMLSchema.xsd	attribute source of appinfo
+xsd:element:documentation	xsd	XMLSchema.xsd	element documentation
+xsd:attribute:documentation@source	xsd	XMLSchema.xsd	attribute source of documentation
+xsd:attribute:documentation@xml:lang	xsd	XMLSchema.xsd	attribute xml:lang of documentation
+xsd:element:annotation	xsd	XMLSchema.xsd	element annotation
+xsd:attribute:annotation@id	xsd	XMLSchema.xsd	attribute id of annotation
+xsd:element:simpleType	xsd	XMLSchema.xsd	element simpleType
+xsd:attribute:simpleType@final	xsd	XMLSchema.xsd	attribute final of simpleType
+xsd:value:simpleType@final=#all	xsd	XMLSchema.xsd	value #all of attribute final of simpleType
+xsd:value:simpleType@final=extension	xsd	XMLSchema.xsd	value extension of attribute final of simpleType
+xsd:value:simpleType@final=list	xsd	XMLSchema.xsd	value list of attribute final of simpleType
+xsd:value:simpleType@final=restriction	xsd	XMLSchema.xsd	value restriction of attribute final of simpleType
+xsd:value:simpleType@final=substitution	xsd	XMLSchema.xsd	value substitution of attribute final of simpleType
+xsd:value:simpleType@final=union	xsd	XMLSchema.xsd	value union of attribute final of simpleType
+xsd:attribute:simpleType@id	xsd	XMLSchema.xsd	attribute id of simpleType
+xsd:attribute:simpleType@name	xsd	XMLSchema.xsd	attribute name of simpleType
+xsd:element:facet	xsd	XMLSchema.xsd	element facet
+xsd:element:simpleRestrictionModel/simpleType	xsd	XMLSchema.xsd	element simpleRestrictionModel/simpleType
+xsd:attribute:simpleRestrictionModel/simpleType@id	xsd	XMLSchema.xsd	attribute id of simpleRestrictionModel/simpleType
+xsd:element:restriction	xsd	XMLSchema.xsd	element restriction
+xsd:attribute:restriction@base	xsd	XMLSchema.xsd	attribute base of restriction
+xsd:attribute:restriction@id	xsd	XMLSchema.xsd	attribute id of restriction
+xsd:element:list	xsd	XMLSchema.xsd	element list
+xsd:attribute:list@id	xsd	XMLSchema.xsd	attribute id of list
+xsd:attribute:list@itemType	xsd	XMLSchema.xsd	attribute itemType of list
+xsd:element:list/simpleType	xsd	XMLSchema.xsd	element list/simpleType
+xsd:attribute:list/simpleType@id	xsd	XMLSchema.xsd	attribute id of list/simpleType
+xsd:element:union	xsd	XMLSchema.xsd	element union
+xsd:attribute:union@id	xsd	XMLSchema.xsd	attribute id of union
+xsd:attribute:union@memberTypes	xsd	XMLSchema.xsd	attribute memberTypes of union
+xsd:element:union/simpleType	xsd	XMLSchema.xsd	element union/simpleType
+xsd:attribute:union/simpleType@id	xsd	XMLSchema.xsd	attribute id of union/simpleType
+xsd:element:minExclusive	xsd	XMLSchema.xsd	element minExclusive
+xsd:attribute:minExclusive@fixed	xsd	XMLSchema.xsd	attribute fixed of minExclusive
+xsd:attribute:minExclusive@id	xsd	XMLSchema.xsd	attribute id of minExclusive
+xsd:attribute:minExclusive@value	xsd	XMLSchema.xsd	attribute value of minExclusive
+xsd:element:minInclusive	xsd	XMLSchema.xsd	element minInclusive
+xsd:attribute:minInclusive@fixed	xsd	XMLSchema.xsd	attribute fixed of minInclusive
+xsd:attribute:minInclusive@id	xsd	XMLSchema.xsd	attribute id of minInclusive
+xsd:attribute:minInclusive@value	xsd	XMLSchema.xsd	attribute value of minInclusive
+xsd:element:maxExclusive	xsd	XMLSchema.xsd	element maxExclusive
+xsd:attribute:maxExclusive@fixed	xsd	XMLSchema.xsd	attribute fixed of maxExclusive
+xsd:attribute:maxExclusive@id	xsd	XMLSchema.xsd	attribute id of maxExclusive
+xsd:attribute:maxExclusive@value	xsd	XMLSchema.xsd	attribute value of maxExclusive
+xsd:element:maxInclusive	xsd	XMLSchema.xsd	element maxInclusive
+xsd:attribute:maxInclusive@fixed	xsd	XMLSchema.xsd	attribute fixed of maxInclusive
+xsd:attribute:maxInclusive@id	xsd	XMLSchema.xsd	attribute id of maxInclusive
+xsd:attribute:maxInclusive@value	xsd	XMLSchema.xsd	attribute value of maxInclusive
+xsd:element:totalDigits	xsd	XMLSchema.xsd	element totalDigits
+xsd:attribute:totalDigits@fixed	xsd	XMLSchema.xsd	attribute fixed of totalDigits
+xsd:attribute:totalDigits@id	xsd	XMLSchema.xsd	attribute id of totalDigits
+xsd:attribute:totalDigits@value	xsd	XMLSchema.xsd	attribute value of totalDigits
+xsd:element:fractionDigits	xsd	XMLSchema.xsd	element fractionDigits
+xsd:attribute:fractionDigits@fixed	xsd	XMLSchema.xsd	attribute fixed of fractionDigits
+xsd:attribute:fractionDigits@id	xsd	XMLSchema.xsd	attribute id of fractionDigits
+xsd:attribute:fractionDigits@value	xsd	XMLSchema.xsd	attribute value of fractionDigits
+xsd:element:length	xsd	XMLSchema.xsd	element length
+xsd:attribute:length@fixed	xsd	XMLSchema.xsd	attribute fixed of length
+xsd:attribute:length@id	xsd	XMLSchema.xsd	attribute id of length
+xsd:attribute:length@value	xsd	XMLSchema.xsd	attribute value of length
+xsd:element:minLength	xsd	XMLSchema.xsd	element minLength
+xsd:attribute:minLength@fixed	xsd	XMLSchema.xsd	attribute fixed of minLength
+xsd:attribute:minLength@id	xsd	XMLSchema.xsd	attribute id of minLength
+xsd:attribute:minLength@value	xsd	XMLSchema.xsd	attribute value of minLength
+xsd:element:maxLength	xsd	XMLSchema.xsd	element maxLength
+xsd:attribute:maxLength@fixed	xsd	XMLSchema.xsd	attribute fixed of maxLength
+xsd:attribute:maxLength@id	xsd	XMLSchema.xsd	attribute id of maxLength
+xsd:attribute:maxLength@value	xsd	XMLSchema.xsd	attribute value of maxLength
+xsd:element:enumeration	xsd	XMLSchema.xsd	element enumeration
+xsd:attribute:enumeration@id	xsd	XMLSchema.xsd	attribute id of enumeration
+xsd:attribute:enumeration@value	xsd	XMLSchema.xsd	attribute value of enumeration
+xsd:element:whiteSpace	xsd	XMLSchema.xsd	element whiteSpace
+xsd:attribute:whiteSpace@fixed	xsd	XMLSchema.xsd	attribute fixed of whiteSpace
+xsd:attribute:whiteSpace@id	xsd	XMLSchema.xsd	attribute id of whiteSpace
+xsd:attribute:whiteSpace@value	xsd	XMLSchema.xsd	attribute value of whiteSpace
+xsd:value:whiteSpace@value=collapse	xsd	XMLSchema.xsd	value collapse of attribute value of whiteSpace
+xsd:value:whiteSpace@value=preserve	xsd	XMLSchema.xsd	value preserve of attribute value of whiteSpace
+xsd:value:whiteSpace@value=replace	xsd	XMLSchema.xsd	value replace of attribute value of whiteSpace
+xsd:element:pattern	xsd	XMLSchema.xsd	element pattern
+xsd:attribute:pattern@id	xsd	XMLSchema.xsd	attribute id of pattern
+xsd:attribute:pattern@value	xsd	XMLSchema.xsd	attribute value of pattern
+xsd:element:assertion	xsd	XMLSchema.xsd	element assertion
+xsd:attribute:assertion@id	xsd	XMLSchema.xsd	attribute id of assertion
+xsd:attribute:assertion@test	xsd	XMLSchema.xsd	attribute test of assertion
+xsd:attribute:assertion@xpathDefaultNamespace	xsd	XMLSchema.xsd	attribute xpathDefaultNamespace of assertion
+xsd:value:assertion@xpathDefaultNamespace=##defaultNamespace	xsd	XMLSchema.xsd	value ##defaultNamespace of attribute xpathDefaultNamespace of assertion
+xsd:value:assertion@xpathDefaultNamespace=##local	xsd	XMLSchema.xsd	value ##local of attribute xpathDefaultNamespace of assertion
+xsd:value:assertion@xpathDefaultNamespace=##targetNamespace	xsd	XMLSchema.xsd	value ##targetNamespace of attribute xpathDefaultNamespace of assertion
+xsd:element:explicitTimezone	xsd	XMLSchema.xsd	element explicitTimezone
+xsd:attribute:explicitTimezone@fixed	xsd	XMLSchema.xsd	attribute fixed of explicitTimezone
+xsd:attribute:explicitTimezone@id	xsd	XMLSchema.xsd	attribute id of explicitTimezone
+xsd:attribute:explicitTimezone@value	xsd	XMLSchema.xsd	attribute value of explicitTimezone
+xsd:value:explicitTimezone@value=optional	xsd	XMLSchema.xsd	value optional of attribute value of explicitTimezone
+xsd:value:explicitTimezone@value=prohibited	xsd	XMLSchema.xsd	value prohibited of attribute value of explicitTimezone
+xsd:value:explicitTimezone@value=required	xsd	XMLSchema.xsd	value required of attribute value of explicitTimezone
+xsd:datatype:anySimpleType	xsd	Part 2 3.2.1	datatype anySimpleType
+xsd:datatype:anyAtomicType	xsd	Part 2 3.2.2	datatype anyAtomicType
+xsd:datatype:string	xsd	Part 2 3.3.1	datatype string
+xsd:datatype:boolean	xsd	Part 2 3.3.2	datatype boolean
+xsd:datatype:decimal	xsd	Part 2 3.3.3	datatype decimal
+xsd:datatype:float	xsd	Part 2 3.3.4	datatype float
+xsd:datatype:double	xsd	Part 2 3.3.5	datatype double
+xsd:datatype:duration	xsd	Part 2 3.3.6	datatype duration
+xsd:datatype:dateTime	xsd	Part 2 3.3.7	datatype dateTime
+xsd:datatype:time	xsd	Part 2 3.3.8	datatype time
+xsd:datatype:date	xsd	Part 2 3.3.9	datatype date
+xsd:datatype:gYearMonth	xsd	Part 2 3.3.10	datatype gYearMonth
+xsd:datatype:gYear	xsd	Part 2 3.3.11	datatype gYear
+xsd:datatype:gMonthDay	xsd	Part 2 3.3.12	datatype gMonthDay
+xsd:datatype:gDay	xsd	Part 2 3.3.13	datatype gDay
+xsd:datatype:gMonth	xsd	Part 2 3.3.14	datatype gMonth
+xsd:datatype:hexBinary	xsd	Part 2 3.3.15	datatype hexBinary
+xsd:datatype:base64Binary	xsd	Part 2 3.3.16	datatype base64Binary
+xsd:datatype:anyURI	xsd	Part 2 3.3.17	datatype anyURI
+xsd:datatype:QName	xsd	Part 2 3.3.18	datatype QName
+xsd:datatype:NOTATION	xsd	Part 2 3.3.19	datatype NOTATION
+xsd:datatype:normalizedString	xsd	Part 2 3.4.1	datatype normalizedString
+xsd:datatype:token	xsd	Part 2 3.4.2	datatype token
+xsd:datatype:language	xsd	Part 2 3.4.3	datatype language
+xsd:datatype:NMTOKEN	xsd	Part 2 3.4.4	datatype NMTOKEN
+xsd:datatype:NMTOKENS	xsd	Part 2 3.4.5	datatype NMTOKENS
+xsd:datatype:Name	xsd	Part 2 3.4.6	datatype Name
+xsd:datatype:NCName	xsd	Part 2 3.4.7	datatype NCName
+xsd:datatype:ID	xsd	Part 2 3.4.8	datatype ID
+xsd:datatype:IDREF	xsd	Part 2 3.4.9	datatype IDREF
+xsd:datatype:IDREFS	xsd	Part 2 3.4.10	datatype IDREFS
+xsd:datatype:ENTITY	xsd	Part 2 3.4.11	datatype ENTITY
+xsd:datatype:ENTITIES	xsd	Part 2 3.4.12	datatype ENTITIES
+xsd:datatype:integer	xsd	Part 2 3.4.13	datatype integer
+xsd:datatype:nonPositiveInteger	xsd	Part 2 3.4.14	datatype nonPositiveInteger
+xsd:datatype:negativeInteger	xsd	Part 2 3.4.15	datatype negativeInteger
+xsd:datatype:long	xsd	Part 2 3.4.16	datatype long
+xsd:datatype:int	xsd	Part 2 3.4.17	datatype int
+xsd:datatype:short	xsd	Part 2 3.4.18	datatype short
+xsd:datatype:byte	xsd	Part 2 3.4.19	datatype byte
+xsd:datatype:nonNegativeInteger	xsd	Part 2 3.4.20	datatype nonNegativeInteger
+xsd:datatype:unsignedLong	xsd	Part 2 3.4.21	datatype unsignedLong
+xsd:datatype:unsignedInt	xsd	Part 2 3.4.22	datatype unsignedInt
+xsd:datatype:unsignedShort	xsd	Part 2 3.4.23	datatype unsignedShort
+xsd:datatype:unsignedByte	xsd	Part 2 3.4.24	datatype unsignedByte
+xsd:datatype:positiveInteger	xsd	Part 2 3.4.25	datatype positiveInteger
+xsd:datatype:yearMonthDuration	xsd	Part 2 3.4.26	datatype yearMonthDuration
+xsd:datatype:dayTimeDuration	xsd	Part 2 3.4.27	datatype dayTimeDuration
+xsd:datatype:dateTimeStamp	xsd	Part 2 3.4.28	datatype dateTimeStamp
+xsd:facet:length	xsd	Part 2 4.3.1	facet length
+xsd:facet:minLength	xsd	Part 2 4.3.2	facet minLength
+xsd:facet:maxLength	xsd	Part 2 4.3.3	facet maxLength
+xsd:facet:pattern	xsd	Part 2 4.3.4	facet pattern
+xsd:facet:enumeration	xsd	Part 2 4.3.5	facet enumeration
+xsd:facet:whiteSpace	xsd	Part 2 4.3.6	facet whiteSpace
+xsd:facet:maxInclusive	xsd	Part 2 4.3.7	facet maxInclusive
+xsd:facet:maxExclusive	xsd	Part 2 4.3.8	facet maxExclusive
+xsd:facet:minExclusive	xsd	Part 2 4.3.9	facet minExclusive
+xsd:facet:minInclusive	xsd	Part 2 4.3.10	facet minInclusive
+xsd:facet:totalDigits	xsd	Part 2 4.3.11	facet totalDigits
+xsd:facet:fractionDigits	xsd	Part 2 4.3.12	facet fractionDigits
+xsd:facet:Assertions	xsd	Part 2 4.3.13	facet Assertions
+xsd:facet:explicitTimezone	xsd	Part 2 4.3.14	facet explicitTimezone
+rng:element:element	rng	Appendix A	element element
+rng:attribute:element@name	rng	Appendix A	attribute name of element
+rng:attribute:element@ns	rng	Appendix A	attribute ns of element
+rng:attribute:element@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of element
+rng:element:attribute	rng	Appendix A	element attribute
+rng:attribute:attribute@ns	rng	Appendix A	attribute ns of attribute
+rng:attribute:attribute@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of attribute
+rng:attribute:attribute@name	rng	Appendix A	attribute name of attribute
+rng:element:group	rng	Appendix A	element group
+rng:attribute:group@ns	rng	Appendix A	attribute ns of group
+rng:attribute:group@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of group
+rng:element:interleave	rng	Appendix A	element interleave
+rng:attribute:interleave@ns	rng	Appendix A	attribute ns of interleave
+rng:attribute:interleave@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of interleave
+rng:element:choice	rng	Appendix A	element choice
+rng:attribute:choice@ns	rng	Appendix A	attribute ns of choice
+rng:attribute:choice@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of choice
+rng:element:optional	rng	Appendix A	element optional
+rng:attribute:optional@ns	rng	Appendix A	attribute ns of optional
+rng:attribute:optional@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of optional
+rng:element:zeroOrMore	rng	Appendix A	element zeroOrMore
+rng:attribute:zeroOrMore@ns	rng	Appendix A	attribute ns of zeroOrMore
+rng:attribute:zeroOrMore@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of zeroOrMore
+rng:element:oneOrMore	rng	Appendix A	element oneOrMore
+rng:attribute:oneOrMore@ns	rng	Appendix A	attribute ns of oneOrMore
+rng:attribute:oneOrMore@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of oneOrMore
+rng:element:list	rng	Appendix A	element list
+rng:attribute:list@ns	rng	Appendix A	attribute ns of list
+rng:attribute:list@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of list
+rng:element:mixed	rng	Appendix A	element mixed
+rng:attribute:mixed@ns	rng	Appendix A	attribute ns of mixed
+rng:attribute:mixed@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of mixed
+rng:element:ref	rng	Appendix A	element ref
+rng:attribute:ref@name	rng	Appendix A	attribute name of ref
+rng:attribute:ref@ns	rng	Appendix A	attribute ns of ref
+rng:attribute:ref@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of ref
+rng:element:parentRef	rng	Appendix A	element parentRef
+rng:attribute:parentRef@name	rng	Appendix A	attribute name of parentRef
+rng:attribute:parentRef@ns	rng	Appendix A	attribute ns of parentRef
+rng:attribute:parentRef@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of parentRef
+rng:element:empty	rng	Appendix A	element empty
+rng:attribute:empty@ns	rng	Appendix A	attribute ns of empty
+rng:attribute:empty@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of empty
+rng:element:text	rng	Appendix A	element text
+rng:attribute:text@ns	rng	Appendix A	attribute ns of text
+rng:attribute:text@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of text
+rng:element:value	rng	Appendix A	element value
+rng:attribute:value@type	rng	Appendix A	attribute type of value
+rng:attribute:value@ns	rng	Appendix A	attribute ns of value
+rng:attribute:value@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of value
+rng:element:data	rng	Appendix A	element data
+rng:attribute:data@type	rng	Appendix A	attribute type of data
+rng:attribute:data@ns	rng	Appendix A	attribute ns of data
+rng:attribute:data@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of data
+rng:element:param	rng	Appendix A	element param
+rng:attribute:param@name	rng	Appendix A	attribute name of param
+rng:element:except	rng	Appendix A	element except
+rng:attribute:except@ns	rng	Appendix A	attribute ns of except
+rng:attribute:except@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of except
+rng:element:notAllowed	rng	Appendix A	element notAllowed
+rng:attribute:notAllowed@ns	rng	Appendix A	attribute ns of notAllowed
+rng:attribute:notAllowed@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of notAllowed
+rng:element:externalRef	rng	Appendix A	element externalRef
+rng:attribute:externalRef@href	rng	Appendix A	attribute href of externalRef
+rng:attribute:externalRef@ns	rng	Appendix A	attribute ns of externalRef
+rng:attribute:externalRef@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of externalRef
+rng:element:grammar	rng	Appendix A	element grammar
+rng:attribute:grammar@ns	rng	Appendix A	attribute ns of grammar
+rng:attribute:grammar@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of grammar
+rng:element:div	rng	Appendix A	element div
+rng:attribute:div@ns	rng	Appendix A	attribute ns of div
+rng:attribute:div@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of div
+rng:element:include	rng	Appendix A	element include
+rng:attribute:include@href	rng	Appendix A	attribute href of include
+rng:attribute:include@ns	rng	Appendix A	attribute ns of include
+rng:attribute:include@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of include
+rng:element:start	rng	Appendix A	element start
+rng:attribute:start@combine	rng	Appendix A	attribute combine of start
+rng:value:start@combine=choice	rng	Appendix A	value 'choice' of attribute combine of start
+rng:value:start@combine=interleave	rng	Appendix A	value 'interleave' of attribute combine of start
+rng:attribute:start@ns	rng	Appendix A	attribute ns of start
+rng:attribute:start@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of start
+rng:element:define	rng	Appendix A	element define
+rng:attribute:define@name	rng	Appendix A	attribute name of define
+rng:attribute:define@combine	rng	Appendix A	attribute combine of define
+rng:value:define@combine=choice	rng	Appendix A	value 'choice' of attribute combine of define
+rng:value:define@combine=interleave	rng	Appendix A	value 'interleave' of attribute combine of define
+rng:attribute:define@ns	rng	Appendix A	attribute ns of define
+rng:attribute:define@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of define
+rng:element:name	rng	Appendix A	element name
+rng:attribute:name@ns	rng	Appendix A	attribute ns of name
+rng:attribute:name@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of name
+rng:element:anyName	rng	Appendix A	element anyName
+rng:attribute:anyName@ns	rng	Appendix A	attribute ns of anyName
+rng:attribute:anyName@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of anyName
+rng:element:nsName	rng	Appendix A	element nsName
+rng:attribute:nsName@ns	rng	Appendix A	attribute ns of nsName
+rng:attribute:nsName@datatypeLibrary	rng	Appendix A	attribute datatypeLibrary of nsName
+rnc:production:topLevel/1	rnc	Section 2	decl* (pattern | grammarContent*)
+rnc:production:decl/1	rnc	Section 2	"namespace" identifierOrKeyword "=" namespaceURILiteral
+rnc:production:decl/2	rnc	Section 2	"default" "namespace" [identifierOrKeyword] "=" namespaceURILiteral
+rnc:production:decl/3	rnc	Section 2	"datatypes" identifierOrKeyword "=" literal
+rnc:production:pattern/1	rnc	Section 2	"element" nameClass "{" pattern "}"
+rnc:production:pattern/2	rnc	Section 2	"attribute" nameClass "{" pattern "}"
+rnc:production:pattern/3	rnc	Section 2	pattern ("," pattern)+
+rnc:production:pattern/4	rnc	Section 2	pattern ("&" pattern)+
+rnc:production:pattern/5	rnc	Section 2	pattern ("|" pattern)+
+rnc:production:pattern/6	rnc	Section 2	pattern "?"
+rnc:production:pattern/7	rnc	Section 2	pattern "*"
+rnc:production:pattern/8	rnc	Section 2	pattern "+"
+rnc:production:pattern/9	rnc	Section 2	"list" "{" pattern "}"
+rnc:production:pattern/10	rnc	Section 2	"mixed" "{" pattern "}"
+rnc:production:pattern/11	rnc	Section 2	identifier
+rnc:production:pattern/12	rnc	Section 2	"parent" identifier
+rnc:production:pattern/13	rnc	Section 2	"empty"
+rnc:production:pattern/14	rnc	Section 2	"text"
+rnc:production:pattern/15	rnc	Section 2	[datatypeName] datatypeValue
+rnc:production:pattern/16	rnc	Section 2	datatypeName ["{" param* "}"] [exceptPattern]
+rnc:production:pattern/17	rnc	Section 2	"notAllowed"
+rnc:production:pattern/18	rnc	Section 2	"external" anyURILiteral [inherit]
+rnc:production:pattern/19	rnc	Section 2	"grammar" "{" grammarContent* "}"
+rnc:production:pattern/20	rnc	Section 2	"(" pattern ")"
+rnc:production:param/1	rnc	Section 2	identifierOrKeyword "=" literal
+rnc:production:exceptPattern/1	rnc	Section 2	"-" pattern
+rnc:production:grammarContent/1	rnc	Section 2	start
+rnc:production:grammarContent/2	rnc	Section 2	define
+rnc:production:grammarContent/3	rnc	Section 2	"div" "{" grammarContent* "}"
+rnc:production:grammarContent/4	rnc	Section 2	"include" anyURILiteral [inherit] ["{" includeContent* "}"]
+rnc:production:includeContent/1	rnc	Section 2	define
+rnc:production:includeContent/2	rnc	Section 2	start
+rnc:production:includeContent/3	rnc	Section 2	"div" "{" includeContent* "}"
+rnc:production:start/1	rnc	Section 2	"start" assignMethod pattern
+rnc:production:define/1	rnc	Section 2	identifier assignMethod pattern
+rnc:production:assignMethod/1	rnc	Section 2	"="
+rnc:production:assignMethod/2	rnc	Section 2	"|="
+rnc:production:assignMethod/3	rnc	Section 2	"&="
+rnc:production:nameClass/1	rnc	Section 2	name
+rnc:production:nameClass/2	rnc	Section 2	nsName [exceptNameClass]
+rnc:production:nameClass/3	rnc	Section 2	anyName [exceptNameClass]
+rnc:production:nameClass/4	rnc	Section 2	nameClass "|" nameClass
+rnc:production:nameClass/5	rnc	Section 2	"(" nameClass ")"
+rnc:production:name/1	rnc	Section 2	identifierOrKeyword
+rnc:production:name/2	rnc	Section 2	CName
+rnc:production:exceptNameClass/1	rnc	Section 2	"-" nameClass
+rnc:production:datatypeName/1	rnc	Section 2	CName
+rnc:production:datatypeName/2	rnc	Section 2	"string"
+rnc:production:datatypeName/3	rnc	Section 2	"token"
+rnc:production:datatypeValue/1	rnc	Section 2	literal
+rnc:production:anyURILiteral/1	rnc	Section 2	literal
+rnc:production:namespaceURILiteral/1	rnc	Section 2	literal
+rnc:production:namespaceURILiteral/2	rnc	Section 2	"inherit"
+rnc:production:inherit/1	rnc	Section 2	"inherit" "=" identifierOrKeyword
+rnc:production:identifierOrKeyword/1	rnc	Section 2	identifier
+rnc:production:identifierOrKeyword/2	rnc	Section 2	keyword
+rnc:production:identifier/1	rnc	Section 2	(NCName - keyword)
+rnc:production:identifier/2	rnc	Section 2	quotedIdentifier
+rnc:production:quotedIdentifier/1	rnc	Section 2	"\" NCName
+rnc:production:CName/1	rnc	Section 2	NCName ":" NCName
+rnc:production:nsName/1	rnc	Section 2	NCName ":*"
+rnc:production:anyName/1	rnc	Section 2	"*"
+rnc:production:literal/1	rnc	Section 2	literalSegment ("~" literalSegment)+
+rnc:production:literalSegment/1	rnc	Section 2	'"' (Char - ('"' | newline))* '"'
+rnc:production:literalSegment/2	rnc	Section 2	"'" (Char - ("'" | newline))* "'"
+rnc:production:literalSegment/3	rnc	Section 2	'"""' (['"'] ['"'] (Char - '"'))* '"""'
+rnc:production:literalSegment/4	rnc	Section 2	"'''" (["'"] ["'"] (Char - "'"))* "'''"
+rnc:production:keyword/1	rnc	Section 2	"attribute"
+rnc:production:keyword/2	rnc	Section 2	"default"
+rnc:production:keyword/3	rnc	Section 2	"datatypes"
+rnc:production:keyword/4	rnc	Section 2	"div"
+rnc:production:keyword/5	rnc	Section 2	"element"
+rnc:production:keyword/6	rnc	Section 2	"empty"
+rnc:production:keyword/7	rnc	Section 2	"external"
+rnc:production:keyword/8	rnc	Section 2	"grammar"
+rnc:production:keyword/9	rnc	Section 2	"include"
+rnc:production:keyword/10	rnc	Section 2	"inherit"
+rnc:production:keyword/11	rnc	Section 2	"list"
+rnc:production:keyword/12	rnc	Section 2	"mixed"
+rnc:production:keyword/13	rnc	Section 2	"namespace"
+rnc:production:keyword/14	rnc	Section 2	"notAllowed"
+rnc:production:keyword/15	rnc	Section 2	"parent"
+rnc:production:keyword/16	rnc	Section 2	"start"
+rnc:production:keyword/17	rnc	Section 2	"string"
+rnc:production:keyword/18	rnc	Section 2	"text"
+rnc:production:keyword/19	rnc	Section 2	"token"
+rnc:production:annotation/1	rnc	Section 2	"[" annotationAttribute* annotationElement* "]"
+rnc:production:annotationAttribute/1	rnc	Section 2	name "=" literal
+rnc:production:annotationElement/1	rnc	Section 2	name "[" annotationAttribute* (annotationElement | literal)* "]"
+rnc:production:followAnnotation/1	rnc	Section 2	">>" annotationElement
+xml:production:document	xml	[1]	document ::= prolog element Misc*
+xml:production:Char	xml	[2]	Char ::= #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
+xml:production:S	xml	[3]	S ::= (#x20 | #x9 | #xD | #xA)+
+xml:production:NameStartChar	xml	[4]	NameStartChar ::= ":" | [A-Z] | "_" | [a-z] | [#xC0-#xD6] | [#xD8-#xF6] | [#xF8-#x2FF] | [#x370-#x37D] | [#x37F-#x1FFF] | [#x200C-#x200D] | [#x2070-#x218F] | [#x2C00-#x2FEF] | [#x3001-#xD7FF] | [#xF900-#xFDCF] | [#xFDF0-#xFFFD] | [#x10000-#xEFFFF]
+xml:production:NameChar	xml	[4a]	NameChar ::= NameStartChar | "-" | "." | [0-9] | #xB7 | [#x0300-#x036F] | [#x203F-#x2040]
+xml:production:Name	xml	[5]	Name ::= NameStartChar (NameChar)*
+xml:production:Names	xml	[6]	Names ::= Name (#x20 Name)*
+xml:production:Nmtoken	xml	[7]	Nmtoken ::= (NameChar)+
+xml:production:Nmtokens	xml	[8]	Nmtokens ::= Nmtoken (#x20 Nmtoken)*
+xml:production:EntityValue	xml	[9]	EntityValue ::= '"' ([^%&"] | PEReference
+xml:production:AttValue	xml	[10]	AttValue ::= '"' ([^<&"] | Reference)*
+xml:production:SystemLiteral	xml	[11]	SystemLiteral ::= ('"' [^"]* '"') | ("'" [^']* "'")
+xml:production:PubidLiteral	xml	[12]	PubidLiteral ::= '"' PubidChar* '"'
+xml:production:PubidChar	xml	[13]	PubidChar ::= #x20 | #xD | #xA | [a-zA-Z0-9] | [-'()+,./:=?;!*#@$_%]
+xml:production:CharData	xml	[14]	CharData ::= [^<&]* - ([^<&]* ']]>' [^<&]*)
+xml:production:Comment	xml	[15]	Comment ::= '<!--' ((Char - '-') | ('-'
+xml:production:PI	xml	[16]	PI ::= '<?' PITarget (S
+xml:production:PITarget	xml	[17]	PITarget ::= Name - (('X' | 'x') ('M' |
+xml:production:CDSect	xml	[18]	CDSect ::= CDStart CData CDEnd
+xml:production:CDStart	xml	[19]	CDStart ::= '<![CDATA['
+xml:production:CData	xml	[20]	CData ::= (Char* - (Char*
+xml:production:CDEnd	xml	[21]	CDEnd ::= ']]>'
+xml:production:prolog	xml	[22]	prolog ::= XMLDecl? Misc*
+xml:production:XMLDecl	xml	[23]	XMLDecl ::= '<?xml' VersionInfo EncodingDecl? SDDecl? S? '?>'
+xml:production:VersionInfo	xml	[24]	VersionInfo ::= S 'version' Eq
+xml:production:Eq	xml	[25]	Eq ::= S? '=' S?
+xml:production:VersionNum	xml	[26]	VersionNum ::= '1.' [0-9]+
+xml:production:Misc	xml	[27]	Misc ::= Comment | PI
+xml:production:doctypedecl	xml	[28]	doctypedecl ::= '<!DOCTYPE' S Name
+xml:production:DeclSep	xml	[28a]	DeclSep ::= PEReference | S
+xml:production:intSubset	xml	[28b]	intSubset ::= (markupdecl | DeclSep)*
+xml:production:markupdecl	xml	[29]	markupdecl ::= elementdecl | AttlistDecl | EntityDecl
+xml:production:extSubset	xml	[30]	extSubset ::= TextDecl? extSubsetDecl
+xml:production:extSubsetDecl	xml	[31]	extSubsetDecl ::= ( markupdecl | conditionalSect | DeclSep)*
+xml:production:SDDecl	xml	[32]	SDDecl ::= S 'standalone' Eq
+xml:production:element	xml	[39]	element ::= EmptyElemTag
+xml:production:STag	xml	[40]	STag ::= '<' Name (S Attribute)* S? '>'
+xml:production:Attribute	xml	[41]	Attribute ::= Name Eq AttValue
+xml:production:ETag	xml	[42]	ETag ::= '</' Name S?
+xml:production:content	xml	[43]	content ::= CharData? ((element
+xml:production:EmptyElemTag	xml	[44]	EmptyElemTag ::= '<' Name (S Attribute)* S? '/>'
+xml:production:elementdecl	xml	[45]	elementdecl ::= '<!ELEMENT' S Name S contentspec S?
+xml:production:contentspec	xml	[46]	contentspec ::= 'EMPTY' | 'ANY' | Mixed
+xml:production:children	xml	[47]	children ::= (choice | seq)
+xml:production:cp	xml	[48]	cp ::= (Name | choice
+xml:production:choice	xml	[49]	choice ::= '(' S? cp ( S? '|' S? cp )+ S? ')'
+xml:production:seq	xml	[50]	seq ::= '(' S? cp ( S? ',' S? cp )* S? ')'
+xml:production:Mixed	xml	[51]	Mixed ::= '(' S? '#PCDATA' (S?
+xml:production:AttlistDecl	xml	[52]	AttlistDecl ::= '<!ATTLIST' S Name AttDef* S? '>'
+xml:production:AttDef	xml	[53]	AttDef ::= S Name S AttType S DefaultDecl
+xml:production:AttType	xml	[54]	AttType ::= StringType | TokenizedType
+xml:production:StringType	xml	[55]	StringType ::= 'CDATA'
+xml:production:TokenizedType	xml	[56]	TokenizedType ::= 'ID'
+xml:production:EnumeratedType	xml	[57]	EnumeratedType ::= NotationType
+xml:production:NotationType	xml	[58]	NotationType ::= 'NOTATION' S '(' S? Name (S? '|' S? Name)* S? ')'
+xml:production:Enumeration	xml	[59]	Enumeration ::= '(' S? Nmtoken
+xml:production:DefaultDecl	xml	[60]	DefaultDecl ::= '#REQUIRED' | '#IMPLIED'
+xml:production:conditionalSect	xml	[61]	conditionalSect ::= includeSect | ignoreSect
+xml:production:includeSect	xml	[62]	includeSect ::= '<![' S? 'INCLUDE' S? '[' extSubsetDecl
+xml:production:ignoreSect	xml	[63]	ignoreSect ::= '<![' S? 'IGNORE' S? '[' ignoreSectContents*
+xml:production:ignoreSectContents	xml	[64]	ignoreSectContents ::= Ignore ('<![' ignoreSectContents ']]>' Ignore)*
+xml:production:Ignore	xml	[65]	Ignore ::= Char* - (Char*
+xml:production:CharRef	xml	[66]	CharRef ::= '&#' [0-9]+ ';'
+xml:production:Reference	xml	[67]	Reference ::= EntityRef | CharRef
+xml:production:EntityRef	xml	[68]	EntityRef ::= '&' Name ';'
+xml:production:PEReference	xml	[69]	PEReference ::= '%' Name ';'
+xml:production:EntityDecl	xml	[70]	EntityDecl ::= GEDecl | PEDecl
+xml:production:GEDecl	xml	[71]	GEDecl ::= '<!ENTITY' S Name S EntityDef S?
+xml:production:PEDecl	xml	[72]	PEDecl ::= '<!ENTITY' S '%' S Name S PEDef S? '>'
+xml:production:EntityDef	xml	[73]	EntityDef ::= EntityValue | (ExternalID NDataDecl?)
+xml:production:PEDef	xml	[74]	PEDef ::= EntityValue | ExternalID
+xml:production:ExternalID	xml	[75]	ExternalID ::= 'SYSTEM' S SystemLiteral
+xml:production:NDataDecl	xml	[76]	NDataDecl ::= S 'NDATA' S Name
+xml:production:TextDecl	xml	[77]	TextDecl ::= '<?xml' VersionInfo? EncodingDecl S? '?>'
+xml:production:extParsedEnt	xml	[78]	extParsedEnt ::= TextDecl? content
+xml:production:EncodingDecl	xml	[80]	EncodingDecl ::= S 'encoding' Eq
+xml:production:EncName	xml	[81]	EncName ::= [A-Za-z] ([A-Za-z0-9._] | '-')*
+xml:production:NotationDecl	xml	[82]	NotationDecl ::= '<!NOTATION' S Name S (ExternalID | PublicID) S? '>'
+xml:production:PublicID	xml	[83]	PublicID ::= 'PUBLIC' S PubidLiteral
+xml:production:Letter	xml	[84]	Letter ::= BaseChar | Ideographic
+xml:production:BaseChar	xml	[85]	BaseChar ::= [#x0041-#x005A] | [#x0061-#x007A] | [#x00C0-#x00D6]
+xml:production:Ideographic	xml	[86]	Ideographic ::= [#x4E00-#x9FA5] | #x3007 | [#x3021-#x3029]
+xml:production:CombiningChar	xml	[87]	CombiningChar ::= [#x0300-#x0345] | [#x0360-#x0361] | [#x0483-#x0486]
+xml:production:Digit	xml	[88]	Digit ::= [#x0030-#x0039] | [#x0660-#x0669] | [#x06F0-#x06F9]
+xml:production:Extender	xml	[89]	Extender ::= #x00B7 | #x02D0 | #x02D1 | #x0387 | #x0640
+xmlns:production:NSAttName	xmlns	[1]	NSAttName ::= PrefixedAttName
+xmlns:production:PrefixedAttName	xmlns	[2]	PrefixedAttName ::= 'xmlns:' NCName
+xmlns:production:DefaultAttName	xmlns	[3]	DefaultAttName ::= 'xmlns'
+xmlns:production:NCName	xmlns	[4]	NCName ::= Name - (Char* ':' Char*)
+xmlns:production:QName	xmlns	[7]	QName ::= PrefixedName
+xmlns:production:PrefixedName	xmlns	[8]	PrefixedName ::= 
+xmlns:production:UnprefixedName	xmlns	[9]	UnprefixedName ::= 
+xmlns:production:Prefix	xmlns	[10]	Prefix ::= NCName
+xmlns:production:LocalPart	xmlns	[11]	LocalPart ::= NCName
+xmlns:production:STag	xmlns	[12]	STag ::= '<' QName
+xmlns:production:ETag	xmlns	[13]	ETag ::= '</' QName
+xmlns:production:EmptyElemTag	xmlns	[14]	EmptyElemTag ::= '<' QName
+xmlns:production:Attribute	xmlns	[15]	Attribute ::= NSAttName
+xmlns:production:doctypedecl	xmlns	[16]	doctypedecl ::= '<!DOCTYPE' S
+xmlns:production:elementdecl	xmlns	[17]	elementdecl ::= '<!ELEMENT' S
+xmlns:production:cp	xmlns	[18]	cp ::= (QName
+xmlns:production:Mixed	xmlns	[19]	Mixed ::= '(' S?
+xmlns:production:AttlistDecl	xmlns	[20]	AttlistDecl ::= '<!ATTLIST' S
+xmlns:production:AttDef	xmlns	[21]	AttDef ::= S
+xmlns:production:NCNameChar	xmlns	[5]	NCNameChar ::= NameChar
+xmlns:production:NCNameStartChar	xmlns	[6]	NCNameStartChar ::= NCName - ( Char Char Char* )
+xsd:instance:xsi:type	xsd	Part 1 2.7.1	attribute xsi:type
+xsd:instance:xsi:nil	xsd	Part 1 2.7.2	attribute xsi:nil
+xsd:instance:xsi:schemaLocation	xsd	Part 1 2.7.3	attribute xsi:schemaLocation
+xsd:instance:xsi:noNamespaceSchemaLocation	xsd	Part 1 2.7.3	attribute xsi:noNamespaceSchemaLocation
+xsd:representation-constraint:Attribute Declaration Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Attribute Declaration Representation OK
+xsd:validation-rule:Attribute Locally Valid	xsd	Validation Rule	Validation Rule: Attribute Locally Valid
+xsd:validation-rule:Schema-Validity Assessment (Attribute)	xsd	Validation Rule	Validation Rule: Schema-Validity Assessment (Attribute)
+xsd:infoset-contribution:Assessment Outcome (Attribute)	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Assessment Outcome (Attribute)
+xsd:infoset-contribution:Validation Failure (Attribute)	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Validation Failure (Attribute)
+xsd:infoset-contribution:Attribute Declaration	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Attribute Declaration
+xsd:infoset-contribution:Attribute Validated by Type	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Attribute Validated by Type
+xsd:component-constraint:Attribute Declaration Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Attribute Declaration Properties Correct
+xsd:component-constraint:Simple Default Valid	xsd	Schema Component Constraint	Schema Component Constraint: Simple Default Valid
+xsd:component-constraint:xmlns Not Allowed	xsd	Schema Component Constraint	Schema Component Constraint: xmlns Not Allowed
+xsd:component-constraint:xsi: Not Allowed	xsd	Schema Component Constraint	Schema Component Constraint: xsi: Not Allowed
+xsd:representation-constraint:Element Declaration Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Element Declaration Representation OK
+xsd:validation-rule:Element Locally Valid (Element)	xsd	Validation Rule	Validation Rule: Element Locally Valid (Element)
+xsd:validation-rule:Element Locally Valid (Type)	xsd	Validation Rule	Validation Rule: Element Locally Valid (Type)
+xsd:validation-rule:Validation Root Valid (ID/IDREF)	xsd	Validation Rule	Validation Rule: Validation Root Valid (ID/IDREF)
+xsd:validation-rule:Schema-Validity Assessment (Element)	xsd	Validation Rule	Validation Rule: Schema-Validity Assessment (Element)
+xsd:infoset-contribution:Assessment Outcome (Element)	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Assessment Outcome (Element)
+xsd:infoset-contribution:Validation Failure (Element)	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Validation Failure (Element)
+xsd:infoset-contribution:Element Declaration	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Element Declaration
+xsd:infoset-contribution:Element Validated by Type	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Element Validated by Type
+xsd:infoset-contribution:Element Default Value	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Element Default Value
+xsd:infoset-contribution:Inherited Attributes	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Inherited Attributes
+xsd:component-constraint:Element Declaration Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Element Declaration Properties Correct
+xsd:component-constraint:Element Default Valid (Immediate)	xsd	Schema Component Constraint	Schema Component Constraint: Element Default Valid (Immediate)
+xsd:component-constraint:Substitution Group OK (Transitive)	xsd	Schema Component Constraint	Schema Component Constraint: Substitution Group OK (Transitive)
+xsd:representation-constraint:Complex Type Definition Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Complex Type Definition Representation OK
+xsd:validation-rule:Element Locally Valid (Complex Type)	xsd	Validation Rule	Validation Rule: Element Locally Valid (Complex Type)
+xsd:validation-rule:Element Sequence Locally Valid (Complex Content)	xsd	Validation Rule	Validation Rule: Element Sequence Locally Valid (Complex Content)
+xsd:infoset-contribution:Attribute Default Value	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Attribute Default Value
+xsd:infoset-contribution:Match Information	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Match Information
+xsd:component-constraint:Complex Type Definition Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Complex Type Definition Properties Correct
+xsd:component-constraint:Derivation Valid (Extension)	xsd	Schema Component Constraint	Schema Component Constraint: Derivation Valid (Extension)
+xsd:component-constraint:Derivation Valid (Restriction, Complex)	xsd	Schema Component Constraint	Schema Component Constraint: Derivation Valid (Restriction, Complex)
+xsd:component-constraint:Content type restricts (Complex Content)	xsd	Schema Component Constraint	Schema Component Constraint: Content type restricts (Complex Content)
+xsd:component-constraint:Type Derivation OK (Complex)	xsd	Schema Component Constraint	Schema Component Constraint: Type Derivation OK (Complex)
+xsd:validation-rule:Attribute Locally Valid (Use)	xsd	Validation Rule	Validation Rule: Attribute Locally Valid (Use)
+xsd:component-constraint:Attribute Use Correct	xsd	Schema Component Constraint	Schema Component Constraint: Attribute Use Correct
+xsd:representation-constraint:Attribute Group Definition Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Attribute Group Definition Representation OK
+xsd:component-constraint:Attribute Group Definition Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Attribute Group Definition Properties Correct
+xsd:component-constraint:Model Group Definition Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Model Group Definition Properties Correct
+xsd:validation-rule:Element Sequence Valid	xsd	Validation Rule	Validation Rule: Element Sequence Valid
+xsd:component-constraint:Model Group Correct	xsd	Schema Component Constraint	Schema Component Constraint: Model Group Correct
+xsd:component-constraint:All Group Limited	xsd	Schema Component Constraint	Schema Component Constraint: All Group Limited
+xsd:component-constraint:Element Declarations Consistent	xsd	Schema Component Constraint	Schema Component Constraint: Element Declarations Consistent
+xsd:component-constraint:Unique Particle Attribution	xsd	Schema Component Constraint	Schema Component Constraint: Unique Particle Attribution
+xsd:component-constraint:Effective Total Range (all and sequence)	xsd	Schema Component Constraint	Schema Component Constraint: Effective Total Range (all and sequence)
+xsd:component-constraint:Effective Total Range (choice)	xsd	Schema Component Constraint	Schema Component Constraint: Effective Total Range (choice)
+xsd:validation-rule:Element Sequence Locally Valid (Particle)	xsd	Validation Rule	Validation Rule: Element Sequence Locally Valid (Particle)
+xsd:validation-rule:Element Sequence Accepted (Particle)	xsd	Validation Rule	Validation Rule: Element Sequence Accepted (Particle)
+xsd:component-constraint:Particle Correct	xsd	Schema Component Constraint	Schema Component Constraint: Particle Correct
+xsd:component-constraint:Particle Valid (Extension)	xsd	Schema Component Constraint	Schema Component Constraint: Particle Valid (Extension)
+xsd:component-constraint:Particle Emptiable	xsd	Schema Component Constraint	Schema Component Constraint: Particle Emptiable
+xsd:representation-constraint:Wildcard Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Wildcard Representation OK
+xsd:validation-rule:Item Valid (Wildcard)	xsd	Validation Rule	Validation Rule: Item Valid (Wildcard)
+xsd:validation-rule:Wildcard allows Expanded Name	xsd	Validation Rule	Validation Rule: Wildcard allows Expanded Name
+xsd:validation-rule:Wildcard allows Namespace Name	xsd	Validation Rule	Validation Rule: Wildcard allows Namespace Name
+xsd:component-constraint:Wildcard Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Wildcard Properties Correct
+xsd:component-constraint:Wildcard Subset	xsd	Schema Component Constraint	Schema Component Constraint: Wildcard Subset
+xsd:component-constraint:Attribute Wildcard Union	xsd	Schema Component Constraint	Schema Component Constraint: Attribute Wildcard Union
+xsd:component-constraint:Attribute Wildcard Intersection	xsd	Schema Component Constraint	Schema Component Constraint: Attribute Wildcard Intersection
+xsd:representation-constraint:Identity-constraint Definition Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Identity-constraint Definition Representation OK
+xsd:validation-rule:Identity-constraint Satisfied	xsd	Validation Rule	Validation Rule: Identity-constraint Satisfied
+xsd:infoset-contribution:Identity-constraint Table	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Identity-constraint Table
+xsd:component-constraint:Identity-constraint Definition Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Identity-constraint Definition Properties Correct
+xsd:component-constraint:Selector Value OK	xsd	Schema Component Constraint	Schema Component Constraint: Selector Value OK
+xsd:component-constraint:Fields Value OK	xsd	Schema Component Constraint	Schema Component Constraint: Fields Value OK
+xsd:representation-constraint:Type	xsd	Schema Representation Constraint	Schema Representation Constraint: Type
+xsd:component-constraint:Type Alternative Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Type Alternative Properties Correct
+xsd:validation-rule:Assertion Satisfied	xsd	Validation Rule	Validation Rule: Assertion Satisfied
+xsd:validation-rule:XPath Evaluation	xsd	Validation Rule	Validation Rule: XPath Evaluation
+xsd:component-constraint:Assertion Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Assertion Properties Correct
+xsd:component-constraint:XPath Valid	xsd	Schema Component Constraint	Schema Component Constraint: XPath Valid
+xsd:infoset-contribution:Validated with Notation	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Validated with Notation
+xsd:component-constraint:Notation Declaration Correct	xsd	Schema Component Constraint	Schema Component Constraint: Notation Declaration Correct
+xsd:component-constraint:Annotation Correct	xsd	Schema Component Constraint	Schema Component Constraint: Annotation Correct
+xsd:representation-constraint:Simple Type Definition Representation OK	xsd	Schema Representation Constraint	Schema Representation Constraint: Simple Type Definition Representation OK
+xsd:validation-rule:String Valid	xsd	Validation Rule	Validation Rule: String Valid
+xsd:component-constraint:Simple Type Definition Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Simple Type Definition Properties Correct
+xsd:component-constraint:Derivation Valid (Restriction, Simple)	xsd	Schema Component Constraint	Schema Component Constraint: Derivation Valid (Restriction, Simple)
+xsd:component-constraint:Type Derivation OK (Simple)	xsd	Schema Component Constraint	Schema Component Constraint: Type Derivation OK (Simple)
+xsd:component-constraint:Simple Type Restriction (Facets)	xsd	Schema Component Constraint	Schema Component Constraint: Simple Type Restriction (Facets)
+xsd:infoset-contribution:Schema Information	xsd	Schema Information Set Contribution	Schema Information Set Contribution: Schema Information
+xsd:infoset-contribution:ID/IDREF Table	xsd	Schema Information Set Contribution	Schema Information Set Contribution: ID/IDREF Table
+xsd:component-constraint:Schema Properties Correct	xsd	Schema Component Constraint	Schema Component Constraint: Schema Properties Correct
+xsd:representation-constraint:QName resolution (Schema Document)	xsd	Schema Representation Constraint	Schema Representation Constraint: QName resolution (Schema Document)
+xsd:validation-rule:QName resolution (Instance)	xsd	Validation Rule	Validation Rule: QName resolution (Instance)
+xsd:representation-constraint:Conditional Inclusion Constraints	xsd	Schema Representation Constraint	Schema Representation Constraint: Conditional Inclusion Constraints
+xsd:representation-constraint:Inclusion Constraints and Semantics	xsd	Schema Representation Constraint	Schema Representation Constraint: Inclusion Constraints and Semantics
+xsd:representation-constraint:Redefinition Constraints and Semantics	xsd	Schema Representation Constraint	Schema Representation Constraint: Redefinition Constraints and Semantics
+xsd:representation-constraint:Individual Component Redefinition	xsd	Schema Representation Constraint	Schema Representation Constraint: Individual Component Redefinition
+xsd:representation-constraint:Override Constraints and Semantics	xsd	Schema Representation Constraint	Schema Representation Constraint: Override Constraints and Semantics
+xsd:representation-constraint:Import Constraints and Semantics	xsd	Schema Representation Constraint	Schema Representation Constraint: Import Constraints and Semantics
+xsd:component-constraint:enumeration facet value required for NOTATION	xsd	Schema Component Constraint	Schema Component Constraint: enumeration facet value required for NOTATION
+xsd:representation-constraint:itemType attribute or simpleType child	xsd	Schema Representation Constraint	Schema Representation Constraint: itemType attribute or simpleType child
+xsd:representation-constraint:base attribute or simpleType child	xsd	Schema Representation Constraint	Schema Representation Constraint: base attribute or simpleType child
+xsd:representation-constraint:memberTypes attribute or simpleType children	xsd	Schema Representation Constraint	Schema Representation Constraint: memberTypes attribute or simpleType children
+xsd:validation-rule:Facet Valid	xsd	Validation Rule	Validation Rule: Facet Valid
+xsd:validation-rule:Datatype Valid	xsd	Validation Rule	Validation Rule: Datatype Valid
+xsd:component-constraint:Applicable Facets	xsd	Schema Component Constraint	Schema Component Constraint: Applicable Facets
+xsd:validation-rule:Length Valid	xsd	Validation Rule	Validation Rule: Length Valid
+xsd:component-constraint:length and minLength or maxLength	xsd	Schema Component Constraint	Schema Component Constraint: length and minLength or maxLength
+xsd:component-constraint:length valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: length valid restriction
+xsd:validation-rule:minLength Valid	xsd	Validation Rule	Validation Rule: minLength Valid
+xsd:component-constraint:minLength <= maxLength	xsd	Schema Component Constraint	Schema Component Constraint: minLength <= maxLength
+xsd:component-constraint:minLength valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: minLength valid restriction
+xsd:validation-rule:maxLength Valid	xsd	Validation Rule	Validation Rule: maxLength Valid
+xsd:component-constraint:maxLength valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: maxLength valid restriction
+xsd:representation-constraint:Pattern value	xsd	Schema Representation Constraint	Schema Representation Constraint: Pattern value
+xsd:validation-rule:pattern valid	xsd	Validation Rule	Validation Rule: pattern valid
+xsd:component-constraint:Valid restriction of pattern	xsd	Schema Component Constraint	Schema Component Constraint: Valid restriction of pattern
+xsd:representation-constraint:Enumeration value	xsd	Schema Representation Constraint	Schema Representation Constraint: Enumeration value
+xsd:validation-rule:enumeration valid	xsd	Validation Rule	Validation Rule: enumeration valid
+xsd:component-constraint:enumeration valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: enumeration valid restriction
+xsd:component-constraint:whiteSpace valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: whiteSpace valid restriction
+xsd:validation-rule:maxInclusive Valid	xsd	Validation Rule	Validation Rule: maxInclusive Valid
+xsd:component-constraint:minInclusive <= maxInclusive	xsd	Schema Component Constraint	Schema Component Constraint: minInclusive <= maxInclusive
+xsd:component-constraint:maxInclusive valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: maxInclusive valid restriction
+xsd:validation-rule:maxExclusive Valid	xsd	Validation Rule	Validation Rule: maxExclusive Valid
+xsd:component-constraint:maxInclusive and maxExclusive	xsd	Schema Component Constraint	Schema Component Constraint: maxInclusive and maxExclusive
+xsd:component-constraint:minExclusive <= maxExclusive	xsd	Schema Component Constraint	Schema Component Constraint: minExclusive <= maxExclusive
+xsd:component-constraint:maxExclusive valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: maxExclusive valid restriction
+xsd:validation-rule:minExclusive Valid	xsd	Validation Rule	Validation Rule: minExclusive Valid
+xsd:component-constraint:minInclusive and minExclusive	xsd	Schema Component Constraint	Schema Component Constraint: minInclusive and minExclusive
+xsd:component-constraint:minExclusive < maxInclusive	xsd	Schema Component Constraint	Schema Component Constraint: minExclusive < maxInclusive
+xsd:component-constraint:minExclusive valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: minExclusive valid restriction
+xsd:validation-rule:minInclusive Valid	xsd	Validation Rule	Validation Rule: minInclusive Valid
+xsd:component-constraint:minInclusive < maxExclusive	xsd	Schema Component Constraint	Schema Component Constraint: minInclusive < maxExclusive
+xsd:component-constraint:minInclusive valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: minInclusive valid restriction
+xsd:validation-rule:totalDigits Valid	xsd	Validation Rule	Validation Rule: totalDigits Valid
+xsd:component-constraint:totalDigits valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: totalDigits valid restriction
+xsd:validation-rule:fractionDigits Valid	xsd	Validation Rule	Validation Rule: fractionDigits Valid
+xsd:component-constraint:fractionDigits less than or equal to totalDigits	xsd	Schema Component Constraint	Schema Component Constraint: fractionDigits less than or equal to totalDigits
+xsd:component-constraint:fractionDigits valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: fractionDigits valid restriction
+xsd:validation-rule:Assertions Valid	xsd	Validation Rule	Validation Rule: Assertions Valid
+xsd:component-constraint:Valid restriction of assertions	xsd	Schema Component Constraint	Schema Component Constraint: Valid restriction of assertions
+xsd:validation-rule:explicitOffset Valid	xsd	Validation Rule	Validation Rule: explicitOffset Valid
+xsd:component-constraint:timezone valid restriction	xsd	Schema Component Constraint	Schema Component Constraint: timezone valid restriction
+rng:restriction:Constraints	rng	4.16	section 4.16 Constraints
+rng:restriction:attribute pattern	rng	7.1.1	section 7.1.1 attribute pattern
+rng:restriction:oneOrMore pattern	rng	7.1.2	section 7.1.2 oneOrMore pattern
+rng:restriction:list pattern	rng	7.1.3	section 7.1.3 list pattern
+rng:restriction:except in data pattern	rng	7.1.4	section 7.1.4 except in data pattern
+rng:restriction:start element	rng	7.1.5	section 7.1.5 start element
+rng:restriction:String sequences	rng	7.2	section 7.2 String sequences
+rng:restriction:Restrictions on attributes	rng	7.3	section 7.3 Restrictions on attributes
+rng:restriction:Restrictions on interleave	rng	7.4	section 7.4 Restrictions on interleave
+xml:vc:Root Element Type	xml	Validity constraint	Validity constraint: Root Element Type
+xml:vc:Proper Declaration/PE Nesting	xml	Validity constraint	Validity constraint: Proper Declaration/PE Nesting
+xml:wfc:PEs in Internal Subset	xml	Well-formedness constraint	Well-formedness constraint: PEs in Internal Subset
+xml:wfc:External Subset	xml	Well-formedness constraint	Well-formedness constraint: External Subset
+xml:wfc:PE Between Declarations	xml	Well-formedness constraint	Well-formedness constraint: PE Between Declarations
+xml:vc:Standalone Document Declaration	xml	Validity constraint	Validity constraint: Standalone Document Declaration
+xml:wfc:Element Type Match	xml	Well-formedness constraint	Well-formedness constraint: Element Type Match
+xml:vc:Element Valid	xml	Validity constraint	Validity constraint: Element Valid
+xml:wfc:Unique Att Spec	xml	Well-formedness constraint	Well-formedness constraint: Unique Att Spec
+xml:vc:Attribute Value Type	xml	Validity constraint	Validity constraint: Attribute Value Type
+xml:wfc:No External Entity References	xml	Well-formedness constraint	Well-formedness constraint: No External Entity References
+xml:wfc:No < in Attribute Values	xml	Well-formedness constraint	Well-formedness constraint: No < in Attribute Values
+xml:vc:Unique Element Type Declaration	xml	Validity constraint	Validity constraint: Unique Element Type Declaration
+xml:vc:Proper Group/PE Nesting	xml	Validity constraint	Validity constraint: Proper Group/PE Nesting
+xml:vc:No Duplicate Types	xml	Validity constraint	Validity constraint: No Duplicate Types
+xml:vc:ID	xml	Validity constraint	Validity constraint: ID
+xml:vc:One ID per Element Type	xml	Validity constraint	Validity constraint: One ID per Element Type
+xml:vc:ID Attribute Default	xml	Validity constraint	Validity constraint: ID Attribute Default
+xml:vc:IDREF	xml	Validity constraint	Validity constraint: IDREF
+xml:vc:Entity Name	xml	Validity constraint	Validity constraint: Entity Name
+xml:vc:Name Token	xml	Validity constraint	Validity constraint: Name Token
+xml:vc:Notation Attributes	xml	Validity constraint	Validity constraint: Notation Attributes
+xml:vc:One Notation Per Element Type	xml	Validity constraint	Validity constraint: One Notation Per Element Type
+xml:vc:No Notation on Empty Element	xml	Validity constraint	Validity constraint: No Notation on Empty Element
+xml:vc:No Duplicate Tokens	xml	Validity constraint	Validity constraint: No Duplicate Tokens
+xml:vc:Enumeration	xml	Validity constraint	Validity constraint: Enumeration
+xml:vc:Required Attribute	xml	Validity constraint	Validity constraint: Required Attribute
+xml:vc:Attribute Default Value Syntactically Correct	xml	Validity constraint	Validity constraint: Attribute Default Value Syntactically Correct
+xml:vc:Fixed Attribute Default	xml	Validity constraint	Validity constraint: Fixed Attribute Default
+xml:vc:Proper Conditional Section/PE Nesting	xml	Validity constraint	Validity constraint: Proper Conditional Section/PE Nesting
+xml:wfc:Legal Character	xml	Well-formedness constraint	Well-formedness constraint: Legal Character
+xml:wfc:Entity Declared	xml	Well-formedness constraint	Well-formedness constraint: Entity Declared
+xml:vc:Entity Declared	xml	Validity constraint	Validity constraint: Entity Declared
+xml:wfc:Parsed Entity	xml	Well-formedness constraint	Well-formedness constraint: Parsed Entity
+xml:wfc:No Recursion	xml	Well-formedness constraint	Well-formedness constraint: No Recursion
+xml:wfc:In DTD	xml	Well-formedness constraint	Well-formedness constraint: In DTD
+xml:vc:Notation Declared	xml	Validity constraint	Validity constraint: Notation Declared
+xml:vc:Unique Notation Name	xml	Validity constraint	Validity constraint: Unique Notation Name
+xmlns:nsc:Reserved Prefixes and Namespace Names	xmlns	Namespace constraint	Namespace constraint: Reserved Prefixes and Namespace Names
+xmlns:nsc:Prefix Declared	xmlns	Namespace constraint	Namespace constraint: Prefix Declared
+xmlns:nsc:No Prefix Undeclaring	xmlns	Namespace constraint	Namespace constraint: No Prefix Undeclaring
+xmlns:nsc:Attributes Unique	xmlns	Namespace constraint	Namespace constraint: Attributes Unique

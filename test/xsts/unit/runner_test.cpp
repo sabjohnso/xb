@@ -7,8 +7,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <rapidcheck.h>
 
+#include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <string>
 #include <variant>
 #include <vector>
@@ -232,6 +236,157 @@ TEST_CASE("An instance test without a document is not checked",
   REQUIRE(report.results.size() == 2);
   CHECK(report.results[1].actual == verdict::not_checked);
   CHECK(report.results[1].detail == "the test names no instance document");
+}
+
+TEST_CASE("The report does not depend on the number of jobs",
+          "[xsts][runner]") {
+  CHECK(rc::check([] {
+    const auto r = *gen_random_set();
+    const auto jobs = *rc::gen::inRange<std::size_t>(2, 9);
+    const fake_processor serial_proc(r.verdicts);
+    const fake_processor parallel_proc(r.verdicts);
+    const auto serial = run_test_set(r.set, "s", config, serial_proc, 1);
+    const auto parallel = run_test_set(r.set, "s", config, parallel_proc, jobs);
+    RC_ASSERT(serial.results.size() == parallel.results.size());
+    for (std::size_t i = 0; i < serial.results.size(); ++i) {
+      RC_ASSERT(serial.results[i].id == parallel.results[i].id);
+      RC_ASSERT(serial.results[i].actual == parallel.results[i].actual);
+      RC_ASSERT(serial.results[i].detail == parallel.results[i].detail);
+    }
+    RC_ASSERT(serial.skipped.size() == parallel.skipped.size());
+    for (std::size_t i = 0; i < serial.skipped.size(); ++i) {
+      RC_ASSERT(serial.skipped[i].id == parallel.skipped[i].id);
+      RC_ASSERT(serial.skipped[i].reason == parallel.skipped[i].reason);
+    }
+    // Each group loads the same number of times, in total.
+    RC_ASSERT(serial_proc.loads.size() == parallel_proc.loads.size());
+  }));
+}
+
+namespace {
+
+  void
+  require_same_report(const run_report& a, const run_report& b) {
+    RC_ASSERT(a.results.size() == b.results.size());
+    for (std::size_t i = 0; i < a.results.size(); ++i) {
+      RC_ASSERT(a.results[i].id == b.results[i].id);
+      RC_ASSERT(a.results[i].expected == b.results[i].expected);
+      RC_ASSERT(a.results[i].actual == b.results[i].actual);
+      RC_ASSERT(a.results[i].detail == b.results[i].detail);
+    }
+    RC_ASSERT(a.skipped.size() == b.skipped.size());
+    for (std::size_t i = 0; i < a.skipped.size(); ++i) {
+      RC_ASSERT(a.skipped[i].id == b.skipped[i].id);
+      RC_ASSERT(a.skipped[i].reason == b.skipped[i].reason);
+    }
+  }
+
+  // A processor whose load waits, with a time limit, until two loads are
+  // inside at the same time.
+  class meeting_processor final : public processor {
+  public:
+    load_outcome
+    load(const std::vector<fs::path>&) const override {
+      std::unique_lock<std::mutex> lock(mutex_);
+      ++inside_;
+      most_ = std::max(most_, inside_);
+      both_inside_.notify_all();
+      both_inside_.wait_for(lock, std::chrono::seconds(2),
+                            [&] { return inside_ == 2; });
+      --inside_;
+      return {{verdict::valid, ""}, nullptr};
+    }
+
+    int
+    most() const {
+      return most_;
+    }
+
+  private:
+    mutable std::mutex mutex_;
+    mutable std::condition_variable both_inside_;
+    mutable int inside_ = 0;
+    mutable int most_ = 0;
+  };
+
+} // namespace
+
+TEST_CASE("The report of several sets is the reports of the sets one after "
+          "the other, for each number of jobs",
+          "[xsts][runner][property]") {
+  CHECK(rc::check([] {
+    const auto first = *gen_random_set();
+    const auto second = *gen_random_set();
+    auto verdicts = first.verdicts;
+    for (const auto& [file, v] : second.verdicts)
+      verdicts[file] = v;
+    const auto jobs = *rc::gen::inRange<std::size_t>(1, 9);
+    const fake_processor together_proc(verdicts);
+    const fake_processor apart_proc(verdicts);
+    const auto together =
+        run_test_sets({{"a.testSet", first.set}, {"b.testSet", second.set}},
+                      config, together_proc, jobs);
+    auto apart = run_test_set(first.set, "a.testSet", config, apart_proc);
+    const auto rest = run_test_set(second.set, "b.testSet", config, apart_proc);
+    apart.results.insert(apart.results.end(), rest.results.begin(),
+                         rest.results.end());
+    apart.skipped.insert(apart.skipped.end(), rest.skipped.begin(),
+                         rest.skipped.end());
+    require_same_report(together, apart);
+    RC_ASSERT(together_proc.loads.size() == apart_proc.loads.size());
+  }));
+}
+
+TEST_CASE("Groups of two different sets run at the same time",
+          "[xsts][runner]") {
+  // Each set has one group.  A run of the sets one after the other never has
+  // two loads inside.
+  const auto set = [](const std::string& name) {
+    test_set s;
+    s.groups = {make_group(
+        name, make_test("s", test_kind::schema, name + ".xsd", "valid"), {})};
+    return s;
+  };
+  const meeting_processor proc;
+  const auto report = run_test_sets(
+      {{"a.testSet", set("a")}, {"b.testSet", set("b")}}, config, proc, 2);
+  CHECK(proc.most() == 2);
+  CHECK(report.results.size() == 2);
+}
+
+TEST_CASE("A set with two tests of the same id is an error before any test "
+          "runs, also in a later set",
+          "[xsts][runner]") {
+  test_set good;
+  good.groups = {
+      make_group("g", make_test("s", test_kind::schema, "a.xsd", "valid"), {})};
+  test_set bad;
+  bad.groups = {
+      make_group("a/b", std::nullopt,
+                 {make_test("c", test_kind::instance, "x.xml", "valid")}),
+      make_group("a", std::nullopt,
+                 {make_test("b/c", test_kind::instance, "y.xml", "valid")}),
+  };
+  const fake_processor proc({{"a.xsd", verdict::valid}});
+  CHECK_THROWS_AS(
+      run_test_sets({{"g.testSet", good}, {"b.testSet", bad}}, config, proc),
+      std::invalid_argument);
+  CHECK(proc.loads.empty());
+}
+
+TEST_CASE("Two sets with the same set id and the same test names are an "
+          "error",
+          "[xsts][runner]") {
+  test_set one;
+  one.groups = {
+      make_group("g", std::nullopt,
+                 {make_test("t", test_kind::instance, "x.xml", "valid")})};
+  const test_set two = one;
+  const fake_processor proc({{"x.xml", verdict::valid}});
+  CHECK_THROWS_AS(run_test_sets({{"same.testSet", one}, {"same.testSet", two}},
+                                config, proc),
+                  std::invalid_argument);
+  CHECK(proc.loads.empty());
 }
 
 TEST_CASE("Two tests with the same id are an error", "[xsts][runner]") {

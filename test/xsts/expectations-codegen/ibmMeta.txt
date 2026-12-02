@@ -1,0 +1,233 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+ibmMeta/allGroup.testSet#s3_3_6v04/s3_3_6v04i	invalid	untriaged: reading failed: integer: invalid character in '
+ibmMeta/assert.testSet#assert_004/assert_004_1	invalid	untriaged: generated.hpp:65:48: error: invalid operands to binary expression ('const xb::integer' and 'int')
+ibmMeta/assert.testSet#assert_004/assert_004_2	not_checked	untriaged: the schema did not load: generated.hpp:65:48: error: invalid operands to binary expression ('const xb::integer' and 'int')
+ibmMeta/assert.testSet#assert_006/assert_006_1	invalid	untriaged: generated.hpp:15:33: error: use of undeclared identifier 'any_type'
+ibmMeta/assert.testSet#assert_006/assert_006_2	not_checked	untriaged: the schema did not load: generated.hpp:15:33: error: use of undeclared identifier 'any_type'
+ibmMeta/assert.testSet#assert_008/assert_008_1	invalid	untriaged: generated.hpp:44:10: error: no viable conversion from returned value of type 'const country_type' (aka 'const optional<basic_string<char>>') to function return type 'bool'
+ibmMeta/assert.testSet#assert_008/assert_008_2	not_checked	untriaged: the schema did not load: generated.hpp:44:10: error: no viable conversion from returned value of type 'const country_type' (aka 'const optional<basic_string<char>>') to function return type 'bool'
+ibmMeta/assert.testSet#assert_010/assert_010_1	invalid	untriaged: generated.hpp:15:33: error: use of undeclared identifier 'any_type'
+ibmMeta/assert.testSet#assert_010/assert_010_2	not_checked	untriaged: the schema did not load: generated.hpp:15:33: error: use of undeclared identifier 'any_type'
+ibmMeta/assert.testSet#assert_016/assert_016_1	invalid	untriaged: generated.hpp:62:16: error: no member named 'a' in '(anonymous namespace)::a_type'
+ibmMeta/assert.testSet#assert_016/assert_016_2	not_checked	untriaged: the schema did not load: generated.hpp:62:16: error: no member named 'a' in '(anonymous namespace)::a_type'
+ibmMeta/assert.testSet#assert_019/assert_019_1	invalid	untriaged: The type alternative test '@id' of the element item is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/assert.testSet#assert_019/assert_019_2	not_checked	untriaged: the schema did not load: The type alternative test '@id' of the element item is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/assert.testSet#assert_020/assert_020_2	invalid	untriaged: reading failed: integer: invalid character in '
+ibmMeta/assert.testSet#assert_022/assert_022_2	invalid	untriaged: reading failed: integer: invalid character in '
+ibmMeta/assert.testSet#assert_029/assert_029_2	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/mixed/assertions/namespace/ns5_1.xml:1:1: /x/@{http://test1}a: Undeclared attribute {http://test1}a.
+ibmMeta/assert.testSet#assert_030/assert_030_1	invalid	untriaged: main.cpp:29:19: error: no matching function for call to 'format'
+ibmMeta/assert.testSet#assert_030/assert_030_2	not_checked	untriaged: the schema did not load: main.cpp:29:19: error: no matching function for call to 'format'
+ibmMeta/assert.testSet#assert_033/assert_033_1	invalid	untriaged: generated.hpp:42:12: error: no viable conversion from returned value of type 'xb::date' to function return type 'example_type' (aka 'variant<int, xb::date, xb::date>')
+ibmMeta/assert.testSet#assert_033/assert_033_2	not_checked	untriaged: the schema did not load: generated.hpp:42:12: error: no viable conversion from returned value of type 'xb::date' to function return type 'example_type' (aka 'variant<int, xb::date, xb::date>')
+ibmMeta/assert.testSet#assert_034/assert_034_1	invalid	untriaged: clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+ibmMeta/assert.testSet#assert_035/assert_035_1	invalid	untriaged: clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+ibmMeta/assert.testSet#assert_035/assert_035_2	not_checked	untriaged: the schema did not load: clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+ibmMeta/assertion.testSet#d4_3_15ii04/d4_3_15ii04s	invalid	untriaged: generated.hpp:70:20: error: no member named 'starts_with' in 'std::optional<std::basic_string<char>>'; did you mean to use '->' instead of '.'?
+ibmMeta/assertion.testSet#d4_3_15ii06/d4_3_15ii06s	invalid	untriaged: generated.hpp:15:37: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15ii08/d4_3_15ii08s	invalid	untriaged: generated.hpp:44:10: error: no viable conversion from returned value of type 'const attr_type' (aka 'const optional<basic_string<char>>') to function return type 'bool'
+ibmMeta/assertion.testSet#d4_3_15ii10/d4_3_15ii10s	invalid	untriaged: generated.hpp:15:41: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15ii18/d4_3_15ii18s	invalid	untriaged: generated.hpp:15:3: error: unknown type name 'any_simple_type'
+ibmMeta/assertion.testSet#d4_3_15ii19/d4_3_15ii19s	invalid	untriaged: generated.hpp:15:3: error: unknown type name 'any_atomic_type'
+ibmMeta/assertion.testSet#d4_3_15v04/d4_3_15v04i	not_checked	untriaged: the schema did not load: generated.hpp:70:20: error: no member named 'starts_with' in 'std::optional<std::basic_string<char>>'; did you mean to use '->' instead of '.'?
+ibmMeta/assertion.testSet#d4_3_15v04/d4_3_15v04s	invalid	untriaged: generated.hpp:70:20: error: no member named 'starts_with' in 'std::optional<std::basic_string<char>>'; did you mean to use '->' instead of '.'?
+ibmMeta/assertion.testSet#d4_3_15v06/d4_3_15v06i	not_checked	untriaged: the schema did not load: generated.hpp:15:37: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15v06/d4_3_15v06s	invalid	untriaged: generated.hpp:15:37: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15v08/d4_3_15v08i	not_checked	untriaged: the schema did not load: generated.hpp:44:10: error: no viable conversion from returned value of type 'const attr_type' (aka 'const optional<basic_string<char>>') to function return type 'bool'
+ibmMeta/assertion.testSet#d4_3_15v08/d4_3_15v08s	invalid	untriaged: generated.hpp:44:10: error: no viable conversion from returned value of type 'const attr_type' (aka 'const optional<basic_string<char>>') to function return type 'bool'
+ibmMeta/assertion.testSet#d4_3_15v10/d4_3_15v10i	not_checked	untriaged: the schema did not load: generated.hpp:15:41: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15v10/d4_3_15v10s	invalid	untriaged: generated.hpp:15:41: error: use of undeclared identifier 'any_type'
+ibmMeta/assertion.testSet#d4_3_15v14/d4_3_15v14i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/assertion.testSet#d4_3_15v15/d4_3_15v15i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/assertion.testSet#d4_3_15v18/d4_3_15v18i	not_checked	untriaged: the schema did not load: generated.hpp:15:3: error: unknown type name 'any_simple_type'
+ibmMeta/assertion.testSet#d4_3_15v18/d4_3_15v18s	invalid	untriaged: generated.hpp:15:3: error: unknown type name 'any_simple_type'
+ibmMeta/assertion.testSet#d4_3_15v19/d4_3_15v19i	not_checked	untriaged: the schema did not load: generated.hpp:15:3: error: unknown type name 'any_atomic_type'
+ibmMeta/assertion.testSet#d4_3_15v19/d4_3_15v19s	invalid	untriaged: generated.hpp:15:3: error: unknown type name 'any_atomic_type'
+ibmMeta/conditionalInclusion.testSet#s4_2_2ii01/s4_2_2ii01s	invalid	untriaged: schema_set: duplicate element 'a:root'
+ibmMeta/conditionalInclusion.testSet#s4_2_2v01/s4_2_2v01i	not_checked	untriaged: the schema did not load: schema_set: duplicate element 'a:root'
+ibmMeta/conditionalInclusion.testSet#s4_2_2v01/s4_2_2v01s	invalid	untriaged: schema_set: duplicate element 'a:root'
+ibmMeta/constraintsOnAttribute.testSet#s3_2_3v01/s3_2_3v01i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_2_3/s3_2_3v01.xml:5:2: /{http://www.schemaTest.org/schema11_S3_2_3}root/{http://www.schemaTest.org/schema11_S3_2_3}element1[1]/@
+ibmMeta/constraintsOnAttribute.testSet#s3_2_3v04/s3_2_3v04i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_2_3/s3_2_3v04.xml:5:2: /{http://www.schemaTest.org/schema11_S3_2_3}root/{http://www.schemaTest.org/schema11_S3_2_3}element1[1]: 
+ibmMeta/date.testSet#d3_3_10v01/d3_3_10v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_10_v01.hpp:55:16: error: invalid operands to binary expression ('const xb::date' and 'xb::date')
+ibmMeta/date.testSet#d3_3_10v01/d3_3_10v01s	invalid	untriaged: schema11_d3_3_10_v01.hpp:55:16: error: invalid operands to binary expression ('const xb::date' and 'xb::date')
+ibmMeta/dateTimeStamp.testSet#d3_4_28ii01/d3_4_28ii01s	invalid	untriaged: schema11_d3_4_28_ii01.hpp:130:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v01/d3_4_28v01i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v01.hpp:139:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v01/d3_4_28v01s	invalid	untriaged: schema11_d3_4_28_v01.hpp:139:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v02/d3_4_28v02i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v02.hpp:155:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v02/d3_4_28v02s	invalid	untriaged: schema11_d3_4_28_v02.hpp:155:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v03/d3_4_28v03i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v03.hpp:70:23: error: no matching function for call to 'format'
+ibmMeta/dateTimeStamp.testSet#d3_4_28v03/d3_4_28v03s	invalid	untriaged: schema11_d3_4_28_v03.hpp:70:23: error: no matching function for call to 'format'
+ibmMeta/dateTimeStamp.testSet#d3_4_28v06/d3_4_28v06i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v06.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v06/d3_4_28v06s	invalid	untriaged: schema11_d3_4_28_v06.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v07/d3_4_28v07i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v07.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v07/d3_4_28v07s	invalid	untriaged: schema11_d3_4_28_v07.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v08/d3_4_28v08i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v08.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v08/d3_4_28v08s	invalid	untriaged: schema11_d3_4_28_v08.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v09/d3_4_28v09i	not_checked	untriaged: the schema did not load: schema11_d3_4_28_v09.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dateTimeStamp.testSet#d3_4_28v09/d3_4_28v09s	invalid	untriaged: schema11_d3_4_28_v09.hpp:104:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+ibmMeta/dayTimeDuration.testSet#d3_4_27ii03/d3_4_27ii03s	invalid	untriaged: schema11_d3_4_27_ii03.hpp:55:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27ii04/d3_4_27ii04s	invalid	untriaged: schema11_d3_4_27_ii04.hpp:55:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27ii05/d3_4_27ii05s	invalid	untriaged: schema11_d3_4_27_ii05.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27ii07/d3_4_27ii07s	invalid	untriaged: schema11_d3_4_27_ii07.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v01/d3_4_27v01i	not_checked	untriaged: the schema did not load: schema11_d3_4_27_v01.hpp:120:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v01/d3_4_27v01s	invalid	untriaged: schema11_d3_4_27_v01.hpp:120:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v02/d3_4_27v02i	not_checked	untriaged: the schema did not load: schema11_d3_4_27_v02.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v02/d3_4_27v02s	invalid	untriaged: schema11_d3_4_27_v02.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v04/d3_4_27v04i	not_checked	untriaged: the schema did not load: schema11_d3_4_27_v04.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v04/d3_4_27v04s	invalid	untriaged: schema11_d3_4_27_v04.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v05/d3_4_27v05i	not_checked	untriaged: the schema did not load: schema11_d3_4_27_v05.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/dayTimeDuration.testSet#d3_4_27v05/d3_4_27v05s	invalid	untriaged: schema11_d3_4_27_v05.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii03/s3_4_2_4ii03s	invalid	untriaged: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii05/s3_4_2_4ii05s	invalid	untriaged: schema11_s3_4_2_4.hpp:17:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii06/s3_4_2_4ii06i	not_checked	untriaged: the schema did not load: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii06/s3_4_2_4ii06s	invalid	untriaged: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii07/s3_4_2_4ii07s	invalid	untriaged: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii08/s3_4_2_4ii08s	invalid	untriaged: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4ii10/s3_4_2_4ii10s	invalid	untriaged: schema11_s3_4_2_4.hpp:13:37: error: use of undeclared identifier 'any_type'
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4v01/s3_4_2_4v01i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_4_2_4/s3_4_2_4v01.xml:2:1: /{http://xstest-tns/schema11_S3_4_2_4}root/@{http://xstest-tns/schema11_S3_4_2_4}defaultAttr: Undecla
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4v03/s3_4_2_4v03i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_4_2_4/s3_4_2_4v03.xml:2:1: /{http://xstest-tns/schema11_S3_4_2_4}root/@{http://xstest-tns/schema11_S3_4_2_4}defaultAttr: Undecla
+ibmMeta/defaultAttributesApply.testSet#s3_4_2_4v13/s3_4_2_4v13i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_4_2_4/s3_4_2_4v13.xml:2:1: /{http://xstest-tns/schema11_S3_4_2_4}root/@{http://xstest-tns/schema11_S3_4_2_4}defaultAttr1: Undecl
+ibmMeta/defaultFixed.testSet#s2_7_2ii01/s2_7_2ii01s	invalid	untriaged: a.hpp:40:21: error: no matching function for call to 'format'
+ibmMeta/defaultFixed.testSet#s2_7_2v01/s2_7_2v01i	not_checked	untriaged: the schema did not load: a.hpp:40:21: error: no matching function for call to 'format'
+ibmMeta/defaultFixed.testSet#s2_7_2v01/s2_7_2v01s	invalid	untriaged: a.hpp:40:21: error: no matching function for call to 'format'
+ibmMeta/explicitTimezone.testSet#d4_3_16ii03/d4_3_16ii03s	invalid	untriaged: schema11_f4_3_16_ii03.hpp:69:21: error: no matching function for call to 'format'
+ibmMeta/explicitTimezone.testSet#d4_3_16v03/d4_3_16v03i	not_checked	untriaged: the schema did not load: schema11_f4_3_16_v03.hpp:69:21: error: no matching function for call to 'format'
+ibmMeta/explicitTimezone.testSet#d4_3_16v03/d4_3_16v03s	invalid	untriaged: schema11_f4_3_16_v03.hpp:69:21: error: no matching function for call to 'format'
+ibmMeta/gDay.testSet#d3_3_14v01/d3_3_14v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_14_v01.hpp:12:15: error: unknown type name 'g_day'
+ibmMeta/gDay.testSet#d3_3_14v01/d3_3_14v01s	invalid	untriaged: schema11_d3_3_14_v01.hpp:12:15: error: unknown type name 'g_day'
+ibmMeta/gMonthDay.testSet#d3_3_13v01/d3_3_13v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_13_v01.hpp:12:15: error: unknown type name 'g_month_day'
+ibmMeta/gMonthDay.testSet#d3_3_13v01/d3_3_13v01s	invalid	untriaged: schema11_d3_3_13_v01.hpp:12:15: error: unknown type name 'g_month_day'
+ibmMeta/gYear.testSet#d3_3_12v01/d3_3_12v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_12_v01.hpp:12:15: error: unknown type name 'g_year'
+ibmMeta/gYear.testSet#d3_3_12v01/d3_3_12v01s	invalid	untriaged: schema11_d3_3_12_v01.hpp:12:15: error: unknown type name 'g_year'
+ibmMeta/gYearMonth.testSet#d3_3_11v01/d3_3_11v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_11_v01.hpp:12:15: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+ibmMeta/gYearMonth.testSet#d3_3_11v01/d3_3_11v01s	invalid	untriaged: schema11_d3_3_11_v01.hpp:12:15: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+ibmMeta/idIDREF.testSet#s3_3_4v10/s3_3_4v10i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v10.xml:4:13: /root/idref[1]: No element has the ID 'u123'.
+ibmMeta/idIDREF.testSet#s3_3_4v11/s3_3_4v11i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v11.xml:4:12: /root/idref[1]: No element has the ID 'asd'.
+ibmMeta/idIDREF.testSet#s3_3_4v13/s3_3_4v13i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v13.xml:2:1: /root/@idref_attr: No element has the ID '___'.
+ibmMeta/idIDREF.testSet#s3_3_4v14/s3_3_4v14i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v14.xml:2:1: /root/@idref_attr: No element has the ID 'b2'.
+ibmMeta/idIDREF.testSet#s3_3_4v15/s3_3_4v15i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v15.xml:3:1: /wrapper/root[1]/@idref_attr: No element has the ID 'b2'.
+ibmMeta/idIDREF.testSet#s3_3_4v16/s3_3_4v16i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v16.xml:5:2: /root/idref_element[1]: No element has the ID 'b2'.
+ibmMeta/idIDREF.testSet#s3_3_4v17/s3_3_4v17i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v17.xml:8:12: /root/idref[1]: No element has the ID 'abc'.
+ibmMeta/idIDREF.testSet#s3_3_4v18/s3_3_4v18i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v18.xml:2:1: /root/@idref: No element has the ID 'abc'.
+ibmMeta/idIDREF.testSet#s3_3_4v19/s3_3_4v19i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v19.xml:2:1: /root/@idref_attr: No element has the ID 'abc'.
+ibmMeta/idIDREF.testSet#s3_3_4v20/s3_3_4v20i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v20.xml:7:20: /root/idref_element[1]: No element has the ID 'abc'.
+ibmMeta/idIDREF.testSet#s3_3_4v21/s3_3_4v21i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v21.xml:3:1: /wrapper/root[1]/@idref_attr: No element has the ID 'b2'.
+ibmMeta/idIDREF.testSet#s3_3_4v22/s3_3_4v22i	invalid	untriaged: the validator rejects the written document: the written document:1:45: /root/multiple_ids[1]/idref_element[1]: No element has the ID 'asd87123_'.
+ibmMeta/idIDREF.testSet#s3_3_4v25/s3_3_4v25i	invalid	untriaged: the validator rejects the written document: the written document:1:7: /root/multiple_ids[1]/@idref1: No element has the ID 'asd87123_'.
+ibmMeta/idIDREF.testSet#s3_3_4v26/s3_3_4v26i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v26.xml:3:20: /root/idref_element[1]: No element has the ID 'zxc'.
+ibmMeta/idIDREF.testSet#s3_3_4v28/s3_3_4v28i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v28.xml:2:1: /root/@idref_attr: No element has the ID 'zxc'.
+ibmMeta/idIDREF.testSet#s3_3_4v29/s3_3_4v29i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v29.xml:4:21: /root/multiple_ids[1]/idref_element1[1]: No element has the ID 'abc'.
+ibmMeta/idIDREF.testSet#s3_3_4v30/s3_3_4v30i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S3_3_4/s3_3_4v30.xml:7:21: /{a}root/{a}idref_element[1]: No element has the ID 'u123'.
+ibmMeta/identityConstraint.testSet#s2_2_4ii01/s2_2_4ii01s	invalid	untriaged: ibm3_11v01.hpp:127:31: error: use of undeclared identifier 'read_heater_type'; did you mean 'read_heaters_type'?
+ibmMeta/identityConstraint.testSet#s2_2_4ii02/s2_2_4ii02s	invalid	untriaged: ibm3_11v01.hpp:125:31: error: use of undeclared identifier 'read_heater_type'; did you mean 'read_heaters_type'?
+ibmMeta/identityConstraint.testSet#s2_2_4ii03/s2_2_4ii03s	invalid	untriaged: ibm3_11v01.hpp:125:31: error: use of undeclared identifier 'read_heater_type'; did you mean 'read_heaters_type'?
+ibmMeta/list.testSet#d2_4_1_2v01/d2_4_1_2v01i	not_checked	untriaged: the schema did not load: schema11_d2_4_1_2.hpp:47:23: error: no matching function for call to 'format'
+ibmMeta/list.testSet#d2_4_1_2v01/d2_4_1_2v01s	invalid	untriaged: schema11_d2_4_1_2.hpp:47:23: error: no matching function for call to 'format'
+ibmMeta/openContent.testSet#s3_4_1v06/s3_4_1v06i	invalid	untriaged: reading failed: unexpected end of input while parsing element 'x'
+ibmMeta/openContent.testSet#s3_4_1v07/s3_4_1v07i	invalid	untriaged: reading failed: unexpected end of input while parsing element 'x'
+ibmMeta/openContent.testSet#s3_4_1v08/s3_4_1v08i	invalid	untriaged: reading failed: unexpected end of input while parsing element 'x'
+ibmMeta/openContent.testSet#s3_4_1v10/s3_4_1v10i	invalid	untriaged: reading failed: unexpected end of input while parsing element 'x'
+ibmMeta/openContent.testSet#s3_4_1v11/s3_4_1v11i	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+ibmMeta/openContent.testSet#s3_4_1v11/s3_4_1v11s	invalid	untriaged: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+ibmMeta/regularExpression.testSet#d6_gii02/d6_gii02s	invalid	untriaged: The pattern '[abc-[c]]' is not valid: the subtraction of a character class is not supported.
+ibmMeta/regularExpression.testSet#d6_gv02/d6_gv02i	not_checked	untriaged: the schema did not load: The pattern '[abc-[c]]' is not valid: the subtraction of a character class is not supported.
+ibmMeta/regularExpression.testSet#d6_gv02/d6_gv02s	invalid	untriaged: The pattern '[abc-[c]]' is not valid: the subtraction of a character class is not supported.
+ibmMeta/restrictionOfComplexTypes.testSet#s3_4_6v04/s3_4_6v04i	invalid	untriaged: reading failed: integer: invalid character in '
+ibmMeta/rf_whiteSpace.testSet#d4_3_6v01/d4_3_6v01i	invalid	untriaged: reading failed: invalid dur_white_space value:     
+ibmMeta/substitutionGroup.testSet#s2_2_2v01/s2_2_2v01i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S2_2_2/s2_2_2v01.xml:6:1: /{http://xstest-tns/ibms3_3_6_v04}root/{http://xstest-tns/ibms3_3_6_v04}elem3[1]: Unexpected element {htt
+ibmMeta/substitutionGroup.testSet#s2_2_2v02/s2_2_2v02i	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/valid/S2_2_2/s2_2_2v02.xml:6:1: /{http://xstest-tns/ibms3_3_6_v02}root/{http://xstest-tns/ibms3_3_6_v02}elem2[1]: Unexpected element {htt
+ibmMeta/targetNamespace.testSet#targetNamespace_005/targetNamespace_005_2	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/ibmData/mixed/targetNamespace/tns5.xml:1:1: /x/@{http://test1}a: Undeclared attribute {http://test1}a.
+ibmMeta/time.testSet#d3_3_9v01/d3_3_9v01ai	not_checked	untriaged: the schema did not load: schema11_d3_3_9_v01.hpp:86:16: error: invalid operands to binary expression ('const xb::time' and 'xb::time')
+ibmMeta/time.testSet#d3_3_9v01/d3_3_9v01bi	not_checked	untriaged: the schema did not load: schema11_d3_3_9_v01.hpp:86:16: error: invalid operands to binary expression ('const xb::time' and 'xb::time')
+ibmMeta/time.testSet#d3_3_9v01/d3_3_9v01ci	not_checked	untriaged: the schema did not load: schema11_d3_3_9_v01.hpp:86:16: error: invalid operands to binary expression ('const xb::time' and 'xb::time')
+ibmMeta/time.testSet#d3_3_9v01/d3_3_9v01i	not_checked	untriaged: the schema did not load: schema11_d3_3_9_v01.hpp:86:16: error: invalid operands to binary expression ('const xb::time' and 'xb::time')
+ibmMeta/time.testSet#d3_3_9v01/d3_3_9v01s	invalid	untriaged: schema11_d3_3_9_v01.hpp:86:16: error: invalid operands to binary expression ('const xb::time' and 'xb::time')
+ibmMeta/typeAlternatives.testSet#s3_12ii01/s3_12ii01s	invalid	untriaged: xstest_tns.hpp:16:19: error: field has incomplete type 'any_simple_type'
+ibmMeta/typeAlternatives.testSet#s3_12ii02/s3_12ii02s	invalid	untriaged: The type alternative test '@numberOfChildren < 5 and @numberOfChildren > 0' of the element person is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12ii03/s3_12ii03s	invalid	untriaged: The type alternative test 'xs:float(@length) > xs:float(@width)' of the element dimension is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12ii04/s3_12ii04s	invalid	untriaged: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+ibmMeta/typeAlternatives.testSet#s3_12ii05/s3_12ii05s	invalid	untriaged: The type {http://xstest-tns}titleType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v01/s3_12v01i	not_checked	untriaged: the schema did not load: The type {http://xstest-tns}titleType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v01/s3_12v01s	invalid	untriaged: The type {http://xstest-tns}titleType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v02/s3_12v02i	not_checked	untriaged: the schema did not load: The type {http://xstest-tns}titleType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v02/s3_12v02s	invalid	untriaged: The type {http://xstest-tns}titleType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v03/s3_12v03i	not_checked	untriaged: the schema did not load: xstest_tns.hpp:16:35: error: use of undeclared identifier 'any_simple_type'
+ibmMeta/typeAlternatives.testSet#s3_12v03/s3_12v03s	invalid	untriaged: xstest_tns.hpp:16:35: error: use of undeclared identifier 'any_simple_type'
+ibmMeta/typeAlternatives.testSet#s3_12v04/s3_12v04i	not_checked	untriaged: the schema did not load: xstest_tns.hpp:17:19: error: field has incomplete type 'any_simple_type'
+ibmMeta/typeAlternatives.testSet#s3_12v04/s3_12v04s	invalid	untriaged: xstest_tns.hpp:17:19: error: field has incomplete type 'any_simple_type'
+ibmMeta/typeAlternatives.testSet#s3_12v05/s3_12v05i	not_checked	untriaged: the schema did not load: The type alternative test '@numberOfChildren < 5 and @numberOfChildren > 0' of the element person is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v05/s3_12v05s	invalid	untriaged: The type alternative test '@numberOfChildren < 5 and @numberOfChildren > 0' of the element person is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v06/s3_12v06i	not_checked	untriaged: the schema did not load: The type alternative test '(@numberOfChildren < 5 and @numberOfChildren > 0) or (@numberOfChildren = 7)' of the element person is not supported.  Use @name = 'value' or @name 
+ibmMeta/typeAlternatives.testSet#s3_12v06/s3_12v06s	invalid	untriaged: The type alternative test '(@numberOfChildren < 5 and @numberOfChildren > 0) or (@numberOfChildren = 7)' of the element person is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v07/s3_12v07i	not_checked	untriaged: the schema did not load: The type alternative test 'xs:int(@length) > xs:int(@width)' of the element dimension is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v07/s3_12v07s	invalid	untriaged: The type alternative test 'xs:int(@length) > xs:int(@width)' of the element dimension is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v08/s3_12v08i	not_checked	untriaged: the schema did not load: The type {tns}childType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v08/s3_12v08s	invalid	untriaged: The type {tns}childType has no simple content.
+ibmMeta/typeAlternatives.testSet#s3_12v09/s3_12v09i	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+ibmMeta/typeAlternatives.testSet#s3_12v09/s3_12v09s	invalid	untriaged: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+ibmMeta/typeAlternatives.testSet#s3_12v10/s3_12v10s	invalid	untriaged: The type alternative test '@length cast as xs:int > @width cast as xs:int' of the element dimension is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v10/s3_12v11i	not_checked	untriaged: the schema did not load: The type alternative test '@length cast as xs:int > @width cast as xs:int' of the element dimension is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v11/s3_12v01i	not_checked	untriaged: the schema did not load: The type alternative test '@end-time <= 10' of the element beverage is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternatives.testSet#s3_12v11/s3_12v11s	invalid	untriaged: The type alternative test '@end-time <= 10' of the element beverage is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_001/typeAlternatives_001_1	invalid	untriaged: The type alternative test '@kind = 'square' or @kind = 'rectangle'' of the element polygon is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_001/typeAlternatives_001_2	not_checked	untriaged: the schema did not load: The type alternative test '@kind = 'square' or @kind = 'rectangle'' of the element polygon is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_002/typeAlternatives_002_1	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_002/typeAlternatives_002_2	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_003/typeAlternatives_003_1	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_003/typeAlternatives_003_2	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_004/typeAlternatives_004_1	invalid	untriaged: The type alternative test '@a cast as xs:boolean' of the element A is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_004/typeAlternatives_004_2	not_checked	untriaged: the schema did not load: The type alternative test '@a cast as xs:boolean' of the element A is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_006/typeAlternatives_006_1	invalid	untriaged: The type alternative test '@minimal cast as xs:boolean' of the element test is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_006/typeAlternatives_006_2	not_checked	untriaged: the schema did not load: The type alternative test '@minimal cast as xs:boolean' of the element test is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/typeAlternativesMixed.testSet#typeAlternatives_006/typeAlternatives_006_3	not_checked	untriaged: the schema did not load: The type alternative test '@minimal cast as xs:boolean' of the element test is not supported.  Use @name = 'value' or @name != 'value'.
+ibmMeta/union.testSet#s3_16_2ii01/s3_16_2ii01s	invalid	untriaged: ib_md3_2_4v04.hpp:45:21: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2ii02/s3_16_2ii02s	invalid	untriaged: ib_md3_16v02.hpp:48:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2ii03/s3_16_2ii03s	invalid	untriaged: ib_md3_16ii03.hpp:70:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2ii04/s3_16_2ii04s	invalid	untriaged: ib_md3_16ii04.hpp:53:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2ii05/s3_16_2ii05s	invalid	untriaged: ib_md3_16ii05.hpp:51:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union_all' (aka 'variant<basic_string<char>, xb::integer, basic_stri
+ibmMeta/union.testSet#s3_16_2ii06/s3_16_2ii06s	invalid	untriaged: ib_md3_16ii06.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>, xb::integer, basic_stri
+ibmMeta/union.testSet#s3_16_2ii07/s3_16_2ii07s	invalid	untriaged: ib_md3_16ii07.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>, xb::integer, basic_stri
+ibmMeta/union.testSet#s3_16_2v02/s3_16_2v02i	not_checked	untriaged: the schema did not load: ib_md3_16v02.hpp:48:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v02/s3_16_2v02s	invalid	untriaged: ib_md3_16v02.hpp:48:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v03/s3_16_2v03i	not_checked	untriaged: the schema did not load: ib_md3_16v03.hpp:70:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v03/s3_16_2v03s	invalid	untriaged: ib_md3_16v03.hpp:70:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v04/s3_16_2v04i	not_checked	untriaged: the schema did not load: ib_md3_16v04.hpp:53:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v04/s3_16_2v04s	invalid	untriaged: ib_md3_16v04.hpp:53:14: error: no matching function for call to 'format'
+ibmMeta/union.testSet#s3_16_2v05/s3_16_2v05i	not_checked	untriaged: the schema did not load: ib_md3_16v05.hpp:51:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union_all' (aka 'variant<basic_string<char>,
+ibmMeta/union.testSet#s3_16_2v05/s3_16_2v05s	invalid	untriaged: ib_md3_16v05.hpp:51:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union_all' (aka 'variant<basic_string<char>, xb::integer, basic_strin
+ibmMeta/union.testSet#s3_16_2v06/s3_16_2v06i	not_checked	untriaged: the schema did not load: ib_md3_16v06.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>,
+ibmMeta/union.testSet#s3_16_2v06/s3_16_2v06s	invalid	untriaged: ib_md3_16v06.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>, xb::integer, basic_strin
+ibmMeta/union.testSet#s3_16_2v07/s3_16_2v07i	not_checked	untriaged: the schema did not load: ib_md3_16v07.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>,
+ibmMeta/union.testSet#s3_16_2v07/s3_16_2v07s	invalid	untriaged: ib_md3_16v07.hpp:60:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'union1all' (aka 'variant<basic_string<char>, xb::integer, basic_strin
+ibmMeta/unitsLength.testSet#d2_4_1_2ii01/d2_4_1_2ii01s	invalid	untriaged: schema11_d2_4_1_2.hpp:47:23: error: no matching function for call to 'format'
+ibmMeta/unitsLength.testSet#d3_3_16v01/d3_3_16v01i	invalid	untriaged: the validator rejects the written document: the written document:1:64: /{http://xstest-tns/schema11}root/ele[1]: Invalid value: The text has a character that is not a hexadecimal digit.
+ibmMeta/unsignedInteger.testSet#d3_4_21v01/d3_4_21v01i	invalid	untriaged: reading failed: invalid integer value: +11
+ibmMeta/unsignedInteger.testSet#d3_4_22v01/d3_4_22v01i	invalid	untriaged: reading failed: invalid integer value: +11
+ibmMeta/unsignedInteger.testSet#d3_4_23v01/d3_4_23v01i	invalid	untriaged: reading failed: invalid integer value: +11
+ibmMeta/unsignedInteger.testSet#d3_4_24v01/d3_4_24v01i	invalid	untriaged: reading failed: invalid integer value: +11
+ibmMeta/vc.testSet#vc_003/vc_003_1	invalid	untriaged: schema_set: duplicate element ':test'
+ibmMeta/vc.testSet#vc_007/vc_007_1	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/vc.testSet#vc_007/vc_007_3	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+ibmMeta/vc.testSet#vc_008/vc_008_1	invalid	untriaged: schema_set: duplicate element ':Example'
+ibmMeta/vc.testSet#vc_008/vc_008_2	not_checked	untriaged: the schema did not load: schema_set: duplicate element ':Example'
+ibmMeta/vc.testSet#vc_009/vc_009_1	invalid	untriaged: schema_set: duplicate element ':Example'
+ibmMeta/vc.testSet#vc_009/vc_009_2	not_checked	untriaged: the schema did not load: schema_set: duplicate element ':Example'
+ibmMeta/wildcard.testSet#s3_10_1v04/s3_10_1v04i	invalid	untriaged: the validator rejects the written document: the written document:1:25: /{a}root: The content is incomplete. Expected: an element that the wildcard allows.
+ibmMeta/wildcard.testSet#s3_10_1v05/s3_10_1v05i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/wildcard.testSet#s3_10_1v06/s3_10_1v06i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/xml11Support.testSet#d3_4_6v05/d3_4_6v05i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/xml11Support.testSet#d3_4_6v07/d3_4_6v07i	invalid	untriaged: the value of the written document is not equal to the first value
+ibmMeta/yearMonthDuration.testSet#d3_4_26ii03/d3_4_26ii03s	invalid	untriaged: schema11_d3_4_26_ii03.hpp:55:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26ii04/d3_4_26ii04s	invalid	untriaged: schema11_d3_4_26_ii04.hpp:55:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26ii05/d3_4_26ii05s	invalid	untriaged: schema11_d3_4_26_ii05.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26ii07/d3_4_26ii07s	invalid	untriaged: schema11_d3_4_26_ii07.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v01/d3_4_26v01i	not_checked	untriaged: the schema did not load: schema11_d3_4_26_v01.hpp:120:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v01/d3_4_26v01s	invalid	untriaged: schema11_d3_4_26_v01.hpp:120:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v02/d3_4_26v02i	not_checked	untriaged: the schema did not load: schema11_d3_4_26_v02.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v02/d3_4_26v02s	invalid	untriaged: schema11_d3_4_26_v02.hpp:110:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v04/d3_4_26v04i	not_checked	untriaged: the schema did not load: schema11_d3_4_26_v04.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v04/d3_4_26v04s	invalid	untriaged: schema11_d3_4_26_v04.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v05/d3_4_26v05i	not_checked	untriaged: the schema did not load: schema11_d3_4_26_v05.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+ibmMeta/yearMonthDuration.testSet#d3_4_26v05/d3_4_26v05s	invalid	untriaged: schema11_d3_4_26_v05.hpp:96:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')

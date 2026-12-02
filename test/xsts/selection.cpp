@@ -43,8 +43,11 @@ namespace xb::xsts {
     decide_on_expected(const test_case& test, const configuration& config) {
       const auto candidates = applicable_expected(test, config);
       if (candidates.size() == 1) {
-        const auto result = verdict_from_string(candidates.front().validity);
-        if (result == verdict::valid || result == verdict::invalid) {
+        const auto result =
+            suite::verdict_from_string(candidates.front().validity);
+        if (result == verdict::invalid && config.only_expected_valid) {
+          return skip_test{skip_reason::not_for_generated_code};
+        } else if (result == verdict::valid || result == verdict::invalid) {
           return run_test{*result};
         } else {
           return skip_test{skip_reason::expected_not_valid_or_invalid};
@@ -60,25 +63,25 @@ namespace xb::xsts {
 
   std::string_view
   to_string(skip_reason reason) {
-    switch (reason) {
-      case skip_reason::test_set_version:
-        return "version of the test set";
-      case skip_reason::test_group_version:
-        return "version of the test group";
-      case skip_reason::test_version:
-        return "version of the test";
-      case skip_reason::status:
-        return "status";
-      case skip_reason::no_applicable_expected:
-        return "no applicable expected result";
-      case skip_reason::ambiguous_expected:
-        return "more than one applicable expected result";
-      case skip_reason::expected_not_valid_or_invalid:
-        return "expected result not valid or invalid";
-      case skip_reason::no_schema_test:
-        return "no schema test in the group";
+    if (reason == skip_reason::test_set_version) {
+      return "version of the test set";
+    } else if (reason == skip_reason::test_group_version) {
+      return "version of the test group";
+    } else if (reason == skip_reason::test_version) {
+      return "version of the test";
+    } else if (reason == skip_reason::status) {
+      return "status";
+    } else if (reason == skip_reason::no_applicable_expected) {
+      return "no applicable expected result";
+    } else if (reason == skip_reason::ambiguous_expected) {
+      return "more than one applicable expected result";
+    } else if (reason == skip_reason::expected_not_valid_or_invalid) {
+      return "expected result not valid or invalid";
+    } else if (reason == skip_reason::not_for_generated_code) {
+      return "not applicable to generated code";
+    } else {
+      return "no schema test in the group";
     }
-    return "unknown";
   }
 
   decision

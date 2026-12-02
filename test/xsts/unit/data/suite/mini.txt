@@ -1,2 +1,3 @@
-# Fixture: the one test that xb fails in mini.testSet.
+# Fixture: the one test that xb fails in each test set of mini.
 mini/mini.testSet#g1/invalid	invalid	fixture
+mini/mini2.testSet#h1/invalid	invalid	fixture

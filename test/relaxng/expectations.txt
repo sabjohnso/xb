@@ -1,0 +1,912 @@
+# Checks of the RELAX NG test suite (spectest.xml) that xb fails.
+# Each line: <check id> TAB <verdict of xb> TAB <reason>.
+# xb_relaxng_suite --write-expectations writes this file.  Edit only
+# the reasons.
+3#case-10/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-11/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-12/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-13/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-14/schema	valid	untriaged
+3#case-15/schema	valid	untriaged
+3#case-16/schema	valid	untriaged
+3#case-17/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-2/schema	valid	untriaged
+3#case-20/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-21/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-24/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-25/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-26/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-27/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-31/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-32/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-33/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-34/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-35/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-37/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-38/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-39/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-42/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-43/schema	valid	untriaged
+3#case-44/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+3#case-45/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+3#case-49/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-49/valid-1	not_checked	untriaged: the schema did not load
+3#case-50/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-50/valid-1	not_checked	untriaged: the schema did not load
+3#case-51/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-52/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-53/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-54/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-54/valid-1	not_checked	untriaged: the schema did not load
+3#case-55/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-55/valid-1	not_checked	untriaged: the schema did not load
+3#case-56/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-57/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-58/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-59/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-59/valid-1	not_checked	untriaged: the schema did not load
+3#case-6/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-60/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-61/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-62/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-63/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-64/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-64/valid-1	not_checked	untriaged: the schema did not load
+3#case-65/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-65/valid-1	not_checked	untriaged: the schema did not load
+3#case-66/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-66/valid-1	not_checked	untriaged: the schema did not load
+3#case-67/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-68/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-69/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-69/valid-1	not_checked	untriaged: the schema did not load
+3#case-7/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-70/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-71/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-72/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-73/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-74/schema	valid	untriaged
+3#case-76/schema	valid	untriaged
+3#case-77/schema	valid	untriaged
+3#case-78/schema	valid	untriaged
+3#case-79/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-8/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-80/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-81/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-82/schema	valid	untriaged
+3#case-83/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-84/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-85/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-86/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-87/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-88/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-88/valid-1	not_checked	untriaged: the schema did not load
+3#case-89/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-89/valid-1	not_checked	untriaged: the schema did not load
+3#case-9/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+3#case-90/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-91/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-92/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-93/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.10#case-129/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.10#case-130/invalid-1	not_checked	untriaged: the schema did not load
+4.10#case-130/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.10#case-130/valid-1	not_checked	untriaged: the schema did not load
+4.10#case-131/invalid-1	not_checked	untriaged: the schema did not load
+4.10#case-131/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.10#case-131/valid-1	not_checked	untriaged: the schema did not load
+4.10#case-132/invalid-1	not_checked	untriaged: the schema did not load
+4.10#case-132/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.10#case-132/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-134/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-135/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-135/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-135/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-135/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-135/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-135/invalid-6	not_checked	untriaged: the schema did not load
+4.12#case-135/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-135/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-135/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-136/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-136/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-136/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-136/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-136/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-136/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-136/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-136/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-136/valid-3	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-137/invalid-6	not_checked	untriaged: the schema did not load
+4.12#case-137/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-137/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-137/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-138/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-138/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-138/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-139/invalid-6	not_checked	untriaged: the schema did not load
+4.12#case-139/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-139/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-139/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-6	not_checked	untriaged: the schema did not load
+4.12#case-140/invalid-7	not_checked	untriaged: the schema did not load
+4.12#case-140/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-140/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-141/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-141/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-141/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-141/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-141/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-142/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-142/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-142/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-142/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-142/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-142/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-143/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-143/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-143/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-143/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-144/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-144/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-144/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-144/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-4	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-5	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-6	not_checked	untriaged: the schema did not load
+4.12#case-145/invalid-7	not_checked	untriaged: the schema did not load
+4.12#case-145/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-145/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-146/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-146/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-146/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-146/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-146/valid-3	not_checked	untriaged: the schema did not load
+4.12#case-147/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-147/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-147/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-147/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-147/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-147/valid-3	not_checked	untriaged: the schema did not load
+4.12#case-147/valid-4	not_checked	untriaged: the schema did not load
+4.12#case-147/valid-5	not_checked	untriaged: the schema did not load
+4.12#case-147/valid-6	not_checked	untriaged: the schema did not load
+4.12#case-148/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-148/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-148/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-149/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-149/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-149/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-150/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-150/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.12#case-150/valid-1	not_checked	untriaged: the schema did not load
+4.13#case-151/invalid-1	not_checked	untriaged: the schema did not load
+4.13#case-151/invalid-2	not_checked	untriaged: the schema did not load
+4.13#case-151/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.13#case-151/valid-1	not_checked	untriaged: the schema did not load
+4.13#case-151/valid-2	not_checked	untriaged: the schema did not load
+4.13#case-151/valid-3	not_checked	untriaged: the schema did not load
+4.13#case-151/valid-4	not_checked	untriaged: the schema did not load
+4.14#case-152/invalid-1	not_checked	untriaged: the schema did not load
+4.14#case-152/invalid-2	not_checked	untriaged: the schema did not load
+4.14#case-152/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.14#case-152/valid-1	not_checked	untriaged: the schema did not load
+4.14#case-152/valid-2	not_checked	untriaged: the schema did not load
+4.15#case-153/invalid-1	not_checked	untriaged: the schema did not load
+4.15#case-153/invalid-2	not_checked	untriaged: the schema did not load
+4.15#case-153/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.15#case-153/valid-1	not_checked	untriaged: the schema did not load
+4.15#case-153/valid-2	not_checked	untriaged: the schema did not load
+4.15#case-153/valid-3	not_checked	untriaged: the schema did not load
+4.16#case-154/schema	valid	untriaged
+4.16#case-155/schema	valid	untriaged
+4.16#case-156/schema	valid	untriaged
+4.16#case-157/schema	valid	untriaged
+4.16#case-158/schema	valid	untriaged
+4.16#case-159/schema	valid	untriaged
+4.16#case-160/schema	valid	untriaged
+4.16#case-161/schema	valid	untriaged
+4.16#case-162/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-163/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-163/valid-1	not_checked	untriaged: the schema did not load
+4.16#case-164/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-165/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-166/schema	valid	untriaged
+4.16#case-167/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-168/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-169/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-170/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-171/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-172/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-173/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-174/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-175/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-176/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-176/valid-1	not_checked	untriaged: the schema did not load
+4.16#case-177/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-178/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-179/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-180/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-181/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-182/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.16#case-183/schema	valid	untriaged
+4.16#case-184/schema	valid	untriaged
+4.16#case-185/schema	valid	untriaged
+4.17#case-186/schema	valid	untriaged
+4.17#case-187/schema	valid	untriaged
+4.17#case-188/schema	valid	untriaged
+4.17#case-189/schema	valid	untriaged
+4.17#case-190/valid-1	invalid	untriaged: instance:2:1: /foo1: The element is not declared.
+4.17#case-190/valid-2	invalid	untriaged: instance:2:1: /foo2: The element is not declared.
+4.17#case-190/valid-3	invalid	untriaged: instance:2:1: /foo3: The element is not declared.
+4.17#case-191/valid-1	invalid	untriaged: instance:2:1: /foo1: The element is not declared.
+4.17#case-191/valid-2	invalid	untriaged: instance:2:1: /foo2: The element is not declared.
+4.17#case-191/valid-3	invalid	untriaged: instance:2:1: /foo3: The element is not declared.
+4.17#case-192/schema	valid	untriaged
+4.17#case-193/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.17#case-194/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.17#case-194/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.17#case-194/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.17#case-195/invalid-1	not_checked	untriaged: the schema did not load
+4.17#case-195/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.17#case-195/valid-1	not_checked	untriaged: the schema did not load
+4.17#case-195/valid-2	not_checked	untriaged: the schema did not load
+4.17#case-195/valid-3	not_checked	untriaged: the schema did not load
+4.17#case-196/schema	valid	untriaged
+4.17#case-197/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.18#case-198/schema	valid	untriaged
+4.18#case-199/schema	valid	untriaged
+4.18#case-200/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.18#case-201/schema	valid	untriaged
+4.18#case-202/schema	valid	untriaged
+4.18#case-203/schema	valid	untriaged
+4.18#case-204/schema	valid	untriaged
+4.18#case-205/schema	valid	untriaged
+4.18#case-206/schema	valid	untriaged
+4.18#case-207/schema	valid	untriaged
+4.18#case-208/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.18#case-209/invalid-1	valid	untriaged
+4.18#case-209/valid-1	invalid	untriaged: instance:1:1: /innerFoo: The element is not declared.
+4.18#case-210/valid-1	invalid	untriaged: instance:1:11: /outerFoo/innerFoo[1]: Unexpected element innerFoo. No element is allowed here.
+4.19#case-211/schema	valid	untriaged
+4.19#case-212/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.19#case-212/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.19#case-213/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.19#case-214/schema	valid	untriaged
+4.2#case-94/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.2#case-94/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-95/invalid-1	not_checked	untriaged: the schema did not load
+4.2#case-95/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.2#case-95/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-96/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.2#case-96/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-97/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.2#case-97/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-98/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.20#case-337/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.4#case-99/invalid-1	not_checked	untriaged: the schema did not load
+4.4#case-99/invalid-2	not_checked	untriaged: the schema did not load
+4.4#case-99/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.4#case-99/valid-1	not_checked	untriaged: the schema did not load
+4.4#case-99/valid-2	not_checked	untriaged: the schema did not load
+4.4#case-99/valid-3	not_checked	untriaged: the schema did not load
+4.5#case-100/invalid-1	not_checked	untriaged: the schema did not load
+4.5#case-100/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.5#case-100/valid-1	not_checked	untriaged: the schema did not load
+4.5#case-101/invalid-1	not_checked	untriaged: the schema did not load
+4.5#case-101/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.5#case-101/valid-1	not_checked	untriaged: the schema did not load
+4.5#case-102/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-103/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-103/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-103/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-104/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-104/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-104/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-105/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-106/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-107/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-108/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-108/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-108/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-125/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-125/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-125/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-109/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-109/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-109/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-110/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-110/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-110/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-111/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-111/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-111/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-112/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-113/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-114/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-115/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-115/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-115/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-116/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-117/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-117/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-117/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-118/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-119/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-119/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-119/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-120/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/valid-2	not_checked	untriaged: the schema did not load
+4.7#case-121/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.8#case-122/invalid-1	not_checked	untriaged: the schema did not load
+4.8#case-122/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.8#case-122/valid-1	not_checked	untriaged: the schema did not load
+4.8#case-123/invalid-1	not_checked	untriaged: the schema did not load
+4.8#case-123/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.8#case-123/valid-1	not_checked	untriaged: the schema did not load
+4.9#case-124/invalid-1	not_checked	untriaged: the schema did not load
+4.9#case-124/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+4.9#case-124/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-215/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-215/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-215/valid-2	not_checked	untriaged: the schema did not load
+6.1#case-216/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-216/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-216/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-216/valid-2	not_checked	untriaged: the schema did not load
+6.1#case-217/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-217/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-217/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-218/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-218/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-218/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-219/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-219/invalid-2	not_checked	untriaged: the schema did not load
+6.1#case-219/invalid-3	not_checked	untriaged: the schema did not load
+6.1#case-219/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-219/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-220/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-220/invalid-2	not_checked	untriaged: the schema did not load
+6.1#case-220/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-220/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-221/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-221/invalid-2	not_checked	untriaged: the schema did not load
+6.1#case-221/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-221/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-221/valid-2	not_checked	untriaged: the schema did not load
+6.1#case-222/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-222/invalid-2	not_checked	untriaged: the schema did not load
+6.1#case-222/invalid-3	not_checked	untriaged: the schema did not load
+6.1#case-222/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-222/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-223/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-223/invalid-2	not_checked	untriaged: the schema did not load
+6.1#case-223/invalid-3	not_checked	untriaged: the schema did not load
+6.1#case-223/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-223/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-224/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-224/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.1#case-224/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-224/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-225/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-225/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.1#case-225/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-225/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-3	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-4	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-5	not_checked	untriaged: the schema did not load
+6.2.1#case-226/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.1#case-226/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-226/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-3	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-4	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-5	not_checked	untriaged: the schema did not load
+6.2.1#case-227/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.1#case-227/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-227/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-228/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-228/invalid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-228/invalid-3	not_checked	untriaged: the schema did not load
+6.2.1#case-228/invalid-4	not_checked	untriaged: the schema did not load
+6.2.1#case-228/invalid-5	not_checked	untriaged: the schema did not load
+6.2.1#case-228/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.1#case-228/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-228/valid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-280/invalid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-280/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.10#case-280/valid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-280/valid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-281/invalid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-281/invalid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-281/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.10#case-281/valid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-281/valid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-282/invalid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-282/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.10#case-282/valid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-282/valid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-282/valid-3	not_checked	untriaged: the schema did not load
+6.2.10#case-283/invalid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-283/invalid-2	not_checked	untriaged: the schema did not load
+6.2.10#case-283/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.10#case-283/valid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-284/invalid-1	not_checked	untriaged: the schema did not load
+6.2.10#case-284/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-229/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-229/invalid-2	not_checked	untriaged: the schema did not load
+6.2.2#case-229/invalid-3	not_checked	untriaged: the schema did not load
+6.2.2#case-229/invalid-4	not_checked	untriaged: the schema did not load
+6.2.2#case-229/invalid-5	not_checked	untriaged: the schema did not load
+6.2.2#case-229/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-229/valid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-230/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-230/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-230/valid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-231/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-231/invalid-2	not_checked	untriaged: the schema did not load
+6.2.2#case-231/invalid-3	not_checked	untriaged: the schema did not load
+6.2.2#case-231/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-231/valid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-232/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-232/invalid-2	not_checked	untriaged: the schema did not load
+6.2.2#case-232/invalid-3	not_checked	untriaged: the schema did not load
+6.2.2#case-232/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-232/valid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-233/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-233/invalid-2	not_checked	untriaged: the schema did not load
+6.2.2#case-233/invalid-3	not_checked	untriaged: the schema did not load
+6.2.2#case-233/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-233/valid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-234/invalid-1	not_checked	untriaged: the schema did not load
+6.2.2#case-234/invalid-2	not_checked	untriaged: the schema did not load
+6.2.2#case-234/invalid-3	not_checked	untriaged: the schema did not load
+6.2.2#case-234/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.2#case-234/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-235/invalid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-235/invalid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-235/invalid-3	not_checked	untriaged: the schema did not load
+6.2.3#case-235/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.3#case-235/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-235/valid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-235/valid-3	not_checked	untriaged: the schema did not load
+6.2.3#case-235/valid-4	not_checked	untriaged: the schema did not load
+6.2.3#case-236/invalid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-236/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.3#case-236/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-236/valid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-237/invalid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-237/invalid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-237/invalid-3	not_checked	untriaged: the schema did not load
+6.2.3#case-237/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.3#case-237/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-237/valid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-238/invalid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-238/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.3#case-238/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-238/valid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-239/invalid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-239/invalid-2	not_checked	untriaged: the schema did not load
+6.2.3#case-239/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.3#case-239/valid-1	not_checked	untriaged: the schema did not load
+6.2.3#case-239/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-241/invalid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-241/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.4#case-241/valid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-241/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-241/valid-3	not_checked	untriaged: the schema did not load
+6.2.4#case-241/valid-4	not_checked	untriaged: the schema did not load
+6.2.4#case-242/invalid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-242/invalid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-242/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.4#case-242/valid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-242/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-242/valid-3	not_checked	untriaged: the schema did not load
+6.2.4#case-242/valid-4	not_checked	untriaged: the schema did not load
+6.2.4#case-243/invalid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-243/invalid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-243/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.4#case-243/valid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-243/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-243/valid-3	not_checked	untriaged: the schema did not load
+6.2.4#case-243/valid-4	not_checked	untriaged: the schema did not load
+6.2.4#case-244/invalid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-244/invalid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-244/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.4#case-244/valid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-244/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-244/valid-3	not_checked	untriaged: the schema did not load
+6.2.4#case-244/valid-4	not_checked	untriaged: the schema did not load
+6.2.4#case-244/valid-5	not_checked	untriaged: the schema did not load
+6.2.4#case-244/valid-6	not_checked	untriaged: the schema did not load
+6.2.4#case-245/invalid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-245/invalid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-245/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.4#case-245/valid-1	not_checked	untriaged: the schema did not load
+6.2.4#case-245/valid-2	not_checked	untriaged: the schema did not load
+6.2.4#case-245/valid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-246/invalid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-246/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.5#case-246/valid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-246/valid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-246/valid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-247/invalid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-247/invalid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-247/invalid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-247/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.5#case-247/valid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-247/valid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-247/valid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-248/invalid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-248/invalid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-248/invalid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-248/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.5#case-248/valid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-248/valid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-248/valid-3	not_checked	untriaged: the schema did not load
+6.2.5#case-249/invalid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-249/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.5#case-249/valid-1	not_checked	untriaged: the schema did not load
+6.2.5#case-249/valid-2	not_checked	untriaged: the schema did not load
+6.2.5#case-249/valid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-250/invalid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-250/invalid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-250/invalid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-250/invalid-4	not_checked	untriaged: the schema did not load
+6.2.6#case-250/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.6#case-250/valid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-250/valid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-251/invalid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-251/invalid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-251/invalid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-251/invalid-4	not_checked	untriaged: the schema did not load
+6.2.6#case-251/invalid-5	not_checked	untriaged: the schema did not load
+6.2.6#case-251/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.6#case-251/valid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-251/valid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-251/valid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-252/invalid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-252/invalid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-252/invalid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-252/invalid-4	not_checked	untriaged: the schema did not load
+6.2.6#case-252/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.6#case-252/valid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-253/invalid-1	not_checked	untriaged: the schema did not load
+6.2.6#case-253/invalid-2	not_checked	untriaged: the schema did not load
+6.2.6#case-253/invalid-3	not_checked	untriaged: the schema did not load
+6.2.6#case-253/invalid-4	not_checked	untriaged: the schema did not load
+6.2.6#case-253/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.6#case-253/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-254/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-254/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-254/invalid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-254/invalid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-254/invalid-5	not_checked	untriaged: the schema did not load
+6.2.7#case-254/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-254/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-255/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-255/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-255/invalid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-255/invalid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-255/invalid-5	not_checked	untriaged: the schema did not load
+6.2.7#case-255/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-255/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-255/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-256/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-256/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-256/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-256/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-257/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-257/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-257/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-257/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-257/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-257/valid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-258/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-258/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-258/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-258/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-259/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-259/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-259/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-259/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-260/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-260/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-260/invalid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-260/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-260/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-260/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-261/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-261/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-261/invalid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-261/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-261/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-261/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-261/valid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-261/valid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-262/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-262/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-262/invalid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-262/invalid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-262/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-262/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-262/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-262/valid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-262/valid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-263/invalid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-263/invalid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-263/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.7#case-263/valid-1	not_checked	untriaged: the schema did not load
+6.2.7#case-263/valid-2	not_checked	untriaged: the schema did not load
+6.2.7#case-263/valid-3	not_checked	untriaged: the schema did not load
+6.2.7#case-263/valid-4	not_checked	untriaged: the schema did not load
+6.2.7#case-263/valid-5	not_checked	untriaged: the schema did not load
+6.2.7#case-263/valid-6	not_checked	untriaged: the schema did not load
+6.2.8#case-264/invalid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-264/invalid-2	not_checked	untriaged: the schema did not load
+6.2.8#case-264/invalid-3	not_checked	untriaged: the schema did not load
+6.2.8#case-264/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.8#case-264/valid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-265/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.8#case-265/valid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-266/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.8#case-266/valid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-267/invalid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-267/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.8#case-267/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-268/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-268/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-268/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-268/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-268/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-268/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-268/valid-4	not_checked	untriaged: the schema did not load
+6.2.9#case-269/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-269/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-269/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-269/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-269/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-269/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-269/valid-4	not_checked	untriaged: the schema did not load
+6.2.9#case-270/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-270/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-270/invalid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-270/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-270/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-271/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-271/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-271/invalid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-271/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-271/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-272/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-272/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-272/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-272/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-272/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-272/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-272/valid-4	not_checked	untriaged: the schema did not load
+6.2.9#case-273/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-273/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-273/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-273/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-273/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-274/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-274/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-274/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-274/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-274/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-274/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-274/valid-4	not_checked	untriaged: the schema did not load
+6.2.9#case-275/invalid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-275/invalid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-275/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-275/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-275/valid-2	not_checked	untriaged: the schema did not load
+6.2.9#case-275/valid-3	not_checked	untriaged: the schema did not load
+6.2.9#case-275/valid-4	not_checked	untriaged: the schema did not load
+6.2.9#case-275/valid-5	not_checked	untriaged: the schema did not load
+6.2.9#case-276/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-277/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-278/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+6.2.9#case-279/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.1.1#case-285/schema	valid	untriaged
+7.1.1#case-286/schema	valid	untriaged
+7.1.1#case-287/schema	valid	untriaged
+7.1.1#case-288/schema	valid	untriaged
+7.1.1#case-330/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.1.1#case-330/valid-1	not_checked	untriaged: the schema did not load
+7.1.1#case-331/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.1.1#case-331/valid-1	not_checked	untriaged: the schema did not load
+7.1.2#case-289/schema	valid	untriaged
+7.1.2#case-290/schema	valid	untriaged
+7.1.2#case-291/schema	valid	untriaged
+7.1.2#case-292/schema	valid	untriaged
+7.1.2#case-293/schema	valid	untriaged
+7.1.2#case-294/schema	valid	untriaged
+7.1.2#case-332/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.1.2#case-333/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.1.2#case-334/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.1.2#case-334/valid-1	not_checked	untriaged: the schema did not load
+7.1.3#case-295/schema	valid	untriaged
+7.1.3#case-296/schema	valid	untriaged
+7.1.3#case-297/schema	valid	untriaged
+7.1.3#case-298/schema	valid	untriaged
+7.1.3#case-299/schema	valid	untriaged
+7.1.3#case-300/schema	valid	untriaged
+7.1.3#case-301/schema	valid	untriaged
+7.1.3#case-302/schema	valid	untriaged
+7.1.3#case-303/schema	valid	untriaged
+7.1.4#case-304/schema	valid	untriaged
+7.1.4#case-305/schema	valid	untriaged
+7.1.4#case-306/schema	valid	untriaged
+7.1.4#case-307/schema	valid	untriaged
+7.1.4#case-308/schema	valid	untriaged
+7.1.4#case-309/schema	valid	untriaged
+7.1.4#case-310/schema	valid	untriaged
+7.1.4#case-311/schema	valid	untriaged
+7.1.5#case-312/schema	valid	untriaged
+7.1.5#case-313/schema	valid	untriaged
+7.1.5#case-314/schema	valid	untriaged
+7.1.5#case-315/schema	valid	untriaged
+7.1.5#case-316/schema	valid	untriaged
+7.1.5#case-317/schema	valid	untriaged
+7.1.5#case-318/schema	valid	untriaged
+7.1.5#case-319/schema	valid	untriaged
+7.1.5#case-320/schema	valid	untriaged
+7.1.5#case-321/schema	valid	untriaged
+7.1.5#case-322/schema	valid	untriaged
+7.1.5#case-323/schema	valid	untriaged
+7.1.5#case-324/schema	valid	untriaged
+7.1.5#case-325/schema	valid	untriaged
+7.1.5#case-326/schema	valid	untriaged
+7.1.5#case-327/schema	valid	untriaged
+7.1.5#case-328/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.1.5#case-328/valid-1	not_checked	untriaged: the schema did not load
+7.1.5#case-329/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.2#case-335/schema	valid	untriaged
+7.2#case-336/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.2#case-336/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-338/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-339/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-340/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-340/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-341/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-342/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-343/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-344/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-345/invalid-1	not_checked	untriaged: the schema did not load
+7.3#case-345/invalid-2	not_checked	untriaged: the schema did not load
+7.3#case-345/invalid-3	not_checked	untriaged: the schema did not load
+7.3#case-345/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-345/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-345/valid-2	not_checked	untriaged: the schema did not load
+7.3#case-346/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-347/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-348/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-349/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-350/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-351/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-352/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-353/invalid-1	not_checked	untriaged: the schema did not load
+7.3#case-353/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-353/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-353/valid-2	not_checked	untriaged: the schema did not load
+7.3#case-354/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-354/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-355/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-355/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-356/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-357/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-358/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.3#case-359/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-360/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-361/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-362/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-363/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-364/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-365/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-366/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-367/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-368/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-368/valid-1	not_checked	untriaged: the schema did not load
+7.4#case-369/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-369/valid-1	not_checked	untriaged: the schema did not load
+7.4#case-370/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+7.4#case-371/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-126/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-126/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-126/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-127/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-127/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-127/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-128/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-128/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-128/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-240/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-240/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-240/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-240/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-240/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-372/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-373/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-373/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-374/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-4	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-5	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-6	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-7	not_checked	untriaged: the schema did not load
+no-section#case-374/invalid-8	not_checked	untriaged: the schema did not load
+no-section#case-374/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-374/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-375/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-375/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-375/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-376/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-376/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-376/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-376/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-377/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-377/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-377/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-378/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-378/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-378/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-378/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-378/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-379/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-379/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-379/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-379/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-379/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-379/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-380/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-380/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-380/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-380/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-380/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-380/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-381/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-381/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-381/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-381/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-382/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-382/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-382/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-382/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-382/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-383/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-383/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-383/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-383/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-383/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-383/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-384/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-384/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-385/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-385/schema	not_checked	untriaged: xb cannot load the schema: rng_translate: expected a grammar pattern (run simplification first)
+no-section#case-385/valid-1	not_checked	untriaged: the schema did not load

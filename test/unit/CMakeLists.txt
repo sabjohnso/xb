@@ -23,6 +23,13 @@ target_link_libraries(xb_expat_reader_test PRIVATE Catch2::Catch2WithMain rapidc
 target_compile_features(xb_expat_reader_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 ctest_deps_add_test(NAME xb_expat_reader_test TARGET xb_expat_reader_test)
 
+add_executable(xb_feature_log_test feature_log_test.cpp)
+target_link_libraries(xb_feature_log_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
+# feature_log.hpp is a private header of the library.
+target_include_directories(xb_feature_log_test PRIVATE ${PROJECT_SOURCE_DIR}/src/lib)
+target_compile_features(xb_feature_log_test PRIVATE cxx_std_${xb_CXX_STANDARD})
+ctest_deps_add_test(NAME xb_feature_log_test TARGET xb_feature_log_test)
+
 add_executable(xb_safe_output_test safe_output_test.cpp)
 target_link_libraries(xb_safe_output_test PRIVATE Catch2::Catch2WithMain xb::header)
 target_compile_features(xb_safe_output_test PRIVATE cxx_std_${xb_CXX_STANDARD})
@@ -118,19 +125,19 @@ ctest_deps_add_test(NAME xb_schema_test TARGET xb_schema_test)
 add_executable(xb_schema_set_test schema_set_test.cpp)
 target_link_libraries(xb_schema_set_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_schema_set_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_schema_set_test TARGET xb_schema_set_test)
+xb_add_test(NAME xb_schema_set_test TARGET xb_schema_set_test FUNCTIONS read)
 
 add_executable(xb_schema_parser_test schema_parser_test.cpp)
 target_link_libraries(xb_schema_parser_test PRIVATE Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_schema_parser_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 target_compile_definitions(xb_schema_parser_test PRIVATE
   XB_SCHEMA_DIR=${PROJECT_SOURCE_DIR}/schema)
-ctest_deps_add_test(NAME xb_schema_parser_test TARGET xb_schema_parser_test)
+xb_add_test(NAME xb_schema_parser_test TARGET xb_schema_parser_test FUNCTIONS read convert)
 
 add_executable(xb_codegen_test codegen_test.cpp)
 target_link_libraries(xb_codegen_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_codegen_test TARGET xb_codegen_test)
+xb_add_test(NAME xb_codegen_test TARGET xb_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_naming_test naming_test.cpp)
 target_link_libraries(xb_naming_test PRIVATE Catch2::Catch2WithMain xb::library)
@@ -182,7 +189,7 @@ ctest_deps_add_test(NAME xb_rng_pattern_test TARGET xb_rng_pattern_test)
 add_executable(xb_rng_parser_test rng_parser_test.cpp)
 target_link_libraries(xb_rng_parser_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_parser_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_parser_test TARGET xb_rng_parser_test)
+xb_add_test(NAME xb_rng_parser_test TARGET xb_rng_parser_test FUNCTIONS read)
 
 add_executable(xb_rng_simplify_test rng_simplify_test.cpp)
 target_link_libraries(xb_rng_simplify_test PRIVATE Catch2::Catch2WithMain xb::library)
@@ -192,12 +199,12 @@ ctest_deps_add_test(NAME xb_rng_simplify_test TARGET xb_rng_simplify_test)
 add_executable(xb_rng_translator_test rng_translator_test.cpp)
 target_link_libraries(xb_rng_translator_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_translator_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_translator_test TARGET xb_rng_translator_test)
+xb_add_test(NAME xb_rng_translator_test TARGET xb_rng_translator_test FUNCTIONS convert)
 
 add_executable(xb_rng_compact_parser_test rng_compact_parser_test.cpp)
 target_link_libraries(xb_rng_compact_parser_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_compact_parser_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_compact_parser_test TARGET xb_rng_compact_parser_test)
+xb_add_test(NAME xb_rng_compact_parser_test TARGET xb_rng_compact_parser_test FUNCTIONS read)
 
 add_executable(xb_dtd_model_test dtd_model_test.cpp)
 target_link_libraries(xb_dtd_model_test PRIVATE Catch2::Catch2WithMain xb::header)
@@ -207,12 +214,12 @@ ctest_deps_add_test(NAME xb_dtd_model_test TARGET xb_dtd_model_test)
 add_executable(xb_dtd_parser_test dtd_parser_test.cpp)
 target_link_libraries(xb_dtd_parser_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_dtd_parser_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_dtd_parser_test TARGET xb_dtd_parser_test)
+xb_add_test(NAME xb_dtd_parser_test TARGET xb_dtd_parser_test FUNCTIONS read)
 
 add_executable(xb_dtd_translator_test dtd_translator_test.cpp)
 target_link_libraries(xb_dtd_translator_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_dtd_translator_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_dtd_translator_test TARGET xb_dtd_translator_test)
+xb_add_test(NAME xb_dtd_translator_test TARGET xb_dtd_translator_test FUNCTIONS convert)
 
 add_executable(xb_schematron_model_test schematron_model_test.cpp)
 target_link_libraries(xb_schematron_model_test PRIVATE Catch2::Catch2WithMain xb::header)
@@ -282,12 +289,12 @@ ctest_deps_add_test(NAME xb_wsdl_support_test TARGET xb_wsdl_support_test)
 add_executable(xb_wsdl_codegen_test wsdl_codegen_test.cpp)
 target_link_libraries(xb_wsdl_codegen_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_wsdl_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wsdl_codegen_test TARGET xb_wsdl_codegen_test)
+xb_add_test(NAME xb_wsdl_codegen_test TARGET xb_wsdl_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_wsdl_server_codegen_test wsdl_server_codegen_test.cpp)
 target_link_libraries(xb_wsdl_server_codegen_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_wsdl_server_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wsdl_server_codegen_test TARGET xb_wsdl_server_codegen_test)
+xb_add_test(NAME xb_wsdl_server_codegen_test TARGET xb_wsdl_server_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_http_transport_test http_transport_test.cpp)
 target_link_libraries(xb_http_transport_test PRIVATE Catch2::Catch2WithMain xb::library)
@@ -382,22 +389,22 @@ ctest_deps_add_test(NAME xb_wsdl2_resolver_test TARGET xb_wsdl2_resolver_test)
 add_executable(xb_wsdl2_codegen_test wsdl2_codegen_test.cpp)
 target_link_libraries(xb_wsdl2_codegen_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_wsdl2_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wsdl2_codegen_test TARGET xb_wsdl2_codegen_test)
+xb_add_test(NAME xb_wsdl2_codegen_test TARGET xb_wsdl2_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_rng_writer_test rng_writer_test.cpp)
 target_link_libraries(xb_rng_writer_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_writer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_writer_test TARGET xb_rng_writer_test)
+xb_add_test(NAME xb_rng_writer_test TARGET xb_rng_writer_test FUNCTIONS read convert)
 
 add_executable(xb_rng_compact_writer_test rng_compact_writer_test.cpp)
 target_link_libraries(xb_rng_compact_writer_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_compact_writer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_compact_writer_test TARGET xb_rng_compact_writer_test)
+xb_add_test(NAME xb_rng_compact_writer_test TARGET xb_rng_compact_writer_test FUNCTIONS read convert)
 
 add_executable(xb_rng_roundtrip_test rng_roundtrip_test.cpp)
 target_link_libraries(xb_rng_roundtrip_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_rng_roundtrip_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_rng_roundtrip_test TARGET xb_rng_roundtrip_test)
+xb_add_test(NAME xb_rng_roundtrip_test TARGET xb_rng_roundtrip_test FUNCTIONS read convert)
 
 add_executable(xb_json_value_test json_value_test.cpp)
 target_link_libraries(xb_json_value_test PRIVATE Catch2::Catch2WithMain xb::library nlohmann_json::nlohmann_json)
@@ -407,32 +414,32 @@ ctest_deps_add_test(NAME xb_json_value_test TARGET xb_json_value_test)
 add_executable(xb_json_codegen_test json_codegen_test.cpp)
 target_link_libraries(xb_json_codegen_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_json_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_json_codegen_test TARGET xb_json_codegen_test)
+xb_add_test(NAME xb_json_codegen_test TARGET xb_json_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_xsd_to_rng_test xsd_to_rng_test.cpp)
 target_link_libraries(xb_xsd_to_rng_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_xsd_to_rng_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_xsd_to_rng_test TARGET xb_xsd_to_rng_test)
+xb_add_test(NAME xb_xsd_to_rng_test TARGET xb_xsd_to_rng_test FUNCTIONS convert)
 
 add_executable(xb_dtd_to_rng_test dtd_to_rng_test.cpp)
 target_link_libraries(xb_dtd_to_rng_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_dtd_to_rng_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_dtd_to_rng_test TARGET xb_dtd_to_rng_test)
+xb_add_test(NAME xb_dtd_to_rng_test TARGET xb_dtd_to_rng_test FUNCTIONS convert)
 
 add_executable(xb_dtd_writer_test dtd_writer_test.cpp)
 target_link_libraries(xb_dtd_writer_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_dtd_writer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_dtd_writer_test TARGET xb_dtd_writer_test)
+xb_add_test(NAME xb_dtd_writer_test TARGET xb_dtd_writer_test FUNCTIONS convert)
 
 add_executable(xb_schema_to_dtd_test schema_to_dtd_test.cpp)
 target_link_libraries(xb_schema_to_dtd_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_schema_to_dtd_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_schema_to_dtd_test TARGET xb_schema_to_dtd_test)
+xb_add_test(NAME xb_schema_to_dtd_test TARGET xb_schema_to_dtd_test FUNCTIONS convert)
 
 add_executable(xb_xsd_writer_test xsd_writer_test.cpp)
 target_link_libraries(xb_xsd_writer_test PRIVATE Catch2::Catch2WithMain xb::library)
 target_compile_features(xb_xsd_writer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_xsd_writer_test TARGET xb_xsd_writer_test)
+xb_add_test(NAME xb_xsd_writer_test TARGET xb_xsd_writer_test FUNCTIONS convert)
 
 add_executable(xb_code_formatter_test code_formatter_test.cpp)
 target_link_libraries(xb_code_formatter_test PRIVATE Catch2::Catch2WithMain xb::library)
@@ -490,7 +497,7 @@ add_executable(xb_wire_binary_codegen_test wire_binary_codegen_test.cpp)
 target_link_libraries(xb_wire_binary_codegen_test
   PRIVATE Catch2::Catch2WithMain xb::header)
 target_compile_features(xb_wire_binary_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wire_binary_codegen_test TARGET xb_wire_binary_codegen_test)
+xb_add_test(NAME xb_wire_binary_codegen_test TARGET xb_wire_binary_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_wire_view_decode_test wire_view_decode_test.cpp)
 target_link_libraries(xb_wire_view_decode_test
@@ -502,13 +509,13 @@ add_executable(xb_wire_owned_codegen_test wire_owned_codegen_test.cpp)
 target_link_libraries(xb_wire_owned_codegen_test
   PRIVATE Catch2::Catch2WithMain xb::header)
 target_compile_features(xb_wire_owned_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wire_owned_codegen_test TARGET xb_wire_owned_codegen_test)
+xb_add_test(NAME xb_wire_owned_codegen_test TARGET xb_wire_owned_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_wire_concept_codegen_test wire_concept_codegen_test.cpp)
 target_link_libraries(xb_wire_concept_codegen_test
   PRIVATE Catch2::Catch2WithMain xb::header)
 target_compile_features(xb_wire_concept_codegen_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_wire_concept_codegen_test TARGET xb_wire_concept_codegen_test)
+xb_add_test(NAME xb_wire_concept_codegen_test TARGET xb_wire_concept_codegen_test FUNCTIONS codegen)
 
 add_executable(xb_wire_layout_validation_test wire_layout_validation_test.cpp)
 target_link_libraries(xb_wire_layout_validation_test
@@ -595,50 +602,50 @@ add_executable(xb_validation_content_model_test validation_content_model_test.cp
 target_link_libraries(xb_validation_content_model_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_content_model_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_content_model_test TARGET xb_validation_content_model_test)
+xb_add_test(NAME xb_validation_content_model_test TARGET xb_validation_content_model_test FUNCTIONS validate)
 
 add_executable(xb_validation_simple_type_checker_test
   validation_simple_type_checker_test.cpp)
 target_link_libraries(xb_validation_simple_type_checker_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_simple_type_checker_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_simple_type_checker_test TARGET xb_validation_simple_type_checker_test)
+xb_add_test(NAME xb_validation_simple_type_checker_test TARGET xb_validation_simple_type_checker_test FUNCTIONS validate)
 
 add_executable(xb_validation_name_test_test validation_name_test_test.cpp)
 target_link_libraries(xb_validation_name_test_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_name_test_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_name_test_test TARGET xb_validation_name_test_test)
+xb_add_test(NAME xb_validation_name_test_test TARGET xb_validation_name_test_test FUNCTIONS validate)
 
 add_executable(xb_validation_validating_reader_test validation_validating_reader_test.cpp)
 target_link_libraries(xb_validation_validating_reader_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_validating_reader_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_validating_reader_test TARGET xb_validation_validating_reader_test)
+xb_add_test(NAME xb_validation_validating_reader_test TARGET xb_validation_validating_reader_test FUNCTIONS validate)
 
 add_executable(xb_validation_grammar_test validation_grammar_test.cpp)
 target_link_libraries(xb_validation_grammar_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_grammar_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_grammar_test TARGET xb_validation_grammar_test)
+xb_add_test(NAME xb_validation_grammar_test TARGET xb_validation_grammar_test FUNCTIONS validate)
 
 add_executable(xb_validation_validator_test validation_validator_test.cpp)
 target_link_libraries(xb_validation_validator_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_validator_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_validator_test TARGET xb_validation_validator_test)
+xb_add_test(NAME xb_validation_validator_test TARGET xb_validation_validator_test FUNCTIONS validate)
 
 add_executable(xb_validation_features_test validation_features_test.cpp)
 target_link_libraries(xb_validation_features_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_features_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_features_test TARGET xb_validation_features_test)
+xb_add_test(NAME xb_validation_features_test TARGET xb_validation_features_test FUNCTIONS validate)
 
 add_executable(xb_validation_document_check_test validation_document_check_test.cpp)
 target_link_libraries(xb_validation_document_check_test PRIVATE
   Catch2::Catch2WithMain rapidcheck xb::library)
 target_compile_features(xb_validation_document_check_test PRIVATE cxx_std_${xb_CXX_STANDARD})
-ctest_deps_add_test(NAME xb_validation_document_check_test TARGET xb_validation_document_check_test)
+xb_add_test(NAME xb_validation_document_check_test TARGET xb_validation_document_check_test FUNCTIONS validate)
 
 add_executable(xb_schema_documents_test schema_documents_test.cpp)
 target_link_libraries(xb_schema_documents_test PRIVATE

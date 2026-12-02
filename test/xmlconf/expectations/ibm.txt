@@ -1,0 +1,79 @@
+# Tests of the W3C XML Conformance Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xmlconf_suite --write-expectations writes this file.  Edit only
+# the reasons.
+ibm-invalid-P32-ibm32i01.xml	valid	xb accepts a document that breaks a validity constraint
+ibm-invalid-P32-ibm32i03.xml	valid	xb accepts a document that breaks a validity constraint
+ibm-invalid-P45-ibm45i01.xml	valid	xb accepts a document that breaks a validity constraint
+ibm-invalid-P49-ibm49i01.xml	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+ibm-invalid-P50-ibm50i01.xml	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+ibm-invalid-P51-ibm51i01.xml	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+ibm-not-wf-P32-ibm32n09.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P68-ibm68n06.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P75-ibm75n07.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P75-ibm75n09.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P77-ibm77n03.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P77-ibm77n04.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P79-ibm79n01.xml	valid	untriaged: xb accepted the document
+ibm-not-wf-P79-ibm79n02.xml	valid	untriaged: xb accepted the document
+ibm-valid-P01-ibm01v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P09-ibm09v03.xml	invalid	untriaged: cannot read the document: XML parse error at line 6: illegal parameter entity reference; well-formedness check: XML parse error at line 6: illegal parameter entity reference
+ibm-valid-P09-ibm09v05.xml	invalid	untriaged: cannot read the document: XML parse error at line 10: illegal parameter entity reference; well-formedness check: XML parse error at line 10: illegal parameter entity reference
+ibm-valid-P27-ibm27v03.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P29-ibm29v01.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P31-ibm31v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P32-ibm32v03.xml	invalid	the validator reports a wrong fixed value of an attribute in a valid document
+ibm-valid-P32-ibm32v04.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P33-ibm33v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P34-ibm34v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P35-ibm35v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P36-ibm36v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P37-ibm37v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P38-ibm38v01.xml	invalid	the validator reports xml:lang or xml:space as undeclared
+ibm-valid-P39-ibm39v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P43-ibm43v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P49-ibm49v01.xml	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+ibm-valid-P50-ibm50v01.xml	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+ibm-valid-P51-ibm51v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P51-ibm51v02.xml	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+ibm-valid-P52-ibm52v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P54-ibm54v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P54-ibm54v02.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P54-ibm54v03.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P55-ibm55v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v01.xml	invalid	the validator reports incomplete content in a valid document
+ibm-valid-P56-ibm56v02.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P56-ibm56v03.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P56-ibm56v04.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v05.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v06.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v07.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v08.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v09.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P56-ibm56v10.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P57-ibm57v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P58-ibm58v01.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P58-ibm58v02.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P59-ibm59v02.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P60-ibm60v01.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P60-ibm60v02.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P60-ibm60v03.xml	invalid	the validator reports an unexpected element in a valid document
+ibm-valid-P60-ibm60v04.xml	invalid	the validator reports text that is not allowed in a valid document
+ibm-valid-P61-ibm61v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P61-ibm61v02.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P62-ibm62v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P62-ibm62v02.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P62-ibm62v03.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P62-ibm62v04.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P62-ibm62v05.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P63-ibm63v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P63-ibm63v02.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P63-ibm63v03.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P63-ibm63v04.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P63-ibm63v05.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P64-ibm64v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P64-ibm64v02.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P64-ibm64v03.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P65-ibm65v01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P65-ibm65v02.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+ibm-valid-P78-ibm78v01.xml	invalid	untriaged: cannot read the document: XML parse error at line 13: error in processing external entity reference; well-formedness check: XML parse error at line 13: error in processing external entity reference

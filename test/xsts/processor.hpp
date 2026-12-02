@@ -12,7 +12,8 @@
 ///   - check gives valid or invalid when it could read the document, and
 ///     not_checked when it could not.
 
-#include "verdict.hpp"
+#include "suite/result.hpp"
+#include "suite/verdict.hpp"
 
 #include <filesystem>
 #include <memory>
@@ -21,10 +22,8 @@
 
 namespace xb::xsts {
 
-  struct check_outcome {
-    verdict result = verdict::not_checked;
-    std::string detail; ///< Why the result is not valid, or empty.
-  };
+  using suite::check_outcome;
+  using suite::verdict;
 
   /// A schema that loaded, ready to check instance documents.
   class loaded_schema {

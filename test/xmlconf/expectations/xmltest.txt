@@ -1,0 +1,43 @@
+# Tests of the W3C XML Conformance Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xmlconf_suite --write-expectations writes this file.  Edit only
+# the reasons.
+invalid--002	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+invalid--005	invalid	xb cannot read the DTD: dtd_parser: unexpected token '..'
+invalid--006	invalid	xb cannot read the DTD: dtd_parser: expected content spec
+invalid-not-sa-022	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+not-wf-not-sa-002	valid	untriaged: xb accepted the document
+not-wf-sa-085	valid	untriaged: xb accepted the document
+valid-ext-sa-001	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-002	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-003	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-004	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-005	invalid	untriaged: cannot read the document: XML parse error at line 7: error in processing external entity reference; well-formedness check: XML parse error at line 6: error in processing external entity reference
+valid-ext-sa-006	invalid	untriaged: cannot read the document: XML parse error at line 7: error in processing external entity reference; well-formedness check: XML parse error at line 6: error in processing external entity reference
+valid-ext-sa-007	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-008	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-009	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-011	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-ext-sa-012	invalid	untriaged: cannot read the document: XML parse error at line 10: error in processing external entity reference; well-formedness check: XML parse error at line 9: error in processing external entity reference
+valid-ext-sa-013	invalid	untriaged: cannot read the document: XML parse error at line 11: error in processing external entity reference; well-formedness check: XML parse error at line 10: error in processing external entity reference
+valid-ext-sa-014	invalid	untriaged: cannot read the document: XML parse error at line 6: error in processing external entity reference; well-formedness check: XML parse error at line 5: error in processing external entity reference
+valid-not-sa-003	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-004	invalid	xb cannot read the DTD: dtd_parser: unexpected token '..'
+valid-not-sa-013	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-014	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-015	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-016	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-018	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-019	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-020	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-021	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-023	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-024	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-025	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'
+valid-not-sa-027	invalid	xb cannot read the DTD: dtd_parser: unexpected token '..'
+valid-not-sa-028	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-029	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-030	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
+valid-not-sa-031	invalid	untriaged: cannot read the document: XML parse error at line 4: illegal parameter entity reference; well-formedness check: XML parse error at line 4: illegal parameter entity reference
+valid-sa-090	invalid	the validator reports incomplete content in a valid document
+valid-sa-092	invalid	the validator reports an unexpected element in a valid document

@@ -27,12 +27,15 @@
 ///   - With n applicable expected elements: n == 0 skips the test
 ///     (no_applicable_expected), n >= 2 skips it (ambiguous_expected), and
 ///     n == 1 runs it if the result is "valid" or "invalid".
+///   - With config.only_expected_valid, a test that would run with the
+///     result "invalid" is skipped (not_for_generated_code).  Each other
+///     decision is the same as without it.
 ///   - The decision does not depend on the order of the tokens in a version
 ///     list, or on the order of the expected elements.
 ///   - to_string gives a different, non-empty text for each skip reason.
 
 #include "catalog.hpp"
-#include "verdict.hpp"
+#include "suite/verdict.hpp"
 
 #include <set>
 #include <string>
@@ -41,10 +44,18 @@
 
 namespace xb::xsts {
 
+  using suite::verdict;
+
   struct configuration {
     std::set<std::string> supported_tokens;
     /// The statuses of the tests to run.  A test without a status runs.
     std::set<std::string> runnable_statuses;
+    /// Run only the tests whose expected result is valid.  The run of the
+    /// generated code needs it: generated code exists only for a schema that
+    /// loads, and for an instance that the validator accepts, so a test
+    /// whose expected result is invalid does not check the generated code.
+    /// The other tests are skipped (skip_reason::not_for_generated_code).
+    bool only_expected_valid = false;
   };
 
   enum class skip_reason {
@@ -56,6 +67,7 @@ namespace xb::xsts {
     no_applicable_expected,
     ambiguous_expected,
     expected_not_valid_or_invalid,
+    not_for_generated_code,
   };
 
   std::string_view

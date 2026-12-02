@@ -38,13 +38,4 @@ namespace xb::xsts {
     return text;
   }
 
-  std::string
-  format_differences(const std::vector<difference>& differences) {
-    std::string text;
-    for (const auto& d : differences)
-      text +=
-          std::string(to_string(d.kind)) + ": " + d.id + ": " + d.detail + "\n";
-    return text;
-  }
-
 } // namespace xb::xsts

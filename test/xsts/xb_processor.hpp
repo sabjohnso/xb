@@ -26,14 +26,9 @@
 /// issue 37).  Thus load gives invalid for both.
 
 #include "processor.hpp"
-#include "selection.hpp"
+#include "xb_configuration.hpp"
 
 namespace xb::xsts {
-
-  /// The configuration of xb: an XSD 1.1 processor.  It has only the
-  /// version tokens that the pinned suite uses and that xb supports.
-  configuration
-  xb_configuration();
 
   class xb_processor final : public processor {
   public:

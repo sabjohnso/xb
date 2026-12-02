@@ -8,6 +8,7 @@ add_library(xb_objects OBJECT
   any_element.cpp
   decimal.cpp
   expat_reader.cpp
+  feature_log.cpp
   integer.cpp
   ostream_writer.cpp
   year_month_duration.cpp

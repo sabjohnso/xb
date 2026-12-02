@@ -1,6 +1,9 @@
 #include "runner.hpp"
 
+#include "suite/parallel.hpp"
+
 #include <algorithm>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <set>
@@ -85,16 +88,24 @@ namespace xb::xsts {
       }
     }
 
+    // One group of one set: the unit of work for the parallel loop.
+    struct group_job {
+      const test_set* set;
+      std::string_view set_id;
+      const test_group* group;
+    };
+
     // A fail-fast check: it throws at the first id that an earlier test has.
     void
-    require_unique_ids(const test_set& set, std::string_view set_id) {
+    require_unique_ids(const std::vector<identified_test_set>& sets) {
       std::set<std::string> ids;
-      for (const auto& group : set.groups)
-        for (const auto* test : tests_of(group)) {
-          auto id = test_id(set_id, group, *test);
-          if (!ids.insert(id).second)
-            throw std::invalid_argument("two tests have the id " + id);
-        }
+      for (const auto& s : sets)
+        for (const auto& group : s.set.groups)
+          for (const auto* test : tests_of(group)) {
+            auto id = test_id(s.id, group, *test);
+            if (!ids.insert(id).second)
+              throw std::invalid_argument("two tests have the id " + id);
+          }
     }
 
   } // namespace
@@ -106,13 +117,34 @@ namespace xb::xsts {
   }
 
   run_report
-  run_test_set(const test_set& set, std::string_view set_id,
-               const configuration& config, const processor& proc) {
-    require_unique_ids(set, set_id);
+  run_test_sets(const std::vector<identified_test_set>& sets,
+                const configuration& config, const processor& proc,
+                std::size_t jobs) {
+    require_unique_ids(sets);
+    std::vector<group_job> flat;
+    for (const auto& s : sets)
+      for (const auto& group : s.set.groups)
+        flat.push_back({&s.set, s.id, &group});
+    std::vector<run_report> parts(flat.size());
+    suite::parallel_for(parts.size(), jobs, [&](std::size_t i) {
+      run_group(*flat[i].set, flat[i].set_id, *flat[i].group, config, proc,
+                parts[i]);
+    });
     run_report report;
-    for (const auto& group : set.groups)
-      run_group(set, set_id, group, config, proc, report);
+    for (auto& part : parts) {
+      std::move(part.results.begin(), part.results.end(),
+                std::back_inserter(report.results));
+      std::move(part.skipped.begin(), part.skipped.end(),
+                std::back_inserter(report.skipped));
+    }
     return report;
+  }
+
+  run_report
+  run_test_set(const test_set& set, std::string_view set_id,
+               const configuration& config, const processor& proc,
+               std::size_t jobs) {
+    return run_test_sets({{std::string(set_id), set}}, config, proc, jobs);
   }
 
 } // namespace xb::xsts

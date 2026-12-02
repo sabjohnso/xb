@@ -1,5 +1,7 @@
 #include <xb/dtd_parser.hpp>
 
+#include "feature_log.hpp"
+
 #include <stdexcept>
 #include <unordered_map>
 
@@ -716,6 +718,7 @@ namespace xb {
 
   dtd::document
   dtd_parser::parse(const std::string& source) {
+    feature_log::record_dtd(source);
     parser p(source);
     return p.parse();
   }

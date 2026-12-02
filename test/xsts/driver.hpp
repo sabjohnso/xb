@@ -18,25 +18,34 @@
 ///   - An expectations file that does not exist has no entries.
 ///   - After run_driver with write_expectations, a run without it on the
 ///     same suite has the exit status 0.
+///   - run_driver gives the same report for each options.jobs: it parses all
+///     the test sets of the contributor first, and runs that number of
+///     groups of any set at the same time (runner.hpp, run_test_sets).
 ///   - run_driver does not throw.  A failure is exit status 2 with a
 ///     message in the report.
 
 #include "arguments.hpp"
 #include "processor.hpp"
 #include "selection.hpp"
+#include "suite/finish.hpp"
 
-#include <string>
+#include <string_view>
 
 namespace xb::xsts {
 
-  inline constexpr int exit_match = 0;
-  inline constexpr int exit_differences = 1;
-  inline constexpr int exit_error = 2;
+  using suite::driver_outcome;
+  using suite::exit_differences;
+  using suite::exit_error;
+  using suite::exit_match;
 
-  struct driver_outcome {
-    int exit_status = exit_error;
-    std::string report; ///< Text for the standard output.
-  };
+  /// The comment lines at the start of an expectations file of the XSTS
+  /// run.  The run of the validator and the run of the generated code write
+  /// the same text.
+  inline constexpr std::string_view expectations_header =
+      "# Tests of the W3C XML Schema Test Suite that xb fails.\n"
+      "# Each line: <test id> TAB <verdict of xb> TAB <reason>.\n"
+      "# xb_xsts --write-expectations writes this file.  Edit only the\n"
+      "# reasons.\n";
 
   /// Runs the tests that `config` selects through `proc`.
   driver_outcome

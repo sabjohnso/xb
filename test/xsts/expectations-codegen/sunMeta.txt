@@ -1,0 +1,391 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+sunMeta/AGroupDef.testSet#ag_attrusens00101m1_p/AG_attrUseNS00101m1_p	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_attrusens00101m1_p/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_attrwcard00101m1/AG_attrWCard00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_attrwcard00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_name00101m1_p/AG_name00101m1_p	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_name00101m1_p/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_targetns00101m1_p/AG_targetNS00101m1_p	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#ag_targetns00101m1_p/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#annotation00101m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AGroupDef.testSet#annotation00101m4/annotation00101m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_annotation00101m1/AD_annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_annotation00101m2/AD_annotation00101m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_annotation00101m2/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_scope00101m1/AD_scope00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrDecl.testSet#ad_scope00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrUse.testSet#au_attrdecl00101m1_p/AU_attrDecl00101m1_p	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrUse.testSet#au_attrdecl00101m1_p/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrUse.testSet#au_required00101m1/AU_required00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/AttrUse.testSet#au_required00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/CType.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/CType.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/CType.testSet#annotation00101m2/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/CType.testSet#annotation00101m2/annotation00101m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/CType.testSet#attributeuses00101m1/Positive	invalid	untriaged: reading failed: invalid integer value: 
+sunMeta/CType.testSet#contenttype00401m/contentType00401m	invalid	untriaged: content_type.hpp:35:39: error: no member named 'read_simple_content' in namespace 'xb'
+sunMeta/CType.testSet#contenttype00401m/contentType00401m1_p	not_checked	untriaged: the schema did not load: content_type.hpp:35:39: error: no member named 'read_simple_content' in namespace 'xb'
+sunMeta/CType.testSet#derivationmethod00102m1/Positive	invalid	untriaged: reading failed: invalid integer value: 
+sunMeta/CType.testSet#derivationmethod00102m2/Positive	invalid	untriaged: reading failed: invalid integer value: 
+sunMeta/CType.testSet#targetns00101m/targetNS00101m1_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/CType/targetNS/targetNS00101m/targetNS00101m1_p.xml:10:1: /{targetNS}test: The element is not declared.
+sunMeta/ElemDecl.testSet#abstract00101m/abstract00101m	invalid	untriaged: abstract.hpp:14:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#abstract00101m/abstract00101m1_p	not_checked	untriaged: the schema did not load: abstract.hpp:14:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#abstract00201m2/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#abstract00201m2/abstract00201m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#abstract00201m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#abstract00201m3/abstract00201m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#annotation00101m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#annotation00101m3/annotation00101m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00101m/disallowedSubst00101m	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00101m/disallowedSubst00101m1_p	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00102m1/Positive	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00102m1/disallowedSubst00102m1	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00102m2/disallowedSubst00102m2	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00105m/disallowedSubst00105m	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00105m/disallowedSubst00105m1_p	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00106m1/Positive	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00106m1/disallowedSubst00106m1	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00106m2/disallowedSubst00106m2	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00202m12/Positive	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00202m12/disallowedSubst00202m12	invalid	untriaged: disallowed_subst.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00301m1/Positive	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00301m1/disallowedSubst00301m1	invalid	untriaged: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00301m2/disallowedSubst00301m2	invalid	untriaged: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00401m1/Positive	not_checked	untriaged: the schema did not load: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00401m1/disallowedSubst00401m1	invalid	untriaged: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00401m2/disallowedSubst00401m2	invalid	untriaged: disallowed_subst.hpp:13:33: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#disallowedsubst00501m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:41: /{ElemDecl/disallowedSubst}root: The content is incomplete. Expected: {ElemDecl/disallowedSubst}Head, {ElemDecl/disallowedSubst}M
+sunMeta/ElemDecl.testSet#disallowedsubst00502m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:41: /{ElemDecl/disallowedSubst}root: The content is incomplete. Expected: {ElemDecl/disallowedSubst}Head, {ElemDecl/disallowedSubst}M
+sunMeta/ElemDecl.testSet#disallowedsubst00502m2/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:41: /{ElemDecl/disallowedSubst}root: The content is incomplete. Expected: {ElemDecl/disallowedSubst}Head, {ElemDecl/disallowedSubst}M
+sunMeta/ElemDecl.testSet#disallowedsubst00503m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:41: /{ElemDecl/disallowedSubst}root: The content is incomplete. Expected: {ElemDecl/disallowedSubst}Head, {ElemDecl/disallowedSubst}M
+sunMeta/ElemDecl.testSet#disallowedsubst00503m2/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:41: /{ElemDecl/disallowedSubst}root: The content is incomplete. Expected: {ElemDecl/disallowedSubst}Head, {ElemDecl/disallowedSubst}M
+sunMeta/ElemDecl.testSet#idconstrdefs00301m/idConstrDefs00301m1_p	invalid	untriaged: the validator rejects the written document: the written document:1:101: /{ElemDecl/identityConstraintDefs}root/Element[2]: Duplicate ID 'e001'.
+sunMeta/ElemDecl.testSet#idconstrdefs00301m/idConstrDefs00301m2_n	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/ElemDecl/identityConstraintDefs/idConstrDefs00301m/idConstrDefs00301m2_n.xml:18:16: /{ElemDecl/identityConstraintDefs}root/Element[2]: Du
+sunMeta/ElemDecl.testSet#idconstrdefs00302m/idConstrDefs00302m1_p	invalid	untriaged: the value of the written document is not equal to the first value
+sunMeta/ElemDecl.testSet#idconstrdefs00403m/idConstrDefs00403m1_p	invalid	untriaged: the value of the written document is not equal to the first value
+sunMeta/ElemDecl.testSet#maxoccurs00101m/maxOccurs00101m	invalid	untriaged: max_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#maxoccurs00101m/maxOccurs00101m1_p	not_checked	untriaged: the schema did not load: max_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#maxoccurs00201m/maxOccurs00201m	invalid	untriaged: max_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#maxoccurs00201m/maxOccurs00201m1_p	not_checked	untriaged: the schema did not load: max_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#minoccurs00101m/minOccurs00101m	invalid	untriaged: min_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#minoccurs00101m/minOccurs00101m1_p	not_checked	untriaged: the schema did not load: min_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#minoccurs00201m/minOccurs00201m	invalid	untriaged: min_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#minoccurs00201m/minOccurs00201m1_p	not_checked	untriaged: the schema did not load: min_occurs.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00101m/name00101m1_p	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#name00201m1/Positive	not_checked	untriaged: the schema did not load: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00201m1/name00201m1	invalid	untriaged: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00201m2/Positive	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#name00301m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00301m1/name00301m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00401m1/Positive	not_checked	untriaged: the schema did not load: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00401m1/name00401m1	invalid	untriaged: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00401m2/Positive	not_checked	untriaged: the schema did not load: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00401m2/name00401m2	invalid	untriaged: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m1/Positive	not_checked	untriaged: the schema did not load: name.hpp:39:21: error: no matching function for call to 'format'
+sunMeta/ElemDecl.testSet#name00501m1/name00501m1	invalid	untriaged: name.hpp:39:21: error: no matching function for call to 'format'
+sunMeta/ElemDecl.testSet#name00501m11/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m11/name00501m11	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m13/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m13/name00501m13	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m14/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m14/name00501m14	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m15/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m15/name00501m15	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m3/name00501m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m5/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m5/name00501m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m7/name00501m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m9/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00501m9/name00501m9	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00502m1/Positive	not_checked	untriaged: the schema did not load: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00502m1/name00502m1	invalid	untriaged: name.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00503m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00503m1/name00503m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00504m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00504m1/name00504m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00504m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00504m3/name00504m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00601m/name00601m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#name00601m/name00601m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00101m1/Positive	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#nillable00102m/nillable00102m1_p	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#nillable00201m/nillable00201m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00201m/nillable00201m3_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00301m/nillable00301m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00301m/nillable00301m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00302m/nillable00302m	invalid	untriaged: nillable.hpp:13:36: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#nillable00302m/nillable00302m1_p	not_checked	untriaged: the schema did not load: nillable.hpp:13:36: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#nillable00401m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00401m1/nillable00401m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00401m2/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#nillable00401m2/nillable00401m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00101m/scope00101m	invalid	untriaged: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00101m/scope00101m1_p	not_checked	untriaged: the schema did not load: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00201m1/Positive	not_checked	untriaged: the schema did not load: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00201m1/scope00201m1	invalid	untriaged: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00301m/scope00301m	invalid	untriaged: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#scope00301m/scope00301m1_p	not_checked	untriaged: the schema did not load: scope.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpaffil00101m/substGrpAffil00101m	invalid	untriaged: subst_group_affilation.hpp:30:3: error: unknown type name 'g_year'
+sunMeta/ElemDecl.testSet#substgrpaffil00101m/substGrpAffil00101m1_p	not_checked	untriaged: the schema did not load: subst_group_affilation.hpp:30:3: error: unknown type name 'g_year'
+sunMeta/ElemDecl.testSet#substgrpaffil00201m/substGrpAffil00201m	invalid	untriaged: subst_group_affilation.hpp:13:48: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#substgrpaffil00201m/substGrpAffil00201m1_p	not_checked	untriaged: the schema did not load: subst_group_affilation.hpp:13:48: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00202m1/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00202m1/substGrpExcl00202m1	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00301m1/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00301m1/substGrpExcl00301m1	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00301m3/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00301m3/substGrpExcl00301m3	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00303m1/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00303m1/substGrpExcl00303m1	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00303m3/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00303m3/substGrpExcl00303m3	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m1/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m1/substGrpExcl00401m1	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m2/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m2/substGrpExcl00401m2	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m3/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m3/substGrpExcl00401m3	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m4/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m4/substGrpExcl00401m4	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m5/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m5/substGrpExcl00401m5	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m6/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00401m6/substGrpExcl00401m6	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00402m7/Positive	not_checked	untriaged: the schema did not load: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#substgrpexcl00402m7/substGrpExcl00402m7	invalid	untriaged: subst_group_exclusions.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00101m/targetNS00101m1_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/ElemDecl/targetNS/targetNS00101m/targetNS00101m1_p.xml:9:1: /{ElemDecl/targetNSa}number: The element is not declared.
+sunMeta/ElemDecl.testSet#targetns00201m/targetNS00201m1_p	invalid	untriaged: reading failed: decimal: invalid character in '
+sunMeta/ElemDecl.testSet#targetns00301m1/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00301m1/targetNS00301m1	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00301m2/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00301m2/targetNS00301m2	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00301m3/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00301m3/targetNS00301m3	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m1/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m1/targetNS00302m1	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m2/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m2/targetNS00302m2	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m3/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00302m3/targetNS00302m3	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m1/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m1/targetNS00303m1	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m2/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m2/targetNS00303m2	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m3/Positive	not_checked	untriaged: the schema did not load: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00303m3/targetNS00303m3	invalid	untriaged: target_ns.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00401m/targetNS00401m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00401m/targetNS00401m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00402m/targetNS00402m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#targetns00402m/targetNS00402m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef00101m/typeDef00101m1_p	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#typedef00201m/typeDef00201m1_p	invalid	untriaged: reading failed: decimal: invalid character in '
+sunMeta/ElemDecl.testSet#typedef00203m/typeDef00203m1_p	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#typedef00204m/typeDef00204m1_p	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#typedef00205m/typeDef00205m	invalid	untriaged: type_def.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef00205m/typeDef00205m1_p	not_checked	untriaged: the schema did not load: type_def.hpp:11:3: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef00501m1/Positive	not_checked	untriaged: the schema did not load: type_def.hpp:13:36: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#typedef00501m1/typeDef00501m1	invalid	untriaged: type_def.hpp:13:36: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#typedef00601m/typeDef00601m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#typedef00601m/typeDef00601m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#typedef00701m/typeDef00701m	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef00701m/typeDef00701m1_p	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef00802m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:46: /{ElemDecl/typeDef}root/{ElemDecl/typeDef}Element[1]: Invalid value: The text does not match the pattern.
+sunMeta/ElemDecl.testSet#typedef00901m1/Positive	invalid	untriaged: reading failed: invalid boolean value: 
+sunMeta/ElemDecl.testSet#typedef01101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01101m1/typeDef01101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01201m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01201m1/typeDef01201m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01202m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01202m1/typeDef01202m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#typedef01301m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#typedef01301m1/typeDef01301m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#typedef01401m1/Positive	invalid	untriaged: reading failed: integer: invalid character in '
+sunMeta/ElemDecl.testSet#typedef01501m1/Positive	not_checked	untriaged: the schema did not load: type_def.hpp:16:58: error: use of undeclared identifier 'any_simple_type'
+sunMeta/ElemDecl.testSet#typedef01501m1/typeDef01501m1	invalid	untriaged: type_def.hpp:16:58: error: use of undeclared identifier 'any_simple_type'
+sunMeta/ElemDecl.testSet#valueconstraint00101m1/Positive	invalid	untriaged: reading failed: decimal: empty string
+sunMeta/ElemDecl.testSet#valueconstraint00201m/valueConstraint00201m	invalid	untriaged: value_constraint.hpp:15:24: error: no viable conversion from 'int' to 'twelve_type' (aka 'vector<basic_string<char>>')
+sunMeta/ElemDecl.testSet#valueconstraint00201m/valueConstraint00201m1_p	not_checked	untriaged: the schema did not load: value_constraint.hpp:15:24: error: no viable conversion from 'int' to 'twelve_type' (aka 'vector<basic_string<char>>')
+sunMeta/ElemDecl.testSet#valueconstraint00401m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m1/valueConstraint00401m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m3/valueConstraint00401m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m4/valueConstraint00401m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m5/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m5/valueConstraint00401m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m7/valueConstraint00401m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m9/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00401m9/valueConstraint00401m9	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m1/valueConstraint00402m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m3/valueConstraint00402m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m4/valueConstraint00402m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m5/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m5/valueConstraint00402m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m7/valueConstraint00402m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m9/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00402m9/valueConstraint00402m9	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00501m4/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00501m5/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00601m1/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00601m3/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00601m5/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00601m7/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint00701m1/Positive	not_checked	untriaged: the schema did not load: value_constraint.hpp:16:58: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00701m1/valueConstraint00701m1	invalid	untriaged: value_constraint.hpp:16:58: error: use of undeclared identifier 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00801m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00801m1/valueConstraint00801m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint00901m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#valueconstraint00901m1/valueConstraint00901m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_simple_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m1/valueConstraint01001m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m2/valueConstraint01001m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m3/valueConstraint01001m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m4/valueConstraint01001m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m5/valueConstraint01001m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m6/valueConstraint01001m6	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m7/valueConstraint01001m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m8/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01001m8/valueConstraint01001m8	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/ElemDecl.testSet#valueconstraint01101m1/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/ElemDecl.testSet#valueconstraint01101m3/Positive	invalid	untriaged: reading failed: invalid floating-point value: 
+sunMeta/IdConstrDefs.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: annotation.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/IdConstrDefs.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: annotation.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/IdConstrDefs.testSet#annotation00101m4/Positive	not_checked	untriaged: the schema did not load: annotation.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/IdConstrDefs.testSet#annotation00101m4/annotation00101m4	invalid	untriaged: annotation.hpp:13:3: error: unknown type name 'any_type'
+sunMeta/IdConstrDefs.testSet#fields00202m1/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m1/fields00202m1	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m2/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m2/fields00202m2	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m3/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m3/fields00202m3	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m4/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m4/fields00202m4	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00202m5/fields00202m5	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m1/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m1/fields00203m1	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m2/fields00203m2	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m3/fields00203m3	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m4/Positive	not_checked	untriaged: the schema did not load: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m4/fields00203m4	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/IdConstrDefs.testSet#fields00203m5/fields00203m5	invalid	untriaged: fields.hpp:13:3: error: unknown type name 'any_simple_type'
+sunMeta/MGroup.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m10/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m10/annotation00101m10	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m13/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m13/annotation00101m13	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m16/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m16/annotation00101m16	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m4/annotation00101m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#annotation00101m7/annotation00101m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroup.testSet#particles00202m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:23: /{particles}a: The content is incomplete. Expected: date, num.
+sunMeta/MGroup.testSet#particles00203m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:23: /{particles}a: The content is incomplete. Expected: date, marked, num.
+sunMeta/MGroup.testSet#particles00204m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:23: /{particles}a: The content is incomplete. Expected: date, num.
+sunMeta/MGroup.testSet#particles00205m1/Positive	invalid	untriaged: the validator rejects the written document: the written document:1:23: /{particles}a: The content is incomplete. Expected: an element that the wildcard allows.
+sunMeta/MGroupDef.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroupDef.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroupDef.testSet#annotation00101m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/MGroupDef.testSet#annotation00101m4/annotation00101m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Notation.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Notation.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Notation.testSet#annotation00101m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Notation.testSet#annotation00101m3/annotation00101m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/SType.testSet#st_basetd00302m/ST_baseTD00302m	invalid	untriaged: st_base_td.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_basetd00302m/ST_baseTD00302m1_p	not_checked	untriaged: the schema did not load: st_base_td.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test' (aka 'variant<basic_string<char>, basic_
+sunMeta/SType.testSet#st_basetd00302m/ST_baseTD00302m2_p	not_checked	untriaged: the schema did not load: st_base_td.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test' (aka 'variant<basic_string<char>, basic_
+sunMeta/SType.testSet#st_facets00118m/ST_facets00118m	invalid	untriaged: st_facets.hpp:14:16: error: invalid operands to binary expression ('const xb::date' and 'xb::date')
+sunMeta/SType.testSet#st_facets00118m/ST_facets00118m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:14:16: error: invalid operands to binary expression ('const xb::date' and 'xb::date')
+sunMeta/SType.testSet#st_facets00119m/ST_facets00119m	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_month'
+sunMeta/SType.testSet#st_facets00119m/ST_facets00119m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_month'
+sunMeta/SType.testSet#st_facets00120m/ST_facets00120m	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_year'
+sunMeta/SType.testSet#st_facets00120m/ST_facets00120m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_year'
+sunMeta/SType.testSet#st_facets00121m/ST_facets00121m	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+sunMeta/SType.testSet#st_facets00121m/ST_facets00121m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+sunMeta/SType.testSet#st_facets00122m/ST_facets00122m	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_day'
+sunMeta/SType.testSet#st_facets00122m/ST_facets00122m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_day'
+sunMeta/SType.testSet#st_facets00123m/ST_facets00123m	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_month_day'
+sunMeta/SType.testSet#st_facets00123m/ST_facets00123m1_p	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_month_day'
+sunMeta/SType.testSet#st_facets00124m1/Positive	not_checked	untriaged: the schema did not load: st_facets.hpp:10:14: error: unknown type name 'g_month_day'
+sunMeta/SType.testSet#st_facets00124m1/ST_facets00124m1	invalid	untriaged: st_facets.hpp:10:14: error: unknown type name 'g_month_day'
+sunMeta/SType.testSet#st_final00101m3/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00101m3/ST_final00101m3	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00101m4/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00101m4/ST_final00101m4	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00101m5/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00101m5/ST_final00101m5	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00101m6/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00101m6/ST_final00101m6	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00102m3/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00102m3/ST_final00102m3	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00102m4/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00102m4/ST_final00102m4	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00102m5/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00102m5/ST_final00102m5	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_final00102m6/Positive	not_checked	untriaged: the schema did not load: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_s
+sunMeta/SType.testSet#st_final00102m6/ST_final00102m6	invalid	untriaged: st_final.hpp:36:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'test1' (aka 'variant<basic_string<char>, basic_string<char>>')
+sunMeta/SType.testSet#st_name00401m/ST_name00401m1_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/SType/ST_name/ST_name00401m/ST_name00401m1_p.xml:10:1: /{ST_name}test: The element is not declared.
+sunMeta/SType.testSet#st_targetns00101m/ST_targetNS00101m1_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/SType/ST_targetNS/ST_targetNS00101m/ST_targetNS00101m1_p.xml:10:1: /{ST_targetNS}test: The element is not declared.
+sunMeta/SType.testSet#st_targetns00101m/ST_targetNS00101m2_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/SType/ST_targetNS/ST_targetNS00101m/ST_targetNS00101m2_p.xml:10:1: /{ST_targetNSa}test: The element is not declared.
+sunMeta/SType.testSet#st_targetns00201m/ST_targetNS00201m1_p	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/SType/ST_targetNS/ST_targetNS00201m/ST_targetNS00201m1_p.xml:10:1: /{ST_targetNS}test: The element is not declared.
+sunMeta/Schema.testSet#annotations00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m1/annotations00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m2/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m2/annotations00101m2	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m3/annotations00101m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m4/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m4/annotations00101m4	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m5/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m5/annotations00101m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m6/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Schema.testSet#annotations00101m6/annotations00101m6	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Wildcard.testSet#annotation00101m1/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Wildcard.testSet#annotation00101m1/annotation00101m1	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Wildcard.testSet#annotation00101m3/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Wildcard.testSet#annotation00101m3/annotation00101m3	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+sunMeta/Wildcard.testSet#annotation00101m5/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'; did you mean 'annotation::the_type::any_type'?
+sunMeta/Wildcard.testSet#annotation00101m5/annotation00101m5	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'; did you mean 'annotation::the_type::any_type'?
+sunMeta/Wildcard.testSet#annotation00101m7/Positive	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_type'; did you mean 'annotation::the_type::any_type'?
+sunMeta/Wildcard.testSet#annotation00101m7/annotation00101m7	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'; did you mean 'annotation::the_type::any_type'?
+sunMeta/suntest.testSet#identitytestsuitetest001/test.1.v	invalid	untriaged: reading failed: decimal: invalid character in ' 5 '
+sunMeta/suntest.testSet#identitytestsuitetest002/test	invalid	untriaged: foo.hpp:50:25: error: no matching function for call to 'format'
+sunMeta/suntest.testSet#identitytestsuitetest002/test.1.v	not_checked	untriaged: the schema did not load: foo.hpp:50:25: error: no matching function for call to 'format'
+sunMeta/suntest.testSet#identitytestsuitetest002/test.2.v	not_checked	untriaged: the schema did not load: foo.hpp:50:25: error: no matching function for call to 'format'
+sunMeta/suntest.testSet#identitytestsuitetest003/test.1.v	invalid	untriaged: reading failed: decimal: invalid character in ' 12 '
+sunMeta/suntest.testSet#identitytestsuitetest003/test.2.v	invalid	untriaged: reading failed: decimal: invalid character in ' -000 '
+sunMeta/suntest.testSet#xsd002/xsd002	invalid	untriaged: foo_com.hpp:14:44: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd002/xsd002.v00	not_checked	untriaged: the schema did not load: foo_com.hpp:14:44: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd002/xsd002.v01	not_checked	untriaged: the schema did not load: foo_com.hpp:14:44: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd003a/xsd003a.v00	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/combined/xsd003a/xsd003a.v00.xml:8:1: /{foo}root: The element is not declared.
+sunMeta/suntest.testSet#xsd003b/xsd003b.v00	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/combined/xsd003b/xsd003b.v00.xml:8:1: /{foo}root: The element is not declared.
+sunMeta/suntest.testSet#xsd003b/xsd003b.v01	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/combined/xsd003b/xsd003b.v01.xml:9:1: /{foo}root: The element is not declared.
+sunMeta/suntest.testSet#xsd005/xsd005	invalid	untriaged: foo.hpp:14:32: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd005/xsd005.v00	not_checked	untriaged: the schema did not load: foo.hpp:14:32: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd006/xsd006	invalid	untriaged: foo.hpp:15:32: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd006/xsd006.v00	not_checked	untriaged: the schema did not load: foo.hpp:15:32: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd008/xsd008	invalid	untriaged: foo.hpp:17:41: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd008/xsd008.v00	not_checked	untriaged: the schema did not load: foo.hpp:17:41: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd011/xsd011	invalid	untriaged: foo.hpp:19:3: error: unknown type name 'any_type'
+sunMeta/suntest.testSet#xsd011/xsd011.v00	not_checked	untriaged: the schema did not load: foo.hpp:19:3: error: unknown type name 'any_type'
+sunMeta/suntest.testSet#xsd012/xsd012	invalid	untriaged: foo.hpp:23:44: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd012/xsd012.v00	not_checked	untriaged: the schema did not load: foo.hpp:23:44: error: use of undeclared identifier 'any_type'
+sunMeta/suntest.testSet#xsd024/xsd024.v00	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/sunData/combined/xsd024/xsd024.xml:11:1: /{http://foo.com}root: The element is not declared.

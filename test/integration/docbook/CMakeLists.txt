@@ -6,4 +6,5 @@ target_compile_definitions(xb_docbook_integration_test PRIVATE
   XB_INCLUDE_DIR=${PROJECT_SOURCE_DIR}/src/include
   XB_LIB_FILE=$<TARGET_FILE:xb::library>
   XB_SANITIZERS=$<IF:$<CONFIG:RelWithDebInfo>,1,0>)
-ctest_deps_add_test(NAME xb_docbook_integration_test TARGET xb_docbook_integration_test)
+xb_add_test(NAME xb_docbook_integration_test TARGET xb_docbook_integration_test
+            FUNCTIONS read codegen validate)

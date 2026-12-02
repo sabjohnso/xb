@@ -84,19 +84,6 @@ TEST_CASE("The summary agrees with the counts of the report",
   }));
 }
 
-TEST_CASE("The differences give one line each, in order", "[xsts][report]") {
-  CHECK(rc::check([] {
-    const auto results = *gen_results();
-    const auto differences = compare(results, {});
-    const auto lines = lines_of(format_differences(differences));
-    RC_ASSERT(lines.size() == differences.size());
-    for (std::size_t i = 0; i < lines.size(); ++i)
-      RC_ASSERT(lines[i] == std::string(to_string(differences[i].kind)) + ": " +
-                                differences[i].id + ": " +
-                                differences[i].detail);
-  }));
-}
-
 TEST_CASE("The summary gives the counts and the skips by reason",
           "[xsts][report]") {
   run_report report;
@@ -115,12 +102,4 @@ TEST_CASE("The summary gives the counts and the skips by reason",
 TEST_CASE("A summary without skips is one line", "[xsts][report]") {
   CHECK(format_summary("x", run_report{}, 0) ==
         "x: 0 tests, 0 passed, 0 known failures, 0 skipped\n");
-}
-
-TEST_CASE("Each difference is one line", "[xsts][report]") {
-  CHECK(format_differences({{"a", difference_kind::regression, "d1"},
-                            {"b", difference_kind::stale_entry, "d2"}}) ==
-        "regression: a: d1\n"
-        "stale entry: b: d2\n");
-  CHECK(format_differences({}).empty());
 }

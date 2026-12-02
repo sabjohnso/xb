@@ -248,6 +248,7 @@ TEST_CASE("Each skip reason has its own name", "[xsts][selection]") {
       skip_reason::no_applicable_expected,
       skip_reason::ambiguous_expected,
       skip_reason::expected_not_valid_or_invalid,
+      skip_reason::not_for_generated_code,
   };
   std::set<std::string_view> names;
   for (const auto reason : reasons) {
@@ -255,4 +256,37 @@ TEST_CASE("Each skip reason has its own name", "[xsts][selection]") {
     names.insert(to_string(reason));
   }
   CHECK(names.size() == reasons.size());
+}
+
+TEST_CASE("With only_expected_valid a test that expects invalid is skipped, "
+          "and each other decision stays",
+          "[xsts][selection]") {
+  auto generated = config;
+  generated.only_expected_valid = true;
+  CHECK(rc::check([generated] {
+    const auto s = *gen_scenario();
+    const auto plain = select(s.set, s.group, s.test, config);
+    const auto restricted = select(s.set, s.group, s.test, generated);
+    if (plain == decision{run_test{verdict::invalid}}) {
+      RC_ASSERT(skipped_for(restricted, skip_reason::not_for_generated_code));
+    } else {
+      RC_ASSERT(restricted == plain);
+    }
+  }));
+}
+
+TEST_CASE("The run of generated code selects a schema test and an instance "
+          "test that expect valid",
+          "[xsts][selection]") {
+  auto generated = config;
+  generated.only_expected_valid = true;
+  const test_set set;
+  const auto group = group_with_schema_test();
+  for (const auto kind : {test_kind::schema, test_kind::instance}) {
+    CHECK(runs_with(select(set, group, plain_test(kind, "valid"), generated),
+                    verdict::valid));
+    CHECK(
+        skipped_for(select(set, group, plain_test(kind, "invalid"), generated),
+                    skip_reason::not_for_generated_code));
+  }
 }

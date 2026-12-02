@@ -22,7 +22,7 @@ target_compile_definitions(xb_codegen_compile_test PRIVATE
 if(xb_HAVE_RE2 AND NOT xb_RE2_FROM_SOURCE)
   target_compile_definitions(xb_codegen_compile_test PRIVATE XB_TEST_RE2_RUN)
 endif()
-ctest_deps_add_test(NAME xb_codegen_compile_test TARGET xb_codegen_compile_test)
+xb_add_test(NAME xb_codegen_compile_test TARGET xb_codegen_compile_test FUNCTIONS codegen)
 
 add_executable(xb_serialization_test serialization_test.cpp)
 target_link_libraries(xb_serialization_test PRIVATE Catch2::Catch2WithMain xb::library)
@@ -32,7 +32,7 @@ target_compile_definitions(xb_serialization_test PRIVATE
   XB_INCLUDE_DIR=${PROJECT_SOURCE_DIR}/src/include
   XB_LIB_FILE=$<TARGET_FILE:xb::library>
   XB_SANITIZERS=$<IF:$<CONFIG:RelWithDebInfo>,1,0>)
-ctest_deps_add_test(NAME xb_serialization_test TARGET xb_serialization_test)
+xb_add_test(NAME xb_serialization_test TARGET xb_serialization_test FUNCTIONS codegen)
 
 add_executable(xb_cli_test cli_test.cpp)
 target_link_libraries(xb_cli_test PRIVATE Catch2::Catch2WithMain)
@@ -45,7 +45,7 @@ if(xb_HAVE_RE2)
   target_compile_definitions(xb_cli_test PRIVATE XB_TEST_HAS_RE2)
 endif()
 add_dependencies(xb_cli_test xb)
-ctest_deps_add_test(NAME xb_cli_test TARGET xb_cli_test)
+xb_add_test(NAME xb_cli_test TARGET xb_cli_test FUNCTIONS codegen validate)
 
 xb_generate_cpp(
   TARGET xb_cmake_gen_test_types
@@ -113,7 +113,7 @@ target_link_libraries(xb_xeag_lexer_test PRIVATE Catch2::Catch2WithMain xb::libr
 target_compile_features(xb_xeag_lexer_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 target_compile_definitions(xb_xeag_lexer_test PRIVATE
   XB_SCHEMA_DIR=${PROJECT_SOURCE_DIR}/schema)
-ctest_deps_add_test(NAME xb_xeag_lexer_test TARGET xb_xeag_lexer_test)
+xb_add_test(NAME xb_xeag_lexer_test TARGET xb_xeag_lexer_test FUNCTIONS codegen)
 
 # xeag-lexer: wrapped header-only generated types
 xb_add_library(

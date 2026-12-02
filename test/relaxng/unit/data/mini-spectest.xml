@@ -1,0 +1,46 @@
+<!DOCTYPE testSuite [
+<!ENTITY e "<b/>">
+]>
+<testSuite>
+<author>Nobody</author>
+<testSuite>
+<section>3</section>
+<testCase>
+<section>3</section>
+<incorrect>
+<thisIsJunk/>
+</incorrect>
+</testCase>
+<testCase>
+<section>4.5</section>
+<section>4.6</section>
+<resource name="x">
+<element xmlns="http://relaxng.org/ns/structure/1.0" name="foo">
+  <empty/>
+</element>
+</resource>
+<dir name="sub">
+<resource name="y">
+<text/>
+</resource>
+<dir name="deep">
+<resource name="z">
+<empty/>
+</resource>
+</dir>
+</dir>
+<correct>
+<externalRef xmlns="http://relaxng.org/ns/structure/1.0" href="x"/>
+</correct>
+<valid>
+<foo/>
+</valid>
+<invalid>
+<bar/>
+</invalid>
+<invalid>
+<foo>&e;</foo>
+</invalid>
+</testCase>
+</testSuite>
+</testSuite>

@@ -1,0 +1,355 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+saxonMeta/All.testSet#all001/all001.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all001/all001.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all002/all002.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all002/all002.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all003/all003.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all003/all003.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all003/all003.v03.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all003/all003.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all004/all004.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all004/all004.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all004/all004.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all005/all005.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/All.testSet#all006/all006.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/All.testSet#all007/all007.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all007/all007.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all201/all201.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all206/all206.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all211/all211.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all216/all216.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all217/all217.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all221/all221.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all222/all222.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all225/all225.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all226/all226.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all228/all228.xsd	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+saxonMeta/All.testSet#all230/all230.xsd	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_type'
+saxonMeta/All.testSet#all231/all231.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all232/all232.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all234/all234.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all301/all301.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all301/all301.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all304/all304.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all304/all304.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all306/all306.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all306/all306.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all307/all307.xsd	invalid	untriaged: generated.hpp:14:30: error: use of undeclared identifier 'any_type'
+saxonMeta/All.testSet#all314/all314.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:11:3: error: unknown type name 'any_type'
+saxonMeta/All.testSet#all314/all314.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:11:3: error: unknown type name 'any_type'
+saxonMeta/All.testSet#all314/all314.v05.xml	not_checked	untriaged: the schema did not load: generated.hpp:11:3: error: unknown type name 'any_type'
+saxonMeta/All.testSet#all314/all314.xsd	invalid	untriaged: generated.hpp:11:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert-simple005/assert-simple005.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:46:23: error: no matching function for call to 'format'
+saxonMeta/Assert.testSet#assert-simple005/assert-simple005.xsd	invalid	untriaged: generated.hpp:46:23: error: no matching function for call to 'format'
+saxonMeta/Assert.testSet#assert001/assert001.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/Assert.testSet#assert001/assert001.xsd	invalid	untriaged: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/Assert.testSet#assert002/assert002.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:27: error: no member named 'y' in '(anonymous namespace)::temp_type'
+saxonMeta/Assert.testSet#assert002/assert002.xsd	invalid	untriaged: generated.hpp:31:27: error: no member named 'y' in '(anonymous namespace)::temp_type'
+saxonMeta/Assert.testSet#assert003/assert003.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:3: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Assert.testSet#assert003/assert003.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:3: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Assert.testSet#assert003/assert003.xsd	invalid	untriaged: generated.hpp:13:3: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Assert.testSet#assert004/assert004.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert004/assert004.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert004/assert004.xsd	invalid	untriaged: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert005/assert005.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert005/assert005.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert005/assert005.xsd	invalid	untriaged: generated.hpp:14:3: error: unknown type name 'any_type'
+saxonMeta/Assert.testSet#assert007/assert007.v1.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Assert.testSet#assert008/assert008.v1.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Assert.testSet#assert008a/assert008a.v1.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Assert.testSet#assert013/assert013.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:6: /doc/temp[1]: Missing required attribute event.
+saxonMeta/Assert.testSet#assert014/assert014.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:6: /doc/temp[1]: Missing required attribute event.
+saxonMeta/Assert.testSet#assert015/assert015.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:6: /doc/temp[1]: Missing required attribute event.
+saxonMeta/Assert.testSet#assert020/assert020.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved element reference 'http://assert020.ns/:temp'
+saxonMeta/Assert.testSet#assert020/assert020.xsd	invalid	untriaged: schema_set: unresolved element reference 'http://assert020.ns/:temp'
+saxonMeta/Assert.testSet#assert021/assert021.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved element reference 'http://assert021.ns/:temp'
+saxonMeta/Assert.testSet#assert021/assert021.xsd	invalid	untriaged: schema_set: unresolved element reference 'http://assert021.ns/:temp'
+saxonMeta/Assert.testSet#assert024/assert024.v1.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/CTA.testSet#cta0001/cta0001	invalid	untriaged: The type messageType has no simple content.
+saxonMeta/CTA.testSet#cta0001/cta0001.v01	not_checked	untriaged: the schema did not load: The type messageType has no simple content.
+saxonMeta/CTA.testSet#cta0001/cta0001.v02	not_checked	untriaged: the schema did not load: The type messageType has no simple content.
+saxonMeta/CTA.testSet#cta0001/cta0001.v03	not_checked	untriaged: the schema did not load: The type messageType has no simple content.
+saxonMeta/CTA.testSet#cta0002/cta0002	invalid	untriaged: The type alternative test '@c2:min=1' of the element {http://cta0002/}message is not supported.  Use @name = 'value' or @name != 'value'.
+saxonMeta/CTA.testSet#cta0002/cta0002.v01	not_checked	untriaged: the schema did not load: The type alternative test '@c2:min=1' of the element {http://cta0002/}message is not supported.  Use @name = 'value' or @name != 'value'.
+saxonMeta/CTA.testSet#cta0008/cta0008	invalid	untriaged: generated.hpp:19:3: error: unknown type name 'g_year'
+saxonMeta/CTA.testSet#cta0008/cta0008.v01	not_checked	untriaged: the schema did not load: generated.hpp:19:3: error: unknown type name 'g_year'
+saxonMeta/CTA.testSet#cta0009/cta0009	invalid	untriaged: generated.hpp:13:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0009/cta0009.v01	not_checked	untriaged: the schema did not load: generated.hpp:13:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0009/cta0009.v02	not_checked	untriaged: the schema did not load: generated.hpp:13:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0010/cta0010	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0010/cta0010.v01	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0010/cta0010.v02	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0011/cta0011	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0011/cta0011.v01	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0011/cta0011.v02	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0012/cta0012	invalid	untriaged: generated.hpp:13:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0012/cta0012.v01	not_checked	untriaged: the schema did not load: generated.hpp:13:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0013/cta0013	invalid	untriaged: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0013/cta0013.v01	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0013/cta0013.v02	not_checked	untriaged: the schema did not load: The type {http://www.w3.org/2001/XMLSchema}error is not defined.
+saxonMeta/CTA.testSet#cta0014/cta0014	invalid	untriaged: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0014/cta0014.v01	not_checked	untriaged: the schema did not load: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0014/cta0014.v02	not_checked	untriaged: the schema did not load: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0015/cta0015	invalid	untriaged: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0015/cta0015.v01	not_checked	untriaged: the schema did not load: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0015/cta0015.v02	not_checked	untriaged: the schema did not load: generated.hpp:14:68: error: unknown type name 'g_year_month'; did you mean 'std::chrono::year_month'?
+saxonMeta/CTA.testSet#cta0040/cta0040	invalid	untriaged: generated.hpp:18:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0040/cta0040.v01	not_checked	untriaged: the schema did not load: generated.hpp:18:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0041/cta0041	invalid	untriaged: generated.hpp:18:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0041/cta0041.v01	not_checked	untriaged: the schema did not load: generated.hpp:18:33: error: use of undeclared identifier 'any_type'
+saxonMeta/CTA.testSet#cta0042/cta0042.v01	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Complex.testSet#complex003/complex003.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex004/complex004.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex004/complex004.v2.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex005/complex005.v2.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex006/complex006.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex006/complex006.v2.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Complex/complex006.v2.xml:3:21: /root: Invalid value: The text is not a decimal number.
+saxonMeta/Complex.testSet#complex007/complex007.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex007/complex007.v2.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Complex/complex006.v2.xml:3:21: /root: Invalid value: The text is not a decimal number.
+saxonMeta/Complex.testSet#complex009/complex009.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex009/complex009.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex009/complex009.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex010/complex010.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex011/complex011.v1.xml	invalid	untriaged: reading failed: decimal: invalid character in '
+saxonMeta/Complex.testSet#complex011/complex011.v2.xml	invalid	untriaged: reading failed: decimal: empty string
+saxonMeta/Complex.testSet#complex012/complex012.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.v4.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.v5.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.v6.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex012/complex012.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex013/complex013.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex013/complex013.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex013/complex013.xsd	invalid	untriaged: generated.hpp:13:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex014/complex014.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex014/complex014.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex014/complex014.xsd	invalid	untriaged: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex015/complex015.xsd	invalid	untriaged: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex023/complex001.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex024/complex001.xsd	invalid	untriaged: generated.hpp:15:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Complex.testSet#complex027/complex027.xsd	invalid	untriaged: The type B1 is its own base type.
+saxonMeta/Complex.testSet#unique003/unique003.v2.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id001/id001.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Id/id001.v01.xml:4:3: /doc/para[3]/@id-two: Duplicate ID 'eee'.
+saxonMeta/Id.testSet#id002/id002.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Id/id001.v01.xml:4:3: /doc/para[3]/@id-two: Duplicate ID 'eee'.
+saxonMeta/Id.testSet#id003/id003.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Id/id003.v01.xml:5:5: /doc/node[1]/node[2]/@id-two: Duplicate ID 'eee'.
+saxonMeta/Id.testSet#id004/id004.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id005/id005.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:57:14: error: no member named 'id_' in '(anonymous namespace)::node_type'; did you mean 'id'?
+saxonMeta/Id.testSet#id005/id005.xsd	invalid	untriaged: generated.hpp:57:14: error: no member named 'id_' in '(anonymous namespace)::node_type'; did you mean 'id'?
+saxonMeta/Id.testSet#id006/id006.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:86:14: error: no member named 'id_' in '(anonymous namespace)::node_type'; did you mean 'id'?
+saxonMeta/Id.testSet#id006/id006.xsd	invalid	untriaged: generated.hpp:86:14: error: no member named 'id_' in '(anonymous namespace)::node_type'; did you mean 'id'?
+saxonMeta/Id.testSet#id007/id007.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:87:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'mixed_a_list_item' (aka 'variant<basic_string<c
+saxonMeta/Id.testSet#id007/id007.xsd	invalid	untriaged: generated.hpp:87:12: error: no viable conversion from returned value of type 'std::basic_string<char>' to function return type 'mixed_a_list_item' (aka 'variant<basic_string<char>, basic_string<char>>
+saxonMeta/Id.testSet#id008/id008.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id009/id009.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id014/id014.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id015/id015.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id018/id018.v02.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id018/id018.v03.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Id.testSet#id022/id022.v01.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Open.testSet#open001/open001.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open001/open001.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open001/open001.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open001/open001.xsd	invalid	untriaged: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open002/open002.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open002/open002.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open002/open002.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open002/open002.xsd	invalid	untriaged: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open003/open003.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open003/open003.xsd	invalid	untriaged: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open004/open004.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open004/open004.xsd	invalid	untriaged: generated.hpp:13:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open005/open005.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open005/open005.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open005/open005.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open005/open005.v4.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open005/open005.xsd	invalid	untriaged: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open006/open006.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open006/open006.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open006/open006.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open006/open006.v4.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open006/open006.xsd	invalid	untriaged: generated.hpp:15:32: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open007/open007.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open007/open007.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open007/open007.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open008/open008.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open008/open008.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open008/open008.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open008/open008.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open009/open009.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open009/open009.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open009/open009.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open014/open014.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open014/open014.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open015/open015.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open015/open015.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open016/open016.v1.xml	invalid	untriaged: reading failed: date: insufficient digits
+saxonMeta/Open.testSet#open020/open020.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open020/open020.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open021/open021.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:16:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open021/open021.xsd	invalid	untriaged: generated.hpp:16:58: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open023/open023.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open023/open023.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open024/open024.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open024/open024.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open027/open027.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open027/open027.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open027/open027.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open027/open027.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open028/open028.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open028/open028.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open028/open028.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open028/open028.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open031/open031.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open031/open031.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open031/open031.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open031/open031.v4.xml	not_checked	untriaged: the schema did not load: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open031/open031.xsd	invalid	untriaged: generated.hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open034/open034.xsd	invalid	untriaged: .hpp:15:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open035/open035.v1.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Open/open035.v1.xml:2:3: /{http://www.books.org}BookStore/{http://www.books.org}Book[1]/@id: Undeclared attribute id.
+saxonMeta/Open.testSet#open042/open042.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open042/open042.xsd	invalid	untriaged: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open043/open043.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open043/open043.xsd	invalid	untriaged: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open044/open044.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open044/open044.xsd	invalid	untriaged: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open045/open045.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open045/open045.xsd	invalid	untriaged: schema_set: unresolved type reference ':alpha'
+saxonMeta/Open.testSet#open047/open047.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:16:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open047/open047.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:16:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open047/open047.v3.xml	not_checked	untriaged: the schema did not load: generated.hpp:16:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open047/open047.xsd	invalid	untriaged: generated.hpp:16:30: error: use of undeclared identifier 'any_type'
+saxonMeta/Open.testSet#open201/open201.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:17:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open201/open201.v2.xml	not_checked	untriaged: the schema did not load: generated.hpp:17:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open201/open201.xsd	invalid	untriaged: generated.hpp:17:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open202/open202.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:17:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open202/open202.xsd	invalid	untriaged: generated.hpp:17:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open205/open205.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:18:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Open.testSet#open205/open205.xsd	invalid	untriaged: generated.hpp:18:32: error: unknown type name 'any_type'; did you mean 'a_type'?
+saxonMeta/Override.testSet#over001/over001.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over001.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over002/over002.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over002.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over003/over003.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over003.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over004/over004.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over003.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over005/over005.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over005.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over006/over006.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over006.v01.xml:1:1: /section: The element is not declared.
+saxonMeta/Override.testSet#over007/over007.v01.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved group reference ':g'
+saxonMeta/Override.testSet#over007/over007.xsd	invalid	untriaged: schema_set: unresolved group reference ':g'
+saxonMeta/Override.testSet#over008/over008.v01.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved attribute group reference ':g'
+saxonMeta/Override.testSet#over008/over008.xsd	invalid	untriaged: schema_set: unresolved attribute group reference ':g'
+saxonMeta/Override.testSet#over009/over009.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over009.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over010/over010.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over010.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over012/over012.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over012.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over015/over015.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over015.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over015/over015.v02.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over015.v02.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over018/over018.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over018.v01.xml:2:1: /{http://example.com/over018}doc: The element is not declared.
+saxonMeta/Override.testSet#over019/over019.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over019.v01.xml:2:1: /{http://example.com/over019}doc: The element is not declared.
+saxonMeta/Override.testSet#over020/over020.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over019.v01.xml:2:1: /{http://example.com/over019}doc: The element is not declared.
+saxonMeta/Override.testSet#over023/over023.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over001.v01.xml:2:1: /doc: The element is not declared.
+saxonMeta/Override.testSet#over028/over028.v01.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference ':DressSizeType'
+saxonMeta/Override.testSet#over028/over028.xsd	invalid	untriaged: schema_set: unresolved type reference ':DressSizeType'
+saxonMeta/Override.testSet#over029/over029.v01.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference 'http://datypic.com/ord:ProductType'
+saxonMeta/Override.testSet#over029/over029.xsd	invalid	untriaged: schema_set: unresolved type reference 'http://datypic.com/ord:ProductType'
+saxonMeta/Override.testSet#over030/over030.v01.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Override/over030.v01.xml:1:1: /{http://example.org/ns/document}doc: The element is not declared.
+saxonMeta/Simple.testSet#simple001/simple001.v01.xml	invalid	untriaged: reading failed: invalid floating-point value: +INF
+saxonMeta/Simple.testSet#simple002/simple002.v01.xml	invalid	untriaged: reading failed: invalid floating-point value: +INF
+saxonMeta/Simple.testSet#simple012/simple012.v01.xml	not_checked	untriaged: the schema did not load: .hpp:65:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple012/simple012.v02.xml	not_checked	untriaged: the schema did not load: .hpp:65:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple012/simple012.xsd	invalid	untriaged: .hpp:65:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple013/simple013.v01.xml	not_checked	untriaged: the schema did not load: .hpp:65:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple013/simple013.xsd	invalid	untriaged: .hpp:65:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple016/simple016.v01.xml	not_checked	untriaged: the schema did not load: .hpp:52:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple016/simple016.xsd	invalid	untriaged: .hpp:52:14: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple022/simple022.v03.xml	invalid	untriaged: reading failed: invalid price_type value: 9.9900e0
+saxonMeta/Simple.testSet#simple040/simple040.v01.xml	not_checked	untriaged: the schema did not load: The pattern '[a-z-[m-n]]*' is not valid: the subtraction of a character class is not supported.
+saxonMeta/Simple.testSet#simple040/simple040.xsd	invalid	untriaged: The pattern '[a-z-[m-n]]*' is not valid: the subtraction of a character class is not supported.
+saxonMeta/Simple.testSet#simple046/simple046.v01.xml	not_checked	untriaged: the schema did not load: The pattern '[a-zA-[pqr]]*' is not valid: the subtraction of a character class is not supported.
+saxonMeta/Simple.testSet#simple046/simple046.xsd	invalid	untriaged: The pattern '[a-zA-[pqr]]*' is not valid: the subtraction of a character class is not supported.
+saxonMeta/Simple.testSet#simple050/simple050.v01.xml	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_atomic_type'
+saxonMeta/Simple.testSet#simple050/simple050.v02.xml	not_checked	untriaged: the schema did not load: main.cpp:23:13: error: unknown type name 'any_atomic_type'
+saxonMeta/Simple.testSet#simple050/simple050.xsd	invalid	untriaged: main.cpp:23:13: error: unknown type name 'any_atomic_type'
+saxonMeta/Simple.testSet#simple085/simple085.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:37:95: error: no matching function for call to 'format'
+saxonMeta/Simple.testSet#simple085/simple085.xsd	invalid	untriaged: generated.hpp:37:95: error: no matching function for call to 'format'
+saxonMeta/Subsgroup.testSet#subsgroup001/subsgroup001.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:41: error: use of undeclared identifier 'any_type'
+saxonMeta/Subsgroup.testSet#subsgroup001/subsgroup001.xsd	invalid	untriaged: generated.hpp:13:41: error: use of undeclared identifier 'any_type'
+saxonMeta/Subsgroup.testSet#subsgroup002/subsgroup002.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:13:36: error: use of undeclared identifier 'any_type'
+saxonMeta/Subsgroup.testSet#subsgroup002/subsgroup002.xsd	invalid	untriaged: generated.hpp:13:36: error: use of undeclared identifier 'any_type'
+saxonMeta/TargetNS.testSet#target001/target001.v1.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/TargetNS/target001.v1.xml:1:9: /parent/{http://www.target001.com/}child[1]: Unexpected element {http://www.target001.com/}child. Expect
+saxonMeta/TargetNS.testSet#target003/target003.v1.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/TargetNS/target003.v1.xml:1:1: /parent/@{http://www.target003.com/}att: Undeclared attribute {http://www.target003.com/}att.
+saxonMeta/VC.testSet#vc001/vc001.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc001/vc001.xsd	invalid	untriaged: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc007/vc007.v1.xml	not_checked	untriaged: the schema did not load: schema_set: duplicate type ':temp_type'
+saxonMeta/VC.testSet#vc007/vc007.xsd	invalid	untriaged: schema_set: duplicate type ':temp_type'
+saxonMeta/VC.testSet#vc008/vc008.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc008/vc008.xsd	invalid	untriaged: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc009/vc009.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc009/vc009.xsd	invalid	untriaged: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc014/vc014.v1.xml	not_checked	untriaged: the schema did not load: schema_set: unresolved type reference 'http://www.w3.org/2001/XMLSchema:error'
+saxonMeta/VC.testSet#vc014/vc014.xsd	invalid	untriaged: schema_set: unresolved type reference 'http://www.w3.org/2001/XMLSchema:error'
+saxonMeta/VC.testSet#vc024-11/vc024-11.xsd	invalid	untriaged: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/VC.testSet#vc024-11/vc024.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:31:19: error: invalid operands to binary expression ('const std::string' (aka 'const basic_string<char>') and 'int')
+saxonMeta/Wild.testSet#wild011/wild011.v1.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Wild/wild009.v1.xml:1:1: /{http://eden.com/}eden: The element is not declared.
+saxonMeta/Wild.testSet#wild011/wild011.v2.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Wild/wild009.v2.xml:1:1: /{http://eden.com/}eden: The element is not declared.
+saxonMeta/Wild.testSet#wild012/wild012.v1.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Wild/wild010.v1.xml:1:1: /{http://eden.com/}eden: The element is not declared.
+saxonMeta/Wild.testSet#wild012/wild012.v2.xml	invalid	untriaged: /home/sbj/Sandbox/xb/build-clang-20/_deps/xsdtests-src/saxonData/Wild/wild010.v2.xml:1:1: /{http://eden.com/}eden: The element is not declared.
+saxonMeta/Wild.testSet#wild052/wild052.v1.xml	not_checked	untriaged: the schema did not load: main.cpp:47:13: error: unknown type name 'any_type'; did you mean 'zing::any_type'?
+saxonMeta/Wild.testSet#wild052/wild052.v2.xml	not_checked	untriaged: the schema did not load: main.cpp:47:13: error: unknown type name 'any_type'; did you mean 'zing::any_type'?
+saxonMeta/Wild.testSet#wild052/wild052.xsd	invalid	untriaged: main.cpp:47:13: error: unknown type name 'any_type'; did you mean 'zing::any_type'?
+saxonMeta/Wild.testSet#wild053/wild053.v1.xml	not_checked	untriaged: the schema did not load: main.cpp:24:13: error: unknown type name 'any_type'; did you mean 'org::zing::any_type'?
+saxonMeta/Wild.testSet#wild053/wild053.v2.xml	not_checked	untriaged: the schema did not load: main.cpp:24:13: error: unknown type name 'any_type'; did you mean 'org::zing::any_type'?
+saxonMeta/Wild.testSet#wild053/wild053.xsd	invalid	untriaged: main.cpp:24:13: error: unknown type name 'any_type'; did you mean 'org::zing::any_type'?
+saxonMeta/Wild.testSet#wild063/wild063.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:24: /doc: The content is incomplete. Expected: an element that the wildcard allows.
+saxonMeta/Wild.testSet#wild063/wild063.v2.xml	invalid	untriaged: the validator rejects the written document: the written document:1:24: /doc: The content is incomplete. Expected: an element that the wildcard allows.
+saxonMeta/Wild.testSet#wild064/wild064.v2.xml	invalid	untriaged: the validator rejects the written document: the written document:1:24: /doc: The content is incomplete. Expected: an element that the wildcard allows.
+saxonMeta/Wild.testSet#wild065/wild065.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:27: /doc/g[1]/@{http://www.w3.org/2001/XMLSchema-instance}type: The prefix xs is not bound to a namespace.
+saxonMeta/Wild.testSet#wild066/wild066.v1.xml	invalid	untriaged: the validator rejects the written document: the written document:1:32: /doc: The content is incomplete. Expected: an element that the wildcard allows.
+saxonMeta/Wild.testSet#wild077/wild077.n1.xml	invalid	untriaged: reading failed: integer: invalid character in '2010-10-16'
+saxonMeta/Wild.testSet#wild080/wild080.v1.xml	not_checked	untriaged: the schema did not load: main.cpp:47:13: error: unknown type name 'any_type'; did you mean 'zing::any_type'?
+saxonMeta/Wild.testSet#wild080/wild080.xsd	invalid	untriaged: main.cpp:47:13: error: unknown type name 'any_type'; did you mean 'zing::any_type'?
+saxonMeta/Wild.testSet#wild082/wild082.v1.xml	invalid	untriaged: the value of the written document is not equal to the first value
+saxonMeta/Wild.testSet#wild101/wild101.v1.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild101/wild101.v2.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild101/wild101.v3.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild101/wild101.xsd	invalid	untriaged: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild102/wild102.n2.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild102/wild102.v1.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild102/wild102.v2.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild102/wild102.v3.xml	not_checked	untriaged: the schema did not load: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild102/wild102.xsd	invalid	untriaged: sample.hpp:108:21: error: no viable overloaded '='
+saxonMeta/Wild.testSet#wild103/wild103.v1.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild103/wild103.v2.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild103/wild103.v3.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild103/wild103.xsd	invalid	untriaged: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild104/wild104.n2.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild104/wild104.v1.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild104/wild104.v2.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild104/wild104.v3.xml	not_checked	untriaged: the schema did not load: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/Wild.testSet#wild104/wild104.xsd	invalid	untriaged: /usr/lib/gcc/x86_64-linux-gnu/14/../../../../include/c++/14/bits/alloc_traits.h:536:4: error: no matching function for call to 'construct_at'
+saxonMeta/XmlVersions.testSet#xv001/xv001.v01.xml	invalid	untriaged: not well-formed: XML parse error at line 2: not well-formed (invalid token)
+saxonMeta/XmlVersions.testSet#xv003/xv003.v01.xml	invalid	untriaged: not well-formed: XML parse error at line 2: reference to invalid character number
+saxonMeta/XmlVersions.testSet#xv004/xv004.v01.xml	invalid	untriaged: not well-formed: XML parse error at line 2: not well-formed (invalid token)
+saxonMeta/XmlVersions.testSet#xv006/xv006.v01.xml	invalid	untriaged: not well-formed: XML parse error at line 9: reference to invalid character number
+saxonMeta/XmlVersions.testSet#xv008/xv008.v01.xml	invalid	untriaged: not well-formed: XML parse error at line 7: reference to invalid character number
+saxonMeta/Zone.testSet#zone102/zone102.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone102/zone102.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone102/zone102.xsd	invalid	untriaged: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone201/zone201.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone201/zone201.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone201/zone201.xsd	invalid	untriaged: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+saxonMeta/Zone.testSet#zone202/zone202.v02.xml	invalid	untriaged: reading failed: invalid doc_type value: -0000-02
+saxonMeta/Zone.testSet#zone202/zone202.v03.xml	invalid	untriaged: reading failed: invalid doc_type value: 0000-06+00:00
+saxonMeta/Zone.testSet#zone203/zone203.v02.xml	invalid	untriaged: reading failed: date: day out of range
+saxonMeta/Zone.testSet#zone203/zone203.v03.xml	invalid	untriaged: reading failed: date: day out of range
+saxonMeta/Zone.testSet#zone205/zone205.v01.xml	invalid	untriaged: reading failed: invalid doc_type value: 2010-09-19T24:00:00Z
+saxonMeta/Zone.testSet#zone205/zone205.v02.xml	invalid	untriaged: reading failed: invalid doc_type value: 2010-09-20T12:00:00.000+00:00
+saxonMeta/Zone.testSet#zone205/zone205.v03.xml	invalid	untriaged: reading failed: invalid doc_type value: 2010-09-20T13:00:00.000+01:00
+saxonMeta/Zone.testSet#zone303/zone303.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone303/zone303.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone303/zone303.v03.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone303/zone303.xsd	invalid	untriaged: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone304/zone304.v01.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone304/zone304.v02.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone304/zone304.v03.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')
+saxonMeta/Zone.testSet#zone304/zone304.xsd	invalid	untriaged: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::duration' and 'xb::duration')

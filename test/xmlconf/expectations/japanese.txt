@@ -1,0 +1,5 @@
+# Tests of the W3C XML Conformance Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xmlconf_suite --write-expectations writes this file.  Edit only
+# the reasons.
+pr-xml-utf-8	invalid	xb cannot read the DTD: dtd_parser: expected name, got '..'

@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<testSuite xmlns="http://www.w3.org/XML/2004/xml-schema-test-suite/"
+           xmlns:xlink="http://www.w3.org/1999/xlink"
+           name="mini" releaseDate="2026-11-28" schemaVersion="fixture">
+  <testSetRef xlink:href="mini/mini.testSet"/>
+  <testSetRef xlink:href="mini/broken.testSet"/>
+</testSuite>

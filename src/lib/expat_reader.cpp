@@ -1,5 +1,7 @@
 #include <xb/expat_reader.hpp>
 
+#include "feature_log.hpp"
+
 #include <expat.h>
 
 #include <algorithm>
@@ -332,6 +334,9 @@ namespace xb {
     if (impl_->events.empty()) {
       throw std::runtime_error("XML parse error: no content");
     }
+
+    // The first event is the start of the root element.
+    feature_log::record_xml(xml, impl_->events.front().name);
   }
 
   expat_reader::~expat_reader() = default;

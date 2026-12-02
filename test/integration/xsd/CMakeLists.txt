@@ -4,7 +4,8 @@ target_compile_features(xb_xsd_bootstrap_test PRIVATE cxx_std_${xb_CXX_STANDARD}
 target_compile_definitions(xb_xsd_bootstrap_test PRIVATE
   XB_XSD_SCHEMA_DIR=${CMAKE_CURRENT_SOURCE_DIR}
   XB_XSD_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>/generated)
-ctest_deps_add_test(NAME xb_xsd_bootstrap_test TARGET xb_xsd_bootstrap_test)
+xb_add_test(NAME xb_xsd_bootstrap_test TARGET xb_xsd_bootstrap_test
+            FUNCTIONS read codegen validate)
 
 # --- XSD Translation Test ---
 # Generate C++ types from the XMLSchema.xsd schema-for-schemas at build time,
@@ -71,4 +72,4 @@ target_link_libraries(xb_xsd_translate_test
 target_compile_features(xb_xsd_translate_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 target_compile_definitions(xb_xsd_translate_test PRIVATE
   XB_XSD_SCHEMA_DIR=${CMAKE_CURRENT_SOURCE_DIR})
-ctest_deps_add_test(NAME xb_xsd_translate_test TARGET xb_xsd_translate_test)
+xb_add_test(NAME xb_xsd_translate_test TARGET xb_xsd_translate_test FUNCTIONS read)

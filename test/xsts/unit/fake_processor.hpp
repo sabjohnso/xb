@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -24,7 +25,11 @@ namespace xb::xsts::testing {
     /// not_checked for a load without documents.
     load_outcome
     load(const std::vector<std::filesystem::path>& documents) const override {
-      loads.push_back(documents);
+      {
+        // The runner can call load from several threads.
+        const std::lock_guard<std::mutex> lock(loads_mutex_);
+        loads.push_back(documents);
+      }
       const auto v =
           documents.empty() ? verdict::not_checked : verdict_of(documents[0]);
       load_outcome out;
@@ -58,6 +63,7 @@ namespace xb::xsts::testing {
     }
 
     std::map<std::filesystem::path, verdict> verdicts_;
+    mutable std::mutex loads_mutex_;
   };
 
 } // namespace xb::xsts::testing

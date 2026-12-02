@@ -9,5 +9,7 @@ f58a4b9e1e5b8bac13fb55c4e5c7c8c5e2c176aa45ee68e2f1ab2498511927ec xml10-5e.html h
 b4a649e5fdab9852d68eca21442481599164949bcdee5549f2ec7e38fb3cd3a8 xml-names-3e.html https://www.w3.org/TR/2009/REC-xml-names-20091208/
 0fa249a19c2b926ec2663df691db86b9cf933d3cdfca91950b4d3f08c898eadf relaxng-20011203.html https://relaxng.org/spec-20011203.html
 1ee707c756975e20c5b490336d6e5837bd4e35993aed1f91595531c2713ca405 relaxng-compact-20021121.html https://relaxng.org/compact-20021121.html
+# The schema for schema documents of XSD 1.1 (Part 1, appendix A, normative).
+047e652e9863065d297651c103e366daa24fb2c0933cebcf1982272cb80600f5 XMLSchema.xsd https://www.w3.org/2012/04/XMLSchema.xsd
 # ISO/IEC 19757-3 (Schematron) is not free to copy.  Its reference is
 # https://www.iso.org/standard/74515.html

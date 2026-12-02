@@ -1,14 +1,12 @@
 #include "driver.hpp"
 
 #include "catalog.hpp"
-#include "comparison.hpp"
-#include "expectations.hpp"
-#include "file_io.hpp"
 #include "report.hpp"
 #include "runner.hpp"
+#include "suite/file_io.hpp"
+#include "suite/parallel.hpp"
 
-#include <algorithm>
-#include <iterator>
+#include <optional>
 #include <stdexcept>
 
 namespace xb::xsts {
@@ -22,18 +20,6 @@ namespace xb::xsts {
       std::string id; ///< The path relative to the suite directory.
     };
 
-    run_report
-    run_contributor(const driver_options& options, const configuration& config,
-                    const processor& proc);
-    expectations
-    load_expectations(const fs::path& path);
-    driver_outcome
-    write_expectations(const driver_options& options, const run_report& report,
-                       const expectations& previous);
-    driver_outcome
-    check_expectations(const driver_options& options, const run_report& report,
-                       const expectations& known);
-
     // -- The test sets of the contributor -------------------------------------
 
     std::vector<located_test_set>
@@ -42,7 +28,7 @@ namespace xb::xsts {
       const auto prefix = options.contributor + '/';
       std::vector<located_test_set> sets;
       for (const auto& ref :
-           parse_suite(read_file(suite_dir / "suite.xml"), suite_dir)) {
+           parse_suite(suite::read_file(suite_dir / "suite.xml"), suite_dir)) {
         auto id = ref.lexically_relative(suite_dir).generic_string();
         if (id.rfind(prefix, 0) == 0) sets.push_back({ref, std::move(id)});
       }
@@ -55,94 +41,58 @@ namespace xb::xsts {
       }
     }
 
-    void
-    append(run_report& total, run_report part) {
-      std::move(part.results.begin(), part.results.end(),
-                std::back_inserter(total.results));
-      std::move(part.skipped.begin(), part.skipped.end(),
-                std::back_inserter(total.skipped));
+    // One test set.  A failure names the set by its id.
+    identified_test_set
+    parse_located(const located_test_set& located) {
+      try {
+        return {located.id, parse_test_set(suite::read_file(located.path),
+                                           located.path.parent_path())};
+      } catch (const std::exception& failure) {
+        throw std::runtime_error(located.id + ": " + failure.what());
+      }
     }
 
+    // All the test sets of the contributor, parsed on `options.jobs` threads,
+    // in the order of suite.xml: each job fills its own slot.
+    std::vector<identified_test_set>
+    parse_contributor(const driver_options& options) {
+      const auto located = contributor_test_sets(options);
+      std::vector<std::optional<identified_test_set>> slots(located.size());
+      suite::parallel_for(located.size(), options.jobs, [&](std::size_t i) {
+        slots[i] = parse_located(located[i]);
+      });
+      std::vector<identified_test_set> sets;
+      for (auto& slot : slots)
+        sets.push_back(std::move(*slot));
+      return sets;
+    }
+
+    // One parallel loop over the groups of all the test sets: no thread waits
+    // at the end of a set for the slowest group of it.
     run_report
     run_contributor(const driver_options& options, const configuration& config,
                     const processor& proc) {
-      run_report total;
-      for (const auto& located : contributor_test_sets(options)) {
-        const auto set =
-            parse_test_set(read_file(located.path), located.path.parent_path());
-        append(total, run_test_set(set, located.id, config, proc));
-      }
-      return total;
-    }
-
-    // -- The expectations file ------------------------------------------------
-
-    expectations
-    load_expectations(const fs::path& path) {
-      if (fs::exists(path)) {
-        try {
-          return parse_expectations(read_file(path));
-        } catch (const std::invalid_argument& e) {
-          throw std::runtime_error(path.string() + ": " + e.what());
-        }
-      } else {
-        return {};
-      }
-    }
-
-    // -- The two modes --------------------------------------------------------
-
-    std::size_t
-    failure_count(const run_report& report) {
-      return static_cast<std::size_t>(
-          std::count_if(report.results.begin(), report.results.end(),
-                        [](const test_result& r) { return !r.passed(); }));
-    }
-
-    std::size_t
-    regression_count(const std::vector<difference>& differences) {
-      return static_cast<std::size_t>(std::count_if(
-          differences.begin(), differences.end(), [](const difference& d) {
-            return d.kind == difference_kind::regression;
-          }));
-    }
-
-    driver_outcome
-    write_expectations(const driver_options& options, const run_report& report,
-                       const expectations& previous) {
-      const auto entries = expectations_from(report.results, previous);
-      write_file(options.expectations, format_expectations(entries));
-      return {exit_match,
-              format_summary(options.contributor, report, entries.size()) +
-                  "wrote " + options.expectations.string() + "\n"};
-    }
-
-    driver_outcome
-    check_expectations(const driver_options& options, const run_report& report,
-                       const expectations& known) {
-      const auto differences = compare(report.results, known);
-      const auto known_failures =
-          failure_count(report) - regression_count(differences);
-      return {differences.empty() ? exit_match : exit_differences,
-              format_summary(options.contributor, report, known_failures) +
-                  format_differences(differences)};
+      return run_test_sets(parse_contributor(options), config, proc,
+                           options.jobs);
     }
 
   } // namespace
 
-  // The exception guard of the command: a failure is exit status 2.
   driver_outcome
   run_driver(const driver_options& options, const configuration& config,
              const processor& proc) {
-    try {
+    return suite::guarded("xb_xsts", [&] {
       const auto report = run_contributor(options, config, proc);
-      const auto known = load_expectations(options.expectations);
-      return options.write_expectations
-                 ? write_expectations(options, report, known)
-                 : check_expectations(options, report, known);
-    } catch (const std::exception& e) {
-      return {exit_error, "xb_xsts: " + std::string(e.what()) + "\n"};
-    }
+      const suite::finish_options finish{options.expectations,
+                                         options.write_expectations,
+                                         expectations_header};
+      return suite::finish_run(
+          finish, report.results,
+          [&](std::size_t known_failures) {
+            return format_summary(options.contributor, report, known_failures);
+          },
+          "");
+    });
   }
 
 } // namespace xb::xsts

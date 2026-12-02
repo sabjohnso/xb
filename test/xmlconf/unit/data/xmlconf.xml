@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE TESTSUITE SYSTEM "testcases.dtd" [
+
+    <!-- The tests of the part alpha are in an external entity. -->
+    <!ENTITY alpha-tests SYSTEM "alpha/alpha.xml">
+] >
+<TESTSUITE PROFILE="The mini fixture of the catalog">
+<TESTCASES PROFILE="Alpha" xml:base="alpha/">
+    &alpha-tests;
+</TESTCASES>
+
+<TESTCASES xml:base="beta/">
+<TEST TYPE="valid" ID="b-1" URI="b1.xml" SECTIONS="2.1">
+    A test of the part beta.</TEST>
+</TESTCASES>
+</TESTSUITE>

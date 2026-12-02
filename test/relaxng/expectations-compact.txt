@@ -1,0 +1,358 @@
+# Checks of the RELAX NG test suite (spectest.xml) that xb fails when
+# it writes each correct schema as RNC and reads the RNC again.
+# Each line: <check id> TAB <verdict of xb> TAB <reason>.
+# xb_relaxng_compact_suite --write-expectations writes this file.
+# Edit only the reasons.
+3#case-49/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-50/valid-1	invalid	untriaged: instance:2:1: /{DAV:}foo: The element is not declared.
+3#case-54/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-55/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-59/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-64/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-65/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-66/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-69/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-88/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-89/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+3#case-90/valid-1	invalid	untriaged: instance:2:6: /foo: Text is not allowed here.
+3#case-91/valid-1	invalid	untriaged: instance:2:6: /foo: Text is not allowed here.
+4.10#case-130/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+4.10#case-131/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.10#case-132/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-134/invalid-1	valid	untriaged
+4.12#case-134/invalid-2	valid	untriaged
+4.12#case-134/invalid-3	valid	untriaged
+4.12#case-134/invalid-7	valid	untriaged
+4.12#case-135/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-135/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-136/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-136/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-136/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-137/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-137/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-138/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-139/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-139/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-140/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-141/valid-1	invalid	untriaged: instance:1:1: /xyzzy: The element is not declared.
+4.12#case-142/invalid-1	not_checked	untriaged: the schema did not load
+4.12#case-142/invalid-2	not_checked	untriaged: the schema did not load
+4.12#case-142/invalid-3	not_checked	untriaged: the schema did not load
+4.12#case-142/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): expected '}', got '-'
+4.12#case-142/valid-1	not_checked	untriaged: the schema did not load
+4.12#case-142/valid-2	not_checked	untriaged: the schema did not load
+4.12#case-143/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-143/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-144/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-144/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-145/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.12#case-146/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-146/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-146/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-5	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-147/valid-6	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-148/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-149/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.12#case-150/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.13#case-151/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.13#case-151/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.13#case-151/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.13#case-151/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.14#case-152/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.14#case-152/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.15#case-153/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.15#case-153/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.15#case-153/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+4.16#case-163/valid-1	invalid	untriaged: instance:1:1: /xmlns: The element is not declared.
+4.16#case-176/valid-1	invalid	untriaged: instance:1:1: /{http://www.w3.org/2000/xmlns}foo: The element is not declared.
+4.17#case-190/valid-1	invalid	untriaged: instance:2:1: /foo1: The element is not declared.
+4.17#case-190/valid-2	invalid	untriaged: instance:2:1: /foo2: The element is not declared.
+4.17#case-190/valid-3	invalid	untriaged: instance:2:1: /foo3: The element is not declared.
+4.17#case-191/valid-1	invalid	untriaged: instance:2:1: /foo1: The element is not declared.
+4.17#case-191/valid-2	invalid	untriaged: instance:2:1: /foo2: The element is not declared.
+4.17#case-194/valid-2	invalid	untriaged: instance:2:13: /foo/bar3[1]: Unexpected element bar3. Expected: bar2.
+4.17#case-194/valid-3	invalid	untriaged: instance:2:6: /foo/bar2[1]: Unexpected element bar2. Expected: bar1.
+4.17#case-195/invalid-1	not_checked	untriaged: the schema did not load
+4.17#case-195/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): unexpected token: 'start'
+4.17#case-195/valid-1	not_checked	untriaged: the schema did not load
+4.17#case-195/valid-2	not_checked	untriaged: the schema did not load
+4.17#case-195/valid-3	not_checked	untriaged: the schema did not load
+4.18#case-208/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 3): unexpected token: 'start'
+4.18#case-208/valid-1	not_checked	untriaged: the schema did not load
+4.18#case-209/invalid-1	not_checked	untriaged: the schema did not load
+4.18#case-209/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): unexpected token: 'start'
+4.18#case-209/valid-1	not_checked	untriaged: the schema did not load
+4.18#case-210/invalid-1	not_checked	untriaged: the schema did not load
+4.18#case-210/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 4): unexpected token: 'start'
+4.18#case-210/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-94/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.2#case-95/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.2#case-96/schema	invalid	untriaged: compact syntax round trip: unexpected character: ':'
+4.2#case-96/valid-1	not_checked	untriaged: the schema did not load
+4.2#case-97/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.2#case-98/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 8): unexpected token: 'start'
+4.2#case-98/valid-1	not_checked	untriaged: the schema did not load
+4.4#case-99/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.4#case-99/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.4#case-99/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+4.5#case-100/invalid-1	not_checked	untriaged: the schema did not load
+4.5#case-100/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.5#case-100/valid-1	not_checked	untriaged: the schema did not load
+4.5#case-101/invalid-1	not_checked	untriaged: the schema did not load
+4.5#case-101/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.5#case-101/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-103/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-103/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-103/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-104/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-104/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-104/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-108/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-108/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-108/valid-1	not_checked	untriaged: the schema did not load
+4.6#case-125/invalid-1	not_checked	untriaged: the schema did not load
+4.6#case-125/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.6#case-125/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-109/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-109/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-109/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-110/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-110/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-110/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-111/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-111/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-111/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-115/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-115/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-115/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-117/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-117/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-117/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-119/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-119/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-119/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/invalid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/schema	not_checked	untriaged: xb does not read the files of externalRef and include (ISSUES.org, issue 57)
+4.7#case-120/valid-1	not_checked	untriaged: the schema did not load
+4.7#case-120/valid-2	not_checked	untriaged: the schema did not load
+4.8#case-122/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+4.8#case-123/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+4.9#case-124/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-215/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.1#case-215/valid-2	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-216/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-216/valid-2	invalid	untriaged: instance:2:1: /bar: The element is not declared.
+6.1#case-217/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-218/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.1#case-219/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-220/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}bar: The element is not declared.
+6.1#case-221/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-221/valid-2	invalid	untriaged: instance:2:1: /{http://www.example.com}bar: The element is not declared.
+6.1#case-222/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+6.1#case-223/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.1#case-224/invalid-1	not_checked	untriaged: the schema did not load
+6.1#case-224/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 1): expected name class
+6.1#case-224/valid-1	not_checked	untriaged: the schema did not load
+6.1#case-224/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-225/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.1#case-225/valid-2	invalid	untriaged: instance:2:1: /bar: The element is not declared.
+6.2.1#case-226/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-3	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-4	not_checked	untriaged: the schema did not load
+6.2.1#case-226/invalid-5	not_checked	untriaged: the schema did not load
+6.2.1#case-226/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 4): expected '}', got '|'
+6.2.1#case-226/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-226/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-3	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-4	not_checked	untriaged: the schema did not load
+6.2.1#case-227/invalid-5	not_checked	untriaged: the schema did not load
+6.2.1#case-227/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 4): expected '}', got '|'
+6.2.1#case-227/valid-1	not_checked	untriaged: the schema did not load
+6.2.1#case-227/valid-2	not_checked	untriaged: the schema did not load
+6.2.1#case-228/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.1#case-228/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-280/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-280/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-281/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-281/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-282/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-282/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-282/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.10#case-283/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-229/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-230/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-231/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-232/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-233/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.2#case-234/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-235/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-235/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-235/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-235/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-236/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-236/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-237/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-237/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-238/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-238/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.3#case-239/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.3#case-239/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-241/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-241/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-241/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-241/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-242/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-242/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-242/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-242/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-243/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-243/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-243/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-243/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-5	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-244/valid-6	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-245/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-245/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.4#case-245/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-246/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-246/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-246/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-247/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-247/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-247/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-248/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-248/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-248/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-249/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-249/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.5#case-249/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-250/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-250/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-251/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-251/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-251/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-252/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.6#case-253/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-254/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-255/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-255/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-256/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-257/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-257/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-257/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-258/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-259/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-259/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-260/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-260/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-261/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-261/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-261/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-261/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-262/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-262/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-262/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-262/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-263/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-263/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-263/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-263/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.7#case-263/valid-5	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.7#case-263/valid-6	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.8#case-264/invalid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-264/invalid-2	not_checked	untriaged: the schema did not load
+6.2.8#case-264/invalid-3	not_checked	untriaged: the schema did not load
+6.2.8#case-264/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): expected '}', got '-'
+6.2.8#case-264/valid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-265/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.8#case-266/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.8#case-267/invalid-1	not_checked	untriaged: the schema did not load
+6.2.8#case-267/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): expected '}', got '-'
+6.2.8#case-267/valid-1	not_checked	untriaged: the schema did not load
+6.2.9#case-268/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-268/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-268/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-268/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-269/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-269/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-269/valid-3	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-269/valid-4	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+6.2.9#case-270/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-271/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-272/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-272/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-272/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-272/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-273/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-273/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-273/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-274/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-274/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-274/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-274/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-275/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-275/valid-2	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-275/valid-3	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-275/valid-4	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+6.2.9#case-275/valid-5	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+7.1.1#case-330/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.1.1#case-331/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 4): expected '}', got ','
+7.1.1#case-331/valid-1	not_checked	untriaged: the schema did not load
+7.1.2#case-332/valid-1	invalid	untriaged: instance:2:1: /foo/@xyzzy1: Undeclared attribute xyzzy1.
+7.1.2#case-333/valid-1	invalid	untriaged: instance:2:1: /foo/@xyzzy1: Undeclared attribute xyzzy1.
+7.1.2#case-334/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.1.5#case-328/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): unexpected token: 'start'
+7.1.5#case-328/valid-1	not_checked	untriaged: the schema did not load
+7.2#case-336/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.3#case-340/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.3#case-345/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.3#case-345/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.3#case-353/invalid-1	not_checked	untriaged: the schema did not load
+7.3#case-353/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 2): expected '{', got '-'
+7.3#case-353/valid-1	not_checked	untriaged: the schema did not load
+7.3#case-353/valid-2	not_checked	untriaged: the schema did not load
+7.3#case-354/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.3#case-355/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.4#case-368/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+7.4#case-369/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-126/valid-1	invalid	untriaged: instance:1:1: /{http://www.example.com}foo: The element is not declared.
+no-section#case-127/valid-1	invalid	untriaged: instance:1:1: /{http://www.example.com}foo: The element is not declared.
+no-section#case-128/valid-1	invalid	untriaged: instance:1:1: /foo: The element is not declared.
+no-section#case-240/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-240/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-372/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 5): expected '}', got '|'
+no-section#case-372/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-374/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com/1}foo: The element is not declared.
+no-section#case-375/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-376/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-376/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-377/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-378/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com}foo: The element is not declared.
+no-section#case-379/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com/1}foo: The element is not declared.
+no-section#case-379/valid-2	invalid	untriaged: instance:2:1: /{http://www.example.com/1}foo: The element is not declared.
+no-section#case-380/valid-1	invalid	untriaged: instance:2:1: /{http://www.example.com/1}foo: The element is not declared.
+no-section#case-380/valid-2	invalid	untriaged: instance:2:1: /{http://www.example.com/1}foo: The element is not declared.
+no-section#case-381/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-382/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-383/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-383/valid-2	invalid	untriaged: instance:2:1: /foo: The element is not declared.
+no-section#case-384/invalid-1	not_checked	untriaged: the schema did not load
+no-section#case-384/invalid-2	not_checked	untriaged: the schema did not load
+no-section#case-384/invalid-3	not_checked	untriaged: the schema did not load
+no-section#case-384/invalid-4	not_checked	untriaged: the schema did not load
+no-section#case-384/invalid-5	not_checked	untriaged: the schema did not load
+no-section#case-384/schema	invalid	untriaged: compact syntax round trip: rnc parse error (line 8): expected ')', got '|'
+no-section#case-384/valid-1	not_checked	untriaged: the schema did not load
+no-section#case-384/valid-2	not_checked	untriaged: the schema did not load
+no-section#case-385/valid-1	invalid	untriaged: instance:2:1: /foo: The element is not declared.

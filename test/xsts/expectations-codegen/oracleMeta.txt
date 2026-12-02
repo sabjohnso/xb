@@ -1,0 +1,9 @@
+# Tests of the W3C XML Schema Test Suite that xb fails.
+# Each line: <test id> TAB <verdict of xb> TAB <reason>.
+# xb_xsts --write-expectations writes this file.  Edit only the
+# reasons.
+oracleMeta/Zone.testSet#zone401/zone401.v1.xml	invalid	untriaged: reading failed: invalid doc_type value: 0000-09-19T24:00:00Z
+oracleMeta/Zone.testSet#zone401/zone401.v2.xml	invalid	untriaged: reading failed: invalid doc_type value: 0000-09-20T12:00:00.000+00:00
+oracleMeta/Zone.testSet#zone401/zone401.v3.xml	invalid	untriaged: reading failed: invalid doc_type value: 0000-09-20T13:00:00.000+01:00
+oracleMeta/Zone.testSet#zone402/zone402.v1.xml	not_checked	untriaged: the schema did not load: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
+oracleMeta/Zone.testSet#zone402/zone402.xsd	invalid	untriaged: generated.hpp:14:16: error: invalid operands to binary expression ('const xb::date_time' and 'xb::date_time')
