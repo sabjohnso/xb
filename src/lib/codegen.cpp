@@ -1212,6 +1212,50 @@ namespace xb {
       return wrap_if_needed(std::move(s), resolver);
     }
 
+    // The union `st` is a restriction of another union type (not an XSD
+    // builtin).
+    bool
+    restricts_union(const simple_type& st, const type_resolver& resolver) {
+      const auto base = st.base_type_name();
+      bool result = false;
+      if (!base.namespace_uri().empty() &&
+          base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+        const auto* base_st = resolver.schemas.find_simple_type(base);
+        result =
+            base_st && base_st->variety() == simple_type_variety::union_type;
+      }
+      return result;
+    }
+
+    // The key of a union in the union variant map: the C++ types of its
+    // members, separated by commas.
+    std::string
+    union_variant_key(const simple_type& st, const type_resolver& resolver) {
+      std::string key;
+      bool first = true;
+      for (const auto& member : st.member_type_names()) {
+        if (!first) key += ",";
+        key += resolver.resolve(member);
+        first = false;
+      }
+      return key;
+    }
+
+    // The entries that the simple type `st` adds to the union variant map:
+    // the key and the C++ name of the type. Only a union that declares its
+    // own variant has an entry. The function changes nothing.
+    std::vector<std::pair<std::string, std::string>>
+    collect_union_variants(const simple_type& st,
+                           const type_resolver& resolver) {
+      std::vector<std::pair<std::string, std::string>> entries;
+      if (st.facets().enumeration.empty() &&
+          st.variety() == simple_type_variety::union_type &&
+          !restricts_union(st, resolver))
+        entries.emplace_back(union_variant_key(st, resolver),
+                             resolver.type_name(st.name().local_name()));
+      return entries;
+    }
+
     cpp_decl
     translate_simple_type(
         const simple_type& st, const type_resolver& resolver,
@@ -1254,16 +1298,9 @@ namespace xb {
         // If this union is a restriction of another union type (not an XSD
         // builtin), alias the base type's C++ name. This avoids generating
         // duplicate std::variant expansions and duplicate format() overloads.
-        auto base = st.base_type_name();
-        if (!base.namespace_uri().empty() &&
-            base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
-          auto* base_st = resolver.schemas.find_simple_type(base);
-          if (base_st &&
-              base_st->variety() == simple_type_variety::union_type) {
-            std::string base_cpp = resolver.resolve(base);
-            return cpp_type_alias{resolver.type_name(st.name().local_name()),
-                                  base_cpp};
-          }
+        if (restricts_union(st, resolver)) {
+          return cpp_type_alias{resolver.type_name(st.name().local_name()),
+                                resolver.resolve(st.base_type_name())};
         }
         // Build variant type; deduplicate independent unions with identical
         // resolved member types by aliasing to the first one seen.
@@ -1577,13 +1614,34 @@ namespace xb {
           });
     }
 
+    // A global element gets a binding (codegen::element_bindings) unless
+    // it is abstract.
+    bool
+    is_bound_element(const element_decl& element) {
+      return !element.abstract();
+    }
+
+    // The schema has a global element that gets a binding.
+    bool
+    has_bound_element(const schema& s) {
+      const auto& elements = s.elements();
+      return std::any_of(elements.begin(), elements.end(), is_bound_element);
+    }
+
+    // The includes of one file. `has_bindings` is true for the main header
+    // of a schema that has a bound element (has_bound_element), and false
+    // for any other file. The bindings of the global elements
+    // (codegen::element_bindings) call xb::read_simple and the writer
+    // functions, so such a header includes xb/xml_io.hpp. This is the one
+    // place of that rule.
     std::vector<cpp_include>
     compute_includes(const std::set<std::string>& referenced_namespaces,
                      const std::vector<schema>& schemas,
                      const std::vector<cpp_decl>& declarations,
                      file_kind kind = file_kind::header,
                      const std::string& self_header = "",
-                     const std::string& hdr_suffix = ".hpp") {
+                     const std::string& hdr_suffix = ".hpp",
+                     bool has_bindings = false) {
       std::set<std::string> includes;
 
       if (kind == file_kind::source) {
@@ -1662,6 +1720,8 @@ namespace xb {
 
         add_cross_namespace_includes(includes, referenced_namespaces, schemas,
                                      hdr_suffix);
+
+        if (has_bindings) includes.insert("\"xb/xml_io.hpp\"");
       }
 
       std::vector<cpp_include> result;
@@ -2112,8 +2172,10 @@ namespace xb {
                               const std::string& qn,
                               const std::string& val_expr,
                               const qname& type_name, const schema_set& schemas,
-                              const type_resolver& resolver) {
+                              const type_resolver& resolver,
+                              const std::string& after_start_tag = {}) {
       body += indent + "writer.start_element(" + qn + ");\n";
+      body += after_start_tag;
       if (is_enum_type(schemas, type_name)) {
         std::string fn = resolver.qualify_call("to_string", type_name);
         body += indent + "writer.characters(std::string(" + fn + "(" +
@@ -3006,7 +3068,8 @@ namespace xb {
           return resolver.qualify_fn("parse_", actual_name) + "(" + text_expr +
                  ")";
         }
-        return "parse_" + union_name + "(" + text_expr + ")";
+        return resolver.qualify_call("parse_" + union_name, type_name) + "(" +
+               text_expr + ")";
       }
       std::string cpp_type = resolver.resolve(type_name);
       if (cpp_type == "xb::qname")
@@ -3018,12 +3081,14 @@ namespace xb {
     // of the simple type `type_name`.  read_text_value_expr does the same
     // for simple content; only the text for a built-in type is different.
     std::string
-    read_simple_expr(const qname& type_name, const type_resolver& resolver) {
+    read_simple_expr(const qname& type_name, const type_resolver& resolver,
+                     const std::string& reader = "reader") {
       if (has_generated_parse(resolver.schemas, type_name)) {
-        return parse_expr("xb::read_text(reader)", type_name, resolver.schemas,
-                          resolver);
+        return parse_expr("xb::read_text(" + reader + ")", type_name,
+                          resolver.schemas, resolver);
       } else {
-        return "xb::read_simple<" + resolver.resolve(type_name) + ">(reader)";
+        return "xb::read_simple<" + resolver.resolve(type_name) + ">(" +
+               reader + ")";
       }
     }
 
@@ -4324,6 +4389,133 @@ namespace xb {
       return fn;
     }
 
+    // The C++ names of the types of one schema.  `renames` maps the XML
+    // name of a type to its C++ name when two types have the same C++ name.
+    struct type_names {
+      std::set<std::string> cpp_names;
+      std::map<std::string, std::string> renames;
+    };
+
+    // Detects and renames C++ name collisions between types whose XML names
+    // differ but whose C++ names (after naming style conversion) are
+    // identical (e.g. "anyType" and "any_type" both -> "any_type").
+    type_names
+    collect_type_names(const schema& s, const codegen_options& options) {
+      type_names result;
+      auto register_type_name = [&](const std::string& xml_local) {
+        std::string cpp =
+            apply_naming(xml_local, naming_category::type_, options.naming);
+        if (!result.cpp_names.insert(cpp).second) {
+          // Collision — rename the later one
+          unsigned suffix = 2;
+          while (result.cpp_names.count(cpp + "_" + std::to_string(suffix)))
+            ++suffix;
+          std::string renamed = cpp + "_" + std::to_string(suffix);
+          result.cpp_names.insert(renamed);
+          result.renames[xml_local] = renamed;
+        }
+      };
+      for (const auto& st : s.simple_types())
+        register_type_name(st.name().local_name());
+      for (const auto& ct : s.complex_types())
+        register_type_name(ct.name().local_name());
+      return result;
+    }
+
+    // The statements that write the global element `name` of the type
+    // `type_name` from the variable `value`.  A caller that writes the
+    // element as the root of a document needs the namespace declaration.
+    std::string
+    element_write_statements(const qname& name, const qname& type_name,
+                             const schema_set& schemas,
+                             const type_resolver& resolver) {
+      // emit_simple_element_write writes the variable name "writer"; the
+      // constant must name the same variable.
+      static_assert(std::string_view(element_binding::writer_variable) ==
+                    "writer");
+      const std::string writer = element_binding::writer_variable;
+      const std::string value = element_binding::value_variable;
+      const std::string qn = "xb::qname{\"" + name.namespace_uri() + "\", \"" +
+                             name.local_name() + "\"}";
+      std::string declaration;
+      if (!name.namespace_uri().empty())
+        declaration = writer + ".namespace_declaration(\"\", \"" +
+                      name.namespace_uri() + "\");\n";
+      std::string body;
+      if (is_complex_type(schemas, type_name)) {
+        body += writer + ".start_element(" + qn + ");\n" + declaration;
+        body += resolver.qualify_fn("write_", type_name) + "(" + value + ", " +
+                writer + ");\n" + writer + ".end_element();\n";
+      } else {
+        emit_simple_element_write(body, "", qn, value, type_name, schemas,
+                                  resolver, declaration);
+      }
+      return body;
+    }
+
+    // All namespace URIs of the schemas, for default_namespace_for().
+    std::set<std::string>
+    namespace_uris(const schema_set& schemas) {
+      std::set<std::string> result;
+      for (const auto& s : schemas.schemas())
+        if (!s.target_namespace().empty()) result.insert(s.target_namespace());
+      return result;
+    }
+
+    // The type names of each schema of `schemas`, in the order of the
+    // schemas.
+    std::vector<type_names>
+    collect_all_type_names(const schema_set& schemas,
+                           const codegen_options& options) {
+      std::vector<type_names> result;
+      result.reserve(schemas.schemas().size());
+      for (const auto& s : schemas.schemas())
+        result.push_back(collect_type_names(s, options));
+      return result;
+    }
+
+    // The union variant map: the key is the list of the C++ types of the
+    // members of a union, the value is the C++ name of the first union with
+    // these members.  The resolver gives the member types as seen from the
+    // namespace `fixed_namespace`, or from the target namespace of each
+    // schema when `fixed_namespace` is null.  `names` holds the type names
+    // of each schema, in the order of the schemas.
+    std::map<std::string, std::string>
+    build_union_variant_map(const schema_set& schemas, const type_map& types,
+                            const codegen_options& options,
+                            const std::set<std::string>& all_namespaces,
+                            const std::vector<type_names>& names,
+                            const std::string* fixed_namespace) {
+      std::map<std::string, std::string> union_variant_map;
+      std::size_t index = 0;
+      for (const auto& s : schemas.schemas()) {
+        const type_names& schema_names = names[index++];
+        std::set<std::string> referenced_namespaces;
+        const type_resolver resolver{
+            .schemas = schemas,
+            .types = types,
+            .options = options,
+            .current_ns =
+                fixed_namespace ? *fixed_namespace : s.target_namespace(),
+            .referenced_namespaces = referenced_namespaces,
+            .union_variant_map = nullptr,
+            .cycle_types = nullptr,
+            .all_namespaces = &all_namespaces,
+            .schema_type_names = &schema_names.cpp_names,
+            .type_rename_map = &schema_names.renames};
+        for (const auto& st : s.simple_types())
+          for (const auto& [key, name] : collect_union_variants(st, resolver))
+            union_variant_map.emplace(key, name);
+      }
+      return union_variant_map;
+    }
+
+    // The name of the header that `generate` writes for the schema `s`.
+    std::string
+    header_name_for(const schema& s, const codegen_options& options) {
+      return stem_for_namespace(s.target_namespace()) + options.header_suffix;
+    }
+
     // Merge files that share the same filename and kind.
     // When multiple schemas share a namespace, each produces a file with
     // the same name. Merging combines their declarations and re-orders
@@ -4429,10 +4621,6 @@ namespace xb {
   codegen::generate() const {
     std::vector<cpp_file> files;
 
-    // Track union variant deduplication across all schemas so that
-    // read functions in one schema can find parse functions from another.
-    std::map<std::string, std::string> union_variant_map;
-
     // Pre-compute types in dependency cycles for unique_ptr cycle-breaking
     auto cycle_types = find_cycle_types(schemas_);
 
@@ -4444,49 +4632,41 @@ namespace xb {
           ct.local_name(), naming_category::type_, options_.naming));
 
     // Collect all namespace URIs for default_namespace_for() disambiguation
-    std::set<std::string> all_namespaces;
-    for (const auto& s : schemas_.schemas())
-      if (!s.target_namespace().empty())
-        all_namespaces.insert(s.target_namespace());
+    const std::set<std::string> all_namespaces = namespace_uris(schemas_);
 
+    // Collect all type names (C++ identifiers) of each schema so that
+    // field names that would shadow a sibling type can be disambiguated.
+    // Also detect and rename C++ name collisions between types whose XML
+    // names differ but whose C++ names (after naming style conversion)
+    // are identical (e.g. "anyType" and "any_type" both → "any_type").
+    const std::vector<type_names> all_type_names =
+        collect_all_type_names(schemas_, options_);
+
+    // Union variant deduplication across all schemas, so that read
+    // functions in one schema can find parse functions from another.
+    const std::map<std::string, std::string> union_variant_map =
+        build_union_variant_map(schemas_, types_, options_, all_namespaces,
+                                all_type_names, nullptr);
+    // The unions that the loop below has declared so far.
+    std::map<std::string, std::string> declared_unions;
+
+    std::size_t schema_index = 0;
     for (const auto& s : schemas_.schemas()) {
       std::set<std::string> referenced_namespaces;
 
-      // Collect all type names (C++ identifiers) in this schema so that
-      // field names that would shadow a sibling type can be disambiguated.
-      // Also detect and rename C++ name collisions between types whose XML
-      // names differ but whose C++ names (after naming style conversion)
-      // are identical (e.g. "anyType" and "any_type" both → "any_type").
-      std::set<std::string> schema_type_names;
-      std::map<std::string, std::string> type_rename;
-      auto register_type_name = [&](const std::string& xml_local) {
-        std::string cpp =
-            apply_naming(xml_local, naming_category::type_, options_.naming);
-        if (!schema_type_names.insert(cpp).second) {
-          // Collision — rename the later one
-          unsigned suffix = 2;
-          while (schema_type_names.count(cpp + "_" + std::to_string(suffix)))
-            ++suffix;
-          std::string renamed = cpp + "_" + std::to_string(suffix);
-          schema_type_names.insert(renamed);
-          type_rename[xml_local] = renamed;
-        }
-      };
-      for (const auto& st : s.simple_types())
-        register_type_name(st.name().local_name());
-      for (const auto& ct : s.complex_types())
-        register_type_name(ct.name().local_name());
+      const type_names& names = all_type_names[schema_index++];
 
-      type_resolver resolver{schemas_,
-                             types_,
-                             options_,
-                             s.target_namespace(),
-                             referenced_namespaces,
-                             &union_variant_map,
-                             &cycle_types,
-                             &all_namespaces,
-                             &schema_type_names,
-                             &type_rename};
+      const type_resolver resolver{.schemas = schemas_,
+                                   .types = types_,
+                                   .options = options_,
+                                   .current_ns = s.target_namespace(),
+                                   .referenced_namespaces =
+                                       referenced_namespaces,
+                                   .union_variant_map = &union_variant_map,
+                                   .cycle_types = &cycle_types,
+                                   .all_namespaces = &all_namespaces,
+                                   .schema_type_names = &names.cpp_names,
+                                   .type_rename_map = &names.renames};
 
       // Convert cycle qnames to C++ names using the rename map
       std::set<std::string> cycle_type_cpp_names;
@@ -4500,7 +4680,7 @@ namespace xb {
 
       for (const auto& st : s.simple_types()) {
         declarations.push_back(
-            translate_simple_type(st, resolver, union_variant_map));
+            translate_simple_type(st, resolver, declared_unions));
         if (auto fmt =
                 generate_format_function(st, resolver, seen_variant_types))
           declarations.push_back(std::move(*fmt));
@@ -4655,7 +4835,7 @@ namespace xb {
                                       options_)
               : cpp_namespace_for(s.target_namespace(), options_);
       std::string stem = stem_for_namespace(s.target_namespace());
-      std::string header_filename = stem + options_.header_suffix;
+      std::string header_filename = header_name_for(s, options_);
 
       if (options_.mode == output_mode::header_only) {
         // Single header file per namespace (current behavior)
@@ -4663,9 +4843,10 @@ namespace xb {
         ns.name = ns_name;
         ns.declarations = std::move(ordered_types);
 
-        auto includes = compute_includes(
-            referenced_namespaces, schemas_.schemas(), ns.declarations,
-            file_kind::header, "", options_.header_suffix);
+        auto includes =
+            compute_includes(referenced_namespaces, schemas_.schemas(),
+                             ns.declarations, file_kind::header, "",
+                             options_.header_suffix, has_bound_element(s));
 
         cpp_file file;
         file.filename = header_filename;
@@ -4694,9 +4875,10 @@ namespace xb {
         ns.name = ns_name;
         ns.declarations = std::move(ordered_types);
 
-        auto header_includes = compute_includes(
-            referenced_namespaces, schemas_.schemas(), ns.declarations,
-            file_kind::header, "", options_.header_suffix);
+        auto header_includes =
+            compute_includes(referenced_namespaces, schemas_.schemas(),
+                             ns.declarations, file_kind::header, "",
+                             options_.header_suffix, has_bound_element(s));
 
         // If we extracted forward declarations, emit a _fwd header
         if (!fwd_decls.empty()) {
@@ -4900,8 +5082,15 @@ namespace xb {
         cpp_file umbrella;
         umbrella.filename = header_filename;
         umbrella.kind = file_kind::header;
+        std::vector<cpp_include> per_type_includes;
         for (const auto& pf : per_type_filenames)
-          umbrella.includes.push_back({"\"" + pf + "\""});
+          per_type_includes.push_back({"\"" + pf + "\""});
+        const std::set<std::string> no_namespaces;
+        for (auto& include : compute_includes(
+                 no_namespaces, schemas_.schemas(), {}, file_kind::header, "",
+                 options_.header_suffix, has_bound_element(s)))
+          per_type_includes.push_back(std::move(include));
+        umbrella.includes = std::move(per_type_includes);
         files.push_back(std::move(umbrella));
 
         if (is_wrapped) {
@@ -5027,6 +5216,56 @@ namespace xb {
     }
 
     return result;
+  }
+
+  std::vector<element_binding>
+  codegen::element_bindings() const {
+    const std::set<std::string> all_namespaces = namespace_uris(schemas_);
+    const std::vector<type_names> all_type_names =
+        collect_all_type_names(schemas_, options_);
+    // The code of the bindings is outside of every namespace, so the
+    // resolver gives complete names.
+    const std::string outside;
+    const auto union_variant_map = build_union_variant_map(
+        schemas_, types_, options_, all_namespaces, all_type_names, &outside);
+
+    std::vector<element_binding> bindings;
+    std::size_t schema_index = 0;
+    for (const auto& s : schemas_.schemas()) {
+      const type_names& names = all_type_names[schema_index++];
+      // The resolver records the namespaces that it uses; the bindings do
+      // not need them.
+      std::set<std::string> referenced_namespaces;
+      const std::string header = header_name_for(s, options_);
+      const type_resolver resolver{.schemas = schemas_,
+                                   .types = types_,
+                                   .options = options_,
+                                   .current_ns = outside,
+                                   .referenced_namespaces =
+                                       referenced_namespaces,
+                                   .union_variant_map = &union_variant_map,
+                                   .cycle_types = nullptr,
+                                   .all_namespaces = &all_namespaces,
+                                   .schema_type_names = &names.cpp_names,
+                                   .type_rename_map = &names.renames};
+      for (const auto& element : s.elements()) {
+        if (!is_bound_element(element)) continue;
+        const qname& type_name = element.type_name();
+        element_binding binding;
+        binding.name = element.name();
+        binding.cpp_type = resolver.resolve(type_name);
+        binding.header = header;
+        const std::string reader = element_binding::reader_variable;
+        binding.read_expression =
+            is_complex_type(schemas_, type_name)
+                ? resolver.qualify_fn("read_", type_name) + "(" + reader + ")"
+                : read_simple_expr(type_name, resolver, reader);
+        binding.write_statements = element_write_statements(
+            element.name(), type_name, schemas_, resolver);
+        bindings.push_back(std::move(binding));
+      }
+    }
+    return bindings;
   }
 
 } // namespace xb

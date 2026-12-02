@@ -1,15 +1,21 @@
 #include <xb/codegen.hpp>
 #include <xb/cpp_code.hpp>
 #include <xb/cpp_writer.hpp>
+#include <xb/expat_reader.hpp>
+#include <xb/schema_parser.hpp>
 #include <xb/validation/grammar.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <variant>
+#include <vector>
 
 using namespace xb;
 
@@ -7084,4 +7090,648 @@ TEST_CASE("read function for CTA: an absent attribute is not an empty value",
   CHECK(fn->body.find("attribute_value(xb::qname") == std::string::npos);
   // A quote mark in the value stays inside the string literal of the code.
   CHECK(fn->body.find("!= \"a\\\"b\"") != std::string::npos);
+}
+
+using Catch::Matchers::ContainsSubstring;
+
+TEST_CASE("element_bindings: one binding for each non-abstract global element",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:complexType name="Named"><xs:sequence>
+    <xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="named" type="Named"/>
+  <xs:element name="anon"><xs:complexType><xs:sequence>
+    <xs:element name="x" type="xs:string"/></xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="num" type="xs:int"/>
+  <xs:element name="shape" type="Named" abstract="true"/>
+</xs:schema>)";
+  expat_reader reader(text);
+  schema_parser parser;
+  schema_set ss;
+  ss.add(parser.parse(reader));
+  ss.resolve();
+  auto types = default_types();
+  codegen gen(ss, types);
+
+  const auto bindings = gen.element_bindings();
+
+  std::map<std::string, element_binding> by_name;
+  for (const auto& binding : bindings) {
+    CHECK(binding.name.namespace_uri() == "urn:b");
+    CHECK(binding.header == "b.hpp");
+    by_name[binding.name.local_name()] = binding;
+  }
+  REQUIRE(by_name.size() == 3);
+  REQUIRE(by_name.count("named") == 1);
+  REQUIRE(by_name.count("anon") == 1);
+  REQUIRE(by_name.count("num") == 1);
+
+  // A simple type: the value type, the parse of the text, the tags.
+  const auto& num = by_name.at("num");
+  CHECK(num.cpp_type == "int32_t");
+  CHECK(num.read_expression == "xb::read_simple<int32_t>(reader)");
+  CHECK_THAT(num.write_statements,
+             ContainsSubstring("writer.start_element(xb::qname{\"urn:b\", "
+                               "\"num\"})"));
+  CHECK_THAT(num.write_statements,
+             ContainsSubstring("writer.namespace_declaration(\"\", "
+                               "\"urn:b\")"));
+  CHECK_THAT(num.write_statements, ContainsSubstring("writer.end_element()"));
+
+  // A complex type: the generated struct, its read and write functions.
+  const auto& named = by_name.at("named");
+  CHECK(named.cpp_type == "b::named");
+  CHECK_THAT(named.read_expression, ContainsSubstring("b::read_named(reader)"));
+  CHECK_THAT(named.write_statements,
+             ContainsSubstring("writer.start_element(xb::qname{\"urn:b\", "
+                               "\"named\"})"));
+  CHECK_THAT(named.write_statements,
+             ContainsSubstring("writer.namespace_declaration(\"\", "
+                               "\"urn:b\")"));
+  CHECK_THAT(named.write_statements,
+             ContainsSubstring("b::write_named(value, writer)"));
+  CHECK_THAT(named.write_statements, ContainsSubstring("writer.end_element()"));
+
+  // An anonymous complex type has a generated struct, too.
+  const auto& anon = by_name.at("anon");
+  CHECK_FALSE(anon.cpp_type.empty());
+  CHECK_THAT(anon.cpp_type, ContainsSubstring("b::"));
+  CHECK_THAT(anon.read_expression, ContainsSubstring("(reader)"));
+}
+
+TEST_CASE("element_bindings: an element without a namespace has no namespace "
+          "declaration",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="num" type="xs:int"/>
+  <xs:complexType name="Named"><xs:sequence>
+    <xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="named" type="Named"/>
+</xs:schema>)";
+  expat_reader reader(text);
+  schema_parser parser;
+  schema_set ss;
+  ss.add(parser.parse(reader));
+  ss.resolve();
+  auto types = default_types();
+  codegen gen(ss, types);
+
+  const auto bindings = gen.element_bindings();
+
+  REQUIRE(bindings.size() == 2);
+  for (const auto& binding : bindings) {
+    CHECK(binding.name.namespace_uri().empty());
+    CHECK_THAT(binding.write_statements,
+               ContainsSubstring("xb::qname{\"\", \"" +
+                                 binding.name.local_name() + "\"}"));
+    CHECK_THAT(binding.write_statements,
+               !ContainsSubstring("namespace_declaration"));
+    CHECK_THAT(binding.write_statements, ContainsSubstring("end_element()"));
+  }
+}
+
+TEST_CASE("a schema with a global element: the main header includes the "
+          "reader and the writer functions that the bindings need",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="n" type="xs:int"/>
+</xs:schema>)";
+  const std::string abstract_text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="n" type="xs:int" abstract="true"/>
+</xs:schema>)";
+  const auto includes_xml_io = [](const std::string& xsd, output_mode mode) {
+    expat_reader reader(xsd);
+    schema_parser parser;
+    schema_set ss;
+    ss.add(parser.parse(reader));
+    ss.resolve();
+    codegen_options opts;
+    opts.mode = mode;
+    const auto files = codegen(ss, default_types(), opts).generate();
+    for (const auto& file : files) {
+      if (file.filename != "generated.hpp") continue;
+      for (const auto& include : file.includes)
+        if (include.path == "\"xb/xml_io.hpp\"") return true;
+    }
+    return false;
+  };
+  for (const auto mode : {output_mode::header_only, output_mode::split,
+                          output_mode::file_per_type}) {
+    CHECK(includes_xml_io(text, mode));
+    CHECK_FALSE(includes_xml_io(abstract_text, mode));
+  }
+}
+
+namespace {
+
+  // The number of includes of xb/xml_io.hpp in the file `filename`, or -1
+  // when the output has no such file.
+  int
+  count_xml_io_includes(const std::string& xsd, output_mode mode,
+                        const std::string& filename) {
+    expat_reader reader(xsd);
+    schema_parser parser;
+    schema_set ss;
+    ss.add(parser.parse(reader));
+    ss.resolve();
+    codegen_options opts;
+    opts.mode = mode;
+    const auto files = codegen(ss, default_types(), opts).generate();
+    int count = -1;
+    for (const auto& file : files) {
+      if (file.filename != filename) continue;
+      count = 0;
+      for (const auto& include : file.includes)
+        if (include.path == "\"xb/xml_io.hpp\"") ++count;
+    }
+    return count;
+  }
+
+} // namespace
+
+TEST_CASE("the main header includes xb/xml_io.hpp exactly once in each output "
+          "mode",
+          "[codegen][binding]") {
+  // The complex type gives functions, so the include list has xml_io
+  // before the bindings add it. The element gives a binding.
+  const std::string plain = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+  const std::string namespaced = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+</xs:schema>)";
+  for (const auto mode : {output_mode::header_only, output_mode::split,
+                          output_mode::file_per_type}) {
+    CHECK(count_xml_io_includes(plain, mode, "generated.hpp") == 1);
+    CHECK(count_xml_io_includes(namespaced, mode, "b.hpp") == 1);
+  }
+}
+
+TEST_CASE("the umbrella header of file_per_type mode includes xb/xml_io.hpp",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:element name="n" type="xs:int"/>
+</xs:schema>)";
+  CHECK(count_xml_io_includes(text, output_mode::file_per_type, "b.hpp") == 1);
+}
+
+TEST_CASE("element_bindings: the parse call of a union element names the "
+          "namespace of the union type",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:simpleType name="Num"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="n" type="Num"/>
+</xs:schema>)";
+  expat_reader reader(text);
+  schema_parser parser;
+  schema_set ss;
+  ss.add(parser.parse(reader));
+  ss.resolve();
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 1);
+  CHECK_THAT(bindings[0].read_expression, ContainsSubstring("b::parse_num("));
+}
+
+TEST_CASE("element_binding names the variables of its C++ text",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="t" type="T"/>
+  <xs:element name="n" type="xs:int"/>
+</xs:schema>)";
+  expat_reader reader(text);
+  schema_parser parser;
+  schema_set ss;
+  ss.add(parser.parse(reader));
+  ss.resolve();
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 2);
+  for (const auto& binding : bindings) {
+    CHECK_THAT(binding.read_expression,
+               ContainsSubstring(std::string("(") +
+                                 element_binding::reader_variable + ")"));
+    CHECK_THAT(binding.write_statements,
+               ContainsSubstring(std::string(element_binding::writer_variable) +
+                                 ".start_element("));
+  }
+  // The value of a complex element is written from the value variable.
+  for (const auto& binding : bindings) {
+    if (binding.name.local_name() != "t") continue;
+    CHECK_THAT(binding.write_statements,
+               ContainsSubstring(std::string("(") +
+                                 element_binding::value_variable + ", " +
+                                 element_binding::writer_variable + ")"));
+  }
+}
+
+namespace {
+  schema_set
+  parse_schemas(const std::vector<std::string>& texts) {
+    schema_set ss;
+    for (const auto& text : texts) {
+      expat_reader reader(text);
+      schema_parser parser;
+      ss.add(parser.parse(reader));
+    }
+    ss.resolve();
+    return ss;
+  }
+} // namespace
+
+// The binding of a named element.
+static element_binding
+binding_named(const std::vector<element_binding>& bindings,
+              const std::string& local_name) {
+  const auto found = std::find_if(bindings.begin(), bindings.end(),
+                                  [&](const element_binding& b) {
+                                    return b.name.local_name() == local_name;
+                                  });
+  REQUIRE(found != bindings.end());
+  return *found;
+}
+
+// The text of the type aliases of the files that have a std::variant target.
+static std::size_t
+count_variant_aliases(const std::vector<cpp_file>& files) {
+  std::size_t count = 0;
+  for (const auto& file : files)
+    for (const auto& ns : file.namespaces)
+      for (const auto& decl : ns.declarations)
+        if (const auto* a = std::get_if<cpp_type_alias>(&decl))
+          if (a->target.rfind("std::variant<", 0) == 0) ++count;
+  return count;
+}
+
+static const std::string union_schema_a = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
+           targetNamespace="urn:a">
+  <xs:simpleType name="Num"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="n" type="Num"/>
+</xs:schema>)";
+
+TEST_CASE("two schemas in one namespace that share a union member list "
+          "declare the union once",
+          "[codegen][union]") {
+  const std::string second = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
+           targetNamespace="urn:a">
+  <xs:simpleType name="Count"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="c" type="Count"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({union_schema_a, second});
+  const auto types = default_types();
+  const codegen gen(ss, types);
+
+  const auto files = gen.generate();
+  REQUIRE(files.size() == 1);
+  CHECK(count_variant_aliases(files) == 1);
+  const auto* first = find_alias(files[0], "num");
+  REQUIRE(first != nullptr);
+  CHECK(first->target == "std::variant<int32_t, std::string>");
+  const auto* alias = find_alias(files[0], "count");
+  REQUIRE(alias != nullptr);
+  CHECK(alias->target == "num");
+
+  const auto bindings = gen.element_bindings();
+  CHECK(binding_named(bindings, "c").read_expression ==
+        "a::parse_num(xb::read_text(reader))");
+}
+
+TEST_CASE("two schemas in two namespaces that share a union member list "
+          "declare the union once",
+          "[codegen][union]") {
+  const std::string second = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:simpleType name="Count"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="c" type="Count"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({union_schema_a, second});
+  const auto types = default_types();
+  const codegen gen(ss, types);
+
+  const auto files = gen.generate();
+  REQUIRE(files.size() == 2);
+  CHECK(count_variant_aliases(files) == 1);
+  const auto* alias = find_alias(files[1], "count");
+  REQUIRE(alias != nullptr);
+  CHECK(alias->target == "num");
+}
+
+// Known defect (issue 74 of ISSUES.org; remove the [!shouldfail] tag when it
+// is fixed): the read code of the second schema names the namespace of
+// the second schema (b::parse_num), and namespace b has no parse_num. The
+// first schema declares the parse function (a::parse_num). The alias
+// "using count = num;" in namespace b has the same fault. This test states
+// the intended law.
+TEST_CASE("the read code of a union that two namespaces share names the "
+          "parse function of the first",
+          "[codegen][union][!shouldfail]") {
+  const std::string second = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:simpleType name="Count"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="c" type="Count"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({union_schema_a, second});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  CHECK(binding_named(bindings, "c").read_expression ==
+        "a::parse_num(xb::read_text(reader))");
+}
+
+static const std::string types_schema_a = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
+           targetNamespace="urn:a">
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="x" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:simpleType name="Color"><xs:restriction base="xs:string">
+    <xs:enumeration value="red"/><xs:enumeration value="green"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Num"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="e" type="T"/>
+  <xs:element name="col" type="Color"/>
+  <xs:element name="n" type="Num"/>
+  <xs:element name="anon"><xs:complexType><xs:sequence>
+    <xs:element name="y" type="xs:string"/></xs:sequence></xs:complexType>
+  </xs:element>
+</xs:schema>)";
+
+TEST_CASE("element_bindings: exact names of the bindings of one schema",
+          "[codegen][binding]") {
+  const auto ss = parse_schemas({types_schema_a});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 4);
+
+  const auto named = binding_named(bindings, "e");
+  CHECK(named.cpp_type == "a::t");
+  CHECK(named.header == "a.hpp");
+  CHECK(named.read_expression == "a::read_t(reader)");
+
+  const auto anon = binding_named(bindings, "anon");
+  CHECK(anon.cpp_type == "a::anon_type");
+  CHECK(anon.header == "a.hpp");
+  CHECK(anon.read_expression == "a::read_anon_type(reader)");
+}
+
+TEST_CASE("element_bindings: the whole write statements of an enumeration "
+          "element and of a union element",
+          "[codegen][binding]") {
+  const auto ss = parse_schemas({types_schema_a});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+
+  const auto color = binding_named(bindings, "col");
+  CHECK(color.cpp_type == "a::color");
+  CHECK(color.read_expression == "a::color_from_string(xb::read_text(reader))");
+  CHECK(color.write_statements ==
+        "writer.start_element(xb::qname{\"urn:a\", \"col\"});\n"
+        "writer.namespace_declaration(\"\", \"urn:a\");\n"
+        "writer.characters(std::string(a::to_string(value)));\n"
+        "writer.end_element();\n");
+
+  const auto number = binding_named(bindings, "n");
+  CHECK(number.cpp_type == "a::num");
+  CHECK(number.read_expression == "a::parse_num(xb::read_text(reader))");
+  CHECK(number.write_statements ==
+        "writer.start_element(xb::qname{\"urn:a\", \"n\"});\n"
+        "writer.namespace_declaration(\"\", \"urn:a\");\n"
+        "writer.characters(a::format(value));\n"
+        "writer.end_element();\n");
+}
+
+TEST_CASE("element_bindings: two schemas, a type of another namespace and "
+          "the header of the second schema",
+          "[codegen][binding]") {
+  const std::string second = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a"
+           xmlns="urn:b" targetNamespace="urn:b">
+  <xs:import namespace="urn:a"/>
+  <xs:element name="f" type="a:T"/>
+  <xs:element name="g" type="a:Color"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({types_schema_a, second});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 6);
+
+  const auto f = binding_named(bindings, "f");
+  CHECK(f.name == qname("urn:b", "f"));
+  CHECK(f.cpp_type == "a::t");
+  CHECK(f.header == "b.hpp");
+  CHECK(f.read_expression == "a::read_t(reader)");
+  CHECK(f.write_statements ==
+        "writer.start_element(xb::qname{\"urn:b\", \"f\"});\n"
+        "writer.namespace_declaration(\"\", \"urn:b\");\n"
+        "a::write_t(value, writer);\n"
+        "writer.end_element();\n");
+
+  const auto g = binding_named(bindings, "g");
+  CHECK(g.cpp_type == "a::color");
+  CHECK(g.header == "b.hpp");
+  CHECK(g.read_expression == "a::color_from_string(xb::read_text(reader))");
+  // The first schema keeps its own header.
+  CHECK(binding_named(bindings, "e").header == "a.hpp");
+}
+
+TEST_CASE("element_bindings: the header_suffix option gives the header",
+          "[codegen][binding]") {
+  const auto ss = parse_schemas({types_schema_a});
+  const auto types = default_types();
+  codegen_options options;
+  options.header_suffix = ".h";
+  const auto bindings = codegen(ss, types, options).element_bindings();
+  REQUIRE(bindings.size() == 4);
+  for (const auto& binding : bindings)
+    CHECK(binding.header == "a.h");
+}
+
+static const std::string collision_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:c"
+           targetNamespace="urn:c">
+  <xs:complexType name="fooType"><xs:sequence>
+    <xs:element name="p" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="foo"><xs:complexType><xs:sequence>
+    <xs:element name="q" type="xs:string"/></xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="bar" type="fooType"/>
+</xs:schema>)";
+
+TEST_CASE("element_bindings: a named type and an anonymous type with one "
+          "C++ name get two names",
+          "[codegen][binding]") {
+  const auto ss = parse_schemas({collision_schema});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 2);
+
+  const auto foo = binding_named(bindings, "foo");
+  CHECK(foo.cpp_type == "c::foo_type_2");
+  CHECK(foo.read_expression == "c::read_foo_type_2(reader)");
+  const auto bar = binding_named(bindings, "bar");
+  CHECK(bar.cpp_type == "c::foo_type");
+  CHECK(bar.read_expression == "c::read_foo_type(reader)");
+}
+
+// ISSUES.org issue 73: the generator writes the read and write functions of
+// only one of the two types, so the function that the binding of "bar"
+// names does not exist. This test states the intended law. Remove the
+// [!shouldfail] tag when issue 73 is fixed.
+TEST_CASE("every function that a binding names exists in the generated code",
+          "[codegen][binding][!shouldfail]") {
+  const auto ss = parse_schemas({collision_schema});
+  const auto types = default_types();
+  const codegen gen(ss, types);
+  const auto files = gen.generate();
+  REQUIRE(files.size() == 1);
+  CHECK(find_function(files[0], "read_foo_type") != nullptr);
+  CHECK(find_function(files[0], "write_foo_type") != nullptr);
+  CHECK(find_function(files[0], "read_foo_type_2") != nullptr);
+  CHECK(find_function(files[0], "write_foo_type_2") != nullptr);
+}
+
+TEST_CASE("the main header includes xb/xml_io.hpp when a bound element comes "
+          "after an abstract one, and when it comes before",
+          "[codegen][binding]") {
+  const std::string abstract_first = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:element name="n" type="xs:int" abstract="true"/>
+  <xs:element name="m" type="xs:int"/>
+</xs:schema>)";
+  const std::string bound_first = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:element name="m" type="xs:int"/>
+  <xs:element name="n" type="xs:int" abstract="true"/>
+</xs:schema>)";
+  for (const auto mode : {output_mode::header_only, output_mode::split,
+                          output_mode::file_per_type}) {
+    CHECK(count_xml_io_includes(abstract_first, mode, "b.hpp") == 1);
+    CHECK(count_xml_io_includes(bound_first, mode, "b.hpp") == 1);
+  }
+}
+
+TEST_CASE("two namespaces that each declare a union of a:Color and xs:string: "
+          "the bindings and generate use the first union",
+          "[codegen][union][binding][!shouldfail]") {
+  // Known defect (issue 74 of ISSUES.org; remove the [!shouldfail] tag when
+  // it is fixed). The unions have one member list. generate resolves the
+  // members of the second union from namespace b ("a::color") and those of
+  // the first from namespace a ("color"), so it declares two unions. The
+  // bindings resolve both from outside any namespace, take the first union
+  // for both, and name its parse function in namespace b (b::parse_mix),
+  // which does not exist. This test states the intended law.
+  const std::string first = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
+           targetNamespace="urn:a">
+  <xs:simpleType name="Color"><xs:restriction base="xs:string">
+    <xs:enumeration value="red"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Mix"><xs:union memberTypes="Color xs:string"/>
+  </xs:simpleType>
+  <xs:element name="m" type="Mix"/>
+</xs:schema>)";
+  const std::string second = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a"
+           xmlns="urn:b" targetNamespace="urn:b">
+  <xs:import namespace="urn:a"/>
+  <xs:simpleType name="Other"><xs:union memberTypes="a:Color xs:string"/>
+  </xs:simpleType>
+  <xs:element name="o" type="Other"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({first, second});
+  const auto types = default_types();
+  const codegen gen(ss, types);
+
+  const auto files = gen.generate();
+  REQUIRE(files.size() == 2);
+  CHECK(count_variant_aliases(files) == 1);
+  const auto* alias = find_alias(files[1], "other");
+  REQUIRE(alias != nullptr);
+  CHECK(alias->target == "mix");
+  CHECK(binding_named(gen.element_bindings(), "o").read_expression ==
+        "a::parse_mix(xb::read_text(reader))");
+}
+
+TEST_CASE("element_bindings: a named type, an anonymous type and a second "
+          "named type with one C++ name get three names",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:c"
+           targetNamespace="urn:c">
+  <xs:complexType name="fooType"><xs:sequence>
+    <xs:element name="p" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="foo"><xs:complexType><xs:sequence>
+    <xs:element name="q" type="xs:string"/></xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:complexType name="FooType"><xs:sequence>
+    <xs:element name="r" type="xs:string"/></xs:sequence></xs:complexType>
+  <xs:element name="bar" type="fooType"/>
+  <xs:element name="baz" type="FooType"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({text});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 3);
+  CHECK(binding_named(bindings, "bar").cpp_type == "c::foo_type");
+  // The schema lists the anonymous type after the named types, so the
+  // second named type gets the suffix 2 and the anonymous type the suffix 3.
+  CHECK(binding_named(bindings, "baz").cpp_type == "c::foo_type_2");
+  CHECK(binding_named(bindings, "foo").cpp_type == "c::foo_type_3");
+}
+
+TEST_CASE("element_bindings: the whole write statements of a simple element "
+          "and of an anonymous complex element",
+          "[codegen][binding]") {
+  const std::string text = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b">
+  <xs:element name="anon"><xs:complexType><xs:sequence>
+    <xs:element name="x" type="xs:string"/></xs:sequence></xs:complexType>
+  </xs:element>
+  <xs:element name="num" type="xs:int"/>
+</xs:schema>)";
+  const auto ss = parse_schemas({text});
+  const auto types = default_types();
+  const auto bindings = codegen(ss, types).element_bindings();
+  REQUIRE(bindings.size() == 2);
+
+  CHECK(binding_named(bindings, "num").write_statements ==
+        "writer.start_element(xb::qname{\"urn:b\", \"num\"});\n"
+        "writer.namespace_declaration(\"\", \"urn:b\");\n"
+        "writer.characters(xb::format(value));\n"
+        "writer.end_element();\n");
+  CHECK(binding_named(bindings, "anon").write_statements ==
+        "writer.start_element(xb::qname{\"urn:b\", \"anon\"});\n"
+        "writer.namespace_declaration(\"\", \"urn:b\");\n"
+        "b::write_anon_type(value, writer);\n"
+        "writer.end_element();\n");
 }

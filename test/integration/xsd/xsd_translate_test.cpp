@@ -415,8 +415,9 @@ translate_schema(const xs::schema_type& src) {
         item);
   }
 
-  // Process schemaTop elements (types, elements, groups, etc.)
-  for (const auto& item : src.choice_2) {
+  // Process schemaTop elements (types, elements, groups, etc.).  Each
+  // repetition of the sequence (schemaTop, annotation*) is one group_ item.
+  for (const auto& repetition : src.group_) {
     std::visit(
         [&](const auto& v) {
           using T = std::decay_t<decltype(v)>;
@@ -433,7 +434,7 @@ translate_schema(const xs::schema_type& src) {
           }
           // top_level_attribute, notation_type — skipped for now
         },
-        item);
+        repetition.choice);
   }
 
   return result;

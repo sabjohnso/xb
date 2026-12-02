@@ -31,7 +31,9 @@
 #include <functional>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -2264,6 +2266,403 @@ TEST_CASE("an element with an enumeration or a union type: the reader links "
       "   std::cerr << os.str() << '\\n';\n   return 1;\n  }\n }\n"
       " return 0;";
   CHECK(compile_and_run(files, all_values, "enum_element_all_values") == 0);
+}
+
+// -- The bindings of the global elements: a driver reads, writes and reads
+// again a document of any global element ---------------------------------
+
+namespace {
+
+  const std::string binding_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           targetNamespace="urn:b" elementFormDefault="qualified">
+  <xs:complexType name="Named"><xs:sequence>
+    <xs:element name="a" type="xs:string"/>
+    <xs:element name="b" type="xs:int" minOccurs="0"/>
+  </xs:sequence><xs:attribute name="id" type="xs:string"/></xs:complexType>
+  <xs:simpleType name="Side"><xs:restriction base="xs:string">
+    <xs:enumeration value="Buy"/><xs:enumeration value="Sell"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Either"><xs:union memberTypes="xs:int Side"/>
+  </xs:simpleType>
+  <xs:element name="named" type="Named"/>
+  <xs:element name="anon"><xs:complexType><xs:sequence>
+    <xs:element name="x" type="xs:string"/>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:element name="num" type="xs:int"/>
+  <xs:element name="side" type="Side"/>
+  <xs:element name="either" type="Either"/>
+  <xs:element name="shape" type="Named" abstract="true"/>
+  <xs:element name="code"><xs:simpleType><xs:restriction base="xs:string">
+    <xs:maxLength value="3"/></xs:restriction></xs:simpleType></xs:element>
+  <xs:simpleType name="Percent"><xs:restriction base="xs:int">
+    <xs:minInclusive value="0"/><xs:maxInclusive value="100"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="percent" type="Percent"/>
+  <xs:simpleType name="SellOnly"><xs:restriction base="Side">
+    <xs:enumeration value="Sell"/></xs:restriction></xs:simpleType>
+  <xs:element name="sellonly" type="SellOnly"/>
+  <xs:simpleType name="IntOrString"><xs:union memberTypes="xs:int xs:string"/>
+  </xs:simpleType>
+  <xs:element name="intorstring" type="IntOrString"/>
+</xs:schema>)";
+
+  // The schema of the elements without a namespace.
+  const std::string binding_plain_schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Rec"><xs:sequence>
+    <xs:element name="a" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="rec" type="Rec"/>
+  <xs:element name="plain" type="xs:int"/>
+</xs:schema>)";
+
+  // The documents of the global elements, by local name.  An element can
+  // have more than one document.
+  using binding_document_list =
+      std::vector<std::pair<std::string, std::string>>;
+
+  const binding_document_list binding_documents = {
+      {"named", "<named xmlns=\"urn:b\" id=\"i\"><a>t</a><b>5</b></named>"},
+      {"named", "<named xmlns=\"urn:b\"><a>t</a></named>"},
+      {"anon", "<anon xmlns=\"urn:b\"><x>y</x></anon>"},
+      {"num", "<num xmlns=\"urn:b\">42</num>"},
+      {"side", "<side xmlns=\"urn:b\">Sell</side>"},
+      {"either", "<either xmlns=\"urn:b\">Buy</either>"},
+      {"either", "<either xmlns=\"urn:b\">7</either>"},
+      {"code", "<code xmlns=\"urn:b\">abc</code>"},
+      {"percent", "<percent xmlns=\"urn:b\">99</percent>"},
+      {"sellonly", "<sellonly xmlns=\"urn:b\">Sell</sellonly>"},
+      {"intorstring", "<intorstring xmlns=\"urn:b\">5</intorstring>"},
+      {"intorstring", "<intorstring xmlns=\"urn:b\">text</intorstring>"}};
+
+  const binding_document_list binding_plain_documents = {
+      {"rec", "<rec><a>t</a></rec>"}, {"plain", "<plain>7</plain>"}};
+
+  // The main function: for each document, reads the document with the
+  // binding of its element, writes the value, reads the written text and
+  // compares the two values.  Each document has its own exit code: the
+  // number of the document, in the order of `documents`.
+  // A condition on the value that the binding reads from a document, by
+  // the text of the document.  The condition uses the variable `value`.
+  using binding_value_checks = std::map<std::string, std::string>;
+
+  std::string
+  binding_program(const std::vector<element_binding>& bindings,
+                  const binding_document_list& documents,
+                  const binding_value_checks& value_checks = {}) {
+    std::string body;
+    int number = 0;
+    for (const auto& [name, document] : documents) {
+      ++number;
+      for (const auto& binding : bindings) {
+        if (name != binding.name.local_name()) continue;
+        const auto check = value_checks.find(document);
+        const std::string value_check =
+            check == value_checks.end()
+                ? std::string()
+                : "  if (!(" + check->second + ")) return " +
+                      std::to_string(100 + number) + ";\n";
+        // The block reads the document, writes the value (the writer
+        // is empty), and reads the written text.
+        body += " {\n  const " + binding.cpp_type +
+                " value = [&] {\n"
+                "   xb::expat_reader reader(R\"xml(" +
+                document + ")xml\");\n   reader.read();\n   return " +
+                binding.read_expression + ";\n  }();\n" + value_check +
+                "  std::ostringstream os;\n  {\n"
+                "   xb::ostream_writer writer(os);\n   " +
+                binding.write_statements +
+                "\n  }\n"
+                "  xb::expat_reader reader(os.str());\n  reader.read();\n"
+                "  if (!(" +
+                binding.read_expression +
+                " == value)) {\n"
+                "   std::cerr << os.str() << '\\n';\n   return " +
+                std::to_string(number) + ";\n  }\n }\n";
+      }
+    }
+    return body + " return 0;";
+  }
+
+  std::size_t
+  distinct_names(const binding_document_list& documents) {
+    std::set<std::string> names;
+    for (const auto& document : documents)
+      names.insert(document.first);
+    return names.size();
+  }
+
+  // Generates the code of `schema`, and runs the round trip of each
+  // document.
+  int
+  run_binding_round_trip(const std::vector<std::string>& schemas,
+                         const binding_document_list& documents,
+                         const std::string& header, const std::string& label,
+                         std::size_t bindings_expected,
+                         const binding_value_checks& value_checks = {}) {
+    schema_set ss;
+    for (const auto& text : schemas) {
+      expat_reader reader(text);
+      schema_parser parser;
+      ss.add(parser.parse(reader));
+    }
+    ss.resolve();
+    auto types = type_map::defaults();
+    codegen gen(ss, types);
+    auto files = gen.generate();
+    const auto bindings = gen.element_bindings();
+    CHECK(bindings.size() == bindings_expected);
+    CHECK(bindings.size() == distinct_names(documents));
+    for (const auto& binding : bindings)
+      CHECK(binding.header == header);
+    return compile_and_run(
+        files, binding_program(bindings, documents, value_checks), label);
+  }
+
+  int
+  run_binding_round_trip(const std::string& schema,
+                         const binding_document_list& documents,
+                         const std::string& header, const std::string& label,
+                         std::size_t bindings_expected,
+                         const binding_value_checks& value_checks = {}) {
+    return run_binding_round_trip(std::vector<std::string>{schema}, documents,
+                                  header, label, bindings_expected,
+                                  value_checks);
+  }
+
+} // namespace
+
+TEST_CASE("the bindings of the global elements read and write each element",
+          "[codegen][compile][run][binding]") {
+  // The abstract element "shape" has no binding.
+  CHECK(run_binding_round_trip(binding_schema, binding_documents, "b.hpp",
+                               "element_bindings", 9) == 0);
+}
+
+TEST_CASE("the bindings of global elements without a namespace read and "
+          "write each element",
+          "[codegen][compile][run][binding]") {
+  CHECK(run_binding_round_trip(binding_plain_schema, binding_plain_documents,
+                               "generated.hpp", "element_bindings_plain",
+                               2) == 0);
+}
+
+TEST_CASE("the bindings of a schema with only a simple global element "
+          "compile with the generated header alone",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="n" type="xs:int"/>
+</xs:schema>)";
+  CHECK(run_binding_round_trip(schema, {{"n", "<n>5</n>"}}, "generated.hpp",
+                               "element_bindings_only_simple", 1) == 0);
+}
+
+// Part 1 section 4.2.6 (the import of a namespace) and section 3.16.2.4
+// (the member types of a union): a type from the imported namespace is
+// usable as the type of an element, and as the member of a union.
+TEST_CASE("the bindings of elements with types from an imported namespace "
+          "read and write each element",
+          "[codegen][compile][run][binding]") {
+  const std::string schema_a = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
+           targetNamespace="urn:a" elementFormDefault="qualified">
+  <xs:complexType name="A"><xs:sequence>
+    <xs:element name="x" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:simpleType name="Color"><xs:restriction base="xs:string">
+    <xs:enumeration value="red"/><xs:enumeration value="green"/>
+  </xs:restriction></xs:simpleType>
+</xs:schema>)";
+  const std::string schema_b = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
+           xmlns:a="urn:a" targetNamespace="urn:b"
+           elementFormDefault="qualified">
+  <xs:import namespace="urn:a"/>
+  <xs:simpleType name="Mix"><xs:union memberTypes="a:Color xs:int"/>
+  </xs:simpleType>
+  <xs:element name="ea" type="a:A"/>
+  <xs:element name="ec" type="a:Color"/>
+  <xs:element name="em" type="Mix"/>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"ea", "<ea xmlns=\"urn:b\"><x xmlns=\"urn:a\">t</x></ea>"},
+      {"ec", "<ec xmlns=\"urn:b\">red</ec>"},
+      {"em", "<em xmlns=\"urn:b\">red</em>"},
+      {"em", "<em xmlns=\"urn:b\">3</em>"}};
+  CHECK(run_binding_round_trip({schema_a, schema_b}, documents, "b.hpp",
+                               "element_bindings_import", 3) == 0);
+}
+
+// Part 1 section 3.3.4.3 clause 3.2.3: a nillable element with xsi:nil
+// true has no content and is valid.
+// Known defect: issue 76 of ISSUES.org.
+TEST_CASE("the binding of a nillable global element of a simple type reads "
+          "and writes the nil value and a value",
+          "[codegen][compile][run][binding][!shouldfail]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="n" type="xs:int" nillable="true"/>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"n", "<n xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
+            " xsi:nil=\"true\"/>"},
+      {"n", "<n>5</n>"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_nillable_simple", 1) == 0);
+}
+
+TEST_CASE("the binding of a nillable global element of a complex type reads "
+          "and writes the nil value and a value",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="R"><xs:sequence>
+    <xs:element name="a" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="r" type="R" nillable="true"/>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"r", "<r xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
+            " xsi:nil=\"true\"/>"},
+      {"r", "<r><a>t</a></r>"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_nillable_complex", 1) == 0);
+}
+
+// Part 1 section 3.3.4.3 clause 5.1 and section 3.3.5.5: an element without
+// content has the value of the value constraint.
+// Known defect: issue 78 of ISSUES.org.
+TEST_CASE("the binding of a global element with a default value reads the "
+          "default of an empty element",
+          "[codegen][compile][run][binding][!shouldfail]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="d" type="xs:int" default="5"/>
+</xs:schema>)";
+  const binding_document_list documents = {{"d", "<d/>"}, {"d", "<d>6</d>"}};
+  const binding_value_checks checks = {{documents[0].second, "value == 5"},
+                                       {documents[1].second, "value == 6"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_default", 1, checks) == 0);
+}
+
+// Known defect: issue 79 of ISSUES.org.
+TEST_CASE("the binding of a global element with a fixed value reads the "
+          "fixed value of an empty element",
+          "[codegen][compile][run][binding][!shouldfail]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Color"><xs:restriction base="xs:string">
+    <xs:enumeration value="red"/><xs:enumeration value="green"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="f" type="Color" fixed="green"/>
+</xs:schema>)";
+  const binding_document_list documents = {{"f", "<f/>"},
+                                           {"f", "<f>green</f>"}};
+  const binding_value_checks checks = {
+      {documents[0].second, "value == color::green"},
+      {documents[1].second, "value == color::green"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_fixed", 1, checks) == 0);
+}
+
+// Part 1 section 3.16.2.4 case 1(b) and case 2, Part 2 section 2.4.1.3: the
+// member types of a union come from memberTypes, from simpleType children,
+// or from the base type of a restriction.
+TEST_CASE("the bindings of elements with union types in each form read and "
+          "write each member",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Tag"><xs:restriction base="xs:string">
+    <xs:enumeration value="ab"/><xs:enumeration value="cd"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="U"><xs:union memberTypes="xs:int Tag"/></xs:simpleType>
+  <xs:element name="anon"><xs:simpleType>
+    <xs:union memberTypes="xs:int xs:boolean"/></xs:simpleType></xs:element>
+  <xs:element name="kids"><xs:simpleType><xs:union>
+    <xs:simpleType><xs:restriction base="xs:string">
+      <xs:enumeration value="a"/></xs:restriction></xs:simpleType>
+    <xs:simpleType><xs:restriction base="xs:int">
+      <xs:maxInclusive value="9"/></xs:restriction></xs:simpleType>
+  </xs:union></xs:simpleType></xs:element>
+</xs:schema>)";
+  const binding_document_list documents = {{"anon", "<anon>7</anon>"},
+                                           {"anon", "<anon>true</anon>"},
+                                           {"kids", "<kids>a</kids>"},
+                                           {"kids", "<kids>4</kids>"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_unions", 2) == 0);
+}
+
+// Part 2 section 4.3.4 (pattern) applies to a restriction of a union.
+// Known defect: issue 80 of ISSUES.org.
+TEST_CASE("the bindings of an element with a restriction of a union read and "
+          "write each member",
+          "[codegen][compile][run][binding][!shouldfail]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Tag"><xs:restriction base="xs:string">
+    <xs:enumeration value="ab"/><xs:enumeration value="cd"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="U"><xs:union memberTypes="xs:int Tag"/></xs:simpleType>
+  <xs:simpleType name="PU"><xs:restriction base="U">
+    <xs:pattern value="[0-9]+|ab"/></xs:restriction></xs:simpleType>
+  <xs:element name="pat" type="PU"/>
+</xs:schema>)";
+  const binding_document_list documents = {{"pat", "<pat>12</pat>"},
+                                           {"pat", "<pat>ab</pat>"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_union_pattern", 1) == 0);
+}
+
+// Part 1 section 3.3.4.1 (the type table) and section 3.3.4.4 clause 2: the
+// governing type of an element is not always its declared type.
+TEST_CASE("the bindings of elements with a type alternative read and write "
+          "each alternative",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:g"
+           targetNamespace="urn:g" elementFormDefault="qualified">
+  <xs:complexType name="Base"><xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:complexType name="Other">
+    <xs:sequence><xs:element name="y" type="xs:string"/></xs:sequence>
+    <xs:attribute name="kind" type="xs:string"/>
+  </xs:complexType>
+  <xs:element name="veh" type="Base">
+    <xs:alternative test="@kind = 'o'" type="Other"/>
+    <xs:alternative type="Base"/>
+  </xs:element>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"veh", "<veh xmlns=\"urn:g\" kind=\"o\"><y>t</y></veh>"},
+      {"veh", "<veh xmlns=\"urn:g\" kind=\"b\"/>"}};
+  CHECK(run_binding_round_trip(schema, documents, "g.hpp",
+                               "element_bindings_alternative", 1) == 0);
+}
+
+TEST_CASE("the bindings of an element with an abstract type read and write "
+          "an instance of a derived type",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="Root" abstract="true"><xs:sequence>
+    <xs:element name="a" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="Derived"><xs:complexContent>
+    <xs:extension base="Root"><xs:sequence>
+      <xs:element name="b" type="xs:int"/>
+    </xs:sequence></xs:extension></xs:complexContent></xs:complexType>
+  <xs:element name="shape" type="Root"/>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"shape", "<shape xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
+                " xsi:type=\"Derived\"><a>t</a><b>5</b></shape>"}};
+  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
+                               "element_bindings_abstract_type", 1) == 0);
 }
 
 #if defined(__GNUC__) && !defined(__clang__)
