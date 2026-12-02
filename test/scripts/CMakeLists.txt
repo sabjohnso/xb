@@ -29,6 +29,17 @@ if(Python3_Interpreter_FOUND)
   # is missing.
   #
   # The target xb_feature_coverage_write writes the coverage file again.
+  #
+  # conformance/feature-coverage.tsv records the features that the tests
+  # read with the integration tests in the build.  Most RELAX NG compact
+  # syntax features come only from the DocBook integration test.  Without
+  # the integration tests, the gate reports these features as lost.
+  if(xb_FEATURE_COVERAGE AND NOT xb_BUILD_INTEGRATION_TESTS)
+    message(FATAL_ERROR
+      "xb_FEATURE_COVERAGE needs xb_BUILD_INTEGRATION_TESTS=ON: "
+      "conformance/feature-coverage.tsv records the features that the "
+      "integration tests read.")
+  endif()
   if(xb_FEATURE_COVERAGE)
     set(xb_feature_coverage_command
       Python3::Interpreter -I

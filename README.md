@@ -388,7 +388,9 @@ with the texts. With `-Dxb_FEATURE_COVERAGE=ON`, the test
 `xb_feature_coverage_gate` runs each test that has a label `fn:read`,
 `fn:codegen`, `fn:validate` or `fn:convert`, records the schema documents
 that it reads, and fails when a feature loses its last test for a
-function (`conformance/feature-coverage.tsv`).
+function (`conformance/feature-coverage.tsv`). The gate needs
+`-Dxb_BUILD_INTEGRATION_TESTS=ON`, because the coverage file records the
+features that the integration tests read.
 
 ## Installation
 
