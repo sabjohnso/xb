@@ -358,6 +358,38 @@ files again and examine the diff:
 cmake --build build --config Release --target xb_xsts_write_expectations
 ```
 
+The same module also checks the generated code. `ctest -L xsts-codegen`
+generates the code of each valid schema test, compiles and links it, and
+checks the round trip of each valid instance, against the files
+`test/xsts/expectations-codegen/<contributor>.txt`
+(target `xb_xsts_codegen_write_expectations`). It runs the C++ compiler
+one time for each schema test, so it takes much longer than the validator
+run. A label is a regular expression: `-L '^xsts$'` selects only the
+validator run.
+
+### Other conformance suites
+
+Two more optional modules work in the same way, each with its own
+expectations files and write target:
+
+| Option                         | Suite                                       | Label             |
+|--------------------------------|---------------------------------------------|-------------------|
+| `-Dxb_BUILD_RELAX_NG_SUITE=ON` | RELAX NG test suite of James Clark          | `relax-ng-suite`  |
+| `-Dxb_BUILD_XML_CONFORMANCE=ON`| W3C XML Conformance Test Suite (DTD support) | `xml-conformance` |
+
+### The specifications and the feature catalog
+
+The specifications of the supported schema languages are the
+requirements of xb. `scripts/fetch-specs.py` downloads pinned copies into
+`specs/` (not tracked). `scripts/feature_catalog.py` derives
+`conformance/feature-catalog.tsv` from their normative grammars and named
+rules; the test `xb_feature_catalog_current` checks that the file agrees
+with the texts. With `-Dxb_FEATURE_COVERAGE=ON`, the test
+`xb_feature_coverage_gate` runs each test that has a label `fn:read`,
+`fn:codegen`, `fn:validate` or `fn:convert`, records the schema documents
+that it reads, and fails when a feature loses its last test for a
+function (`conformance/feature-coverage.tsv`).
+
 ## Installation
 
 ```sh

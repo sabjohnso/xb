@@ -45,11 +45,14 @@ specification defines is a requirement. It is never a corner case.
 
 - Run `scripts/fetch-specs.py` to get the texts in `specs/`. Read and cite
   the text of the specification. Do not use your memory of it.
-- `REQUIREMENTS.org` lists the features of each specification, and the
-  functions of xb (Read, Codegen, Validate, Convert) for each feature.
+- `conformance/feature-catalog.tsv` lists the features of each
+  specification. `scripts/feature_catalog.py` derives it from the normative
+  grammars; do not edit it by hand. The functions of xb for each feature
+  are Read, Codegen, Validate and Convert.
 - Before you plan or change a feature, find it in the specification and in
-  `REQUIREMENTS.org`. The plan covers each related feature: each function,
-  and for a simple type each place where a simple value occurs.
+  the catalog. The plan covers each related feature: each function, and for
+  a simple type each place where a simple value occurs (`REQUIREMENTS.org`,
+  "Simple values in each place").
 - After each code change, run the `spec-coverage-reviewer` agent
   (`.claude/agents/`) with the TDD, NST, property-test and efficiency
   reviewers.
@@ -95,6 +98,14 @@ The W3C XML Schema Test Suite (XSTS) run is off by default
 contributor against `test/xsts/expectations/<contributor>.txt`, and the
 target `xb_xsts_write_expectations` writes those files again. Use
 `ctest -LE xsts` to leave the run out.
+A second run, `ctest -L xsts-codegen`, generates, compiles and links the
+code of each schema test, and checks the round trip of each valid instance
+against `test/xsts/expectations-codegen/<contributor>.txt`. It is slow (one
+compiler run for each schema test). The target
+`xb_xsts_codegen_write_expectations` writes those files. Use
+`ctest -LE xsts-codegen` to leave the run out. A label is a regular
+expression: `ctest -L xsts` selects both runs, and `ctest -L '^xsts$'`
+selects only the validator run.
 
 ## Project Layout
 

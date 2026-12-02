@@ -73,7 +73,31 @@ generated code and other XML.
   prefix with one hash lookup.
 - The RELAX NG compact parser accepts names with letters that are not ASCII.
 - The build can run the optional W3C XML Schema Test Suite
-  (`-Dxb_BUILD_XSTS=ON`, see `README.md`).
+  (`-Dxb_BUILD_XSTS=ON`, see `README.md`). With it, `ctest -L xsts-codegen`
+  also generates, compiles and runs the code of each valid schema test, and
+  checks the round trip of each valid instance.
+- `xb::codegen::element_bindings()` (`<xb/codegen.hpp>`) gives, for each
+  global element that is not abstract, the C++ type of its value, its
+  header, and the code that reads and writes a document with that root
+  element. Tests compile, link and run this code for elements of a named,
+  an anonymous, a simple, an enumeration, a union and an abstract complex
+  type (with `xsi:type`), for types from an imported namespace, for
+  `xs:alternative`, and for a nillable element of a complex type. Known
+  limits: the binding of a nillable element of a simple type does not read
+  `xsi:nil` (issue 76), the bindings ignore the default value (issue 78) and
+  the fixed value (issue 79) of an empty element, and the code for a
+  restriction of a union with a pattern does not compile (issue 80).
+- The build can run two more optional conformance suites: the RELAX NG
+  test suite of James Clark (`-Dxb_BUILD_RELAX_NG_SUITE=ON`, label
+  `relax-ng-suite`) and the W3C XML Conformance Test Suite for the DTD
+  support (`-Dxb_BUILD_XML_CONFORMANCE=ON`, label `xml-conformance`). Each
+  compares the results with checked-in expectations files.
+- `scripts/fetch-specs.py` downloads the specifications of the supported
+  schema languages into `specs/`. `scripts/feature_catalog.py` derives
+  `conformance/feature-catalog.tsv`, the list of their features, from the
+  normative grammars and the named rules. With `-Dxb_FEATURE_COVERAGE=ON`,
+  the test `xb_feature_coverage_gate` fails when a feature loses its last
+  test for a function of xb (`conformance/feature-coverage.tsv`).
 
 ### Fixed
 
@@ -100,6 +124,9 @@ generated code and other XML.
 - The generated writer of a type alternative with a simple type wrote the
   element two times, one in the other. For an enumeration it did not
   compile. It now writes the value as the text of one element.
+- Generated code outside the namespace of a union type called the parse
+  function of the union without its namespace, so the call did not
+  compile. The call now names the namespace.
 
 ### Known limits
 

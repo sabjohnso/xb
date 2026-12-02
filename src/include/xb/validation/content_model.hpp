@@ -72,8 +72,8 @@
 /// at most 3 for the outer rest, one sequence node, and one choice node.  A
 /// measurement of the largest derivative of random models (see
 /// test/unit/validation_content_model_test.cpp in the xb source tree) gave
-/// at most 3 nodes for each state, and the test uses this value.  The test is the reference of
-/// the bound: it counts the pairs with a direct loop.
+/// at most 3 nodes for each state, and the test uses this value.  The test is
+/// the reference of the bound: it counts the pairs with a direct loop.
 ///
 /// A repeat of a repeat.  (x{n1,m1}){n2,m2} is the sums of k counts of
 /// {n1,m1}, for k from n2 to m2.  When these sums are one interval, the

@@ -5,13 +5,57 @@ on:
     - cron: "0 6 * * *"
   workflow_dispatch:
 
+env:
+  CC: clang-20
+  CXX: clang++-20
+
 jobs:
+  # The integration tests and the conformance suites of the validator, the
+  # RELAX NG support and the DTD support.  The generated-code run of the
+  # W3C XML Schema Test Suite (label xsts-codegen) has its own job.
   integration-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    env:
-      CC: clang-20
-      CXX: clang++-20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install LLVM 20
+        run: |
+          wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- 20
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libexpat1-dev libcurl4-openssl-dev libre2-dev ninja-build
+
+      - name: Get the specifications
+        run: python3 -I scripts/fetch-specs.py
+
+      - name: Configure
+        run: >
+          cmake --preset ci -Dxb_BUILD_INTEGRATION_TESTS=ON
+          -Dxb_BUILD_XSTS=ON -Dxb_BUILD_RELAX_NG_SUITE=ON
+          -Dxb_BUILD_XML_CONFORMANCE=ON
+
+      - name: Build
+        run: cmake --build build-ci --config Release
+
+      - name: Test
+        run: ctest --test-dir build-ci -C Release --output-on-failure -j"$(nproc)" -LE xsts-codegen
+
+  # The generated code of each valid schema test of the W3C XML Schema Test
+  # Suite: one compiler run for each schema test.  One job for each
+  # contributor, so that each one has the time limit of a job.
+  xsts-generated-code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        contributor: [boeingMeta, common, ibmMeta, msMeta, nistMeta,
+                      oracleMeta, saxonMeta, sunMeta, wgMeta]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,10 +71,43 @@ jobs:
           sudo apt-get install -y libexpat1-dev libcurl4-openssl-dev libre2-dev ninja-build
 
       - name: Configure
-        run: cmake --preset ci -Dxb_BUILD_INTEGRATION_TESTS=ON -Dxb_BUILD_XSTS=ON
+        run: cmake --preset ci -Dxb_BUILD_XSTS=ON
 
       - name: Build
         run: cmake --build build-ci --config Release
 
       - name: Test
-        run: ctest --test-dir build-ci -C Release --output-on-failure
+        run: >
+          ctest --test-dir build-ci -C Release --output-on-failure
+          -R "^xb_xsts_codegen_${{ matrix.contributor }}$"
+
+  # The build fails when a feature of conformance/feature-catalog.tsv loses
+  # its last test for a function of xb.
+  feature-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install LLVM 20
+        run: |
+          wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- 20
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libexpat1-dev libcurl4-openssl-dev libre2-dev ninja-build
+
+      - name: Get the specifications
+        run: python3 -I scripts/fetch-specs.py
+
+      - name: Configure
+        run: cmake --preset ci -Dxb_FEATURE_COVERAGE=ON
+
+      - name: Build
+        run: cmake --build build-ci --config Release
+
+      - name: Test
+        run: ctest --test-dir build-ci -C Release --output-on-failure -L conformance
