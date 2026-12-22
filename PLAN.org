@@ -1153,7 +1153,7 @@ a part. Continue scanning past lookalikes without losing payload bytes.
 :END:
 Test mixed-case header names and verify that header values stay intact.
 
-* TODO HTTP request security
+* DONE HTTP request security
 :PROPERTIES:
 :CUSTOM_ID: epic-http-request-security
 :END:
@@ -1161,7 +1161,7 @@ Schema downloads and web service requests share one HTTP security
 policy. Tests verify that each adapter applies the policy on every
 request while preserving its protocol behavior.
 
-** TODO Share curl request setup across protocol adapters
+** DONE Share curl request setup across protocol adapters
 :PROPERTIES:
 :CUSTOM_ID: feature-share-curl-request-setup-across-protocol-adapters
 :CLOSES: [[file:ISSUES.org::#issue-4][4 HTTP policy bypass in =xb fetch=]]
@@ -1170,7 +1170,7 @@ The CLI, HTTP and MTOM adapters use a common library helper. The work
 is complete when all three apply the configured redirect, TLS,
 destination and response size limits, including on schema imports.
 
-*** TODO Test request policy and response limits with a fake backend
+*** DONE Test request policy and response limits with a fake backend
 :PROPERTIES:
 :CUSTOM_ID: task-test-request-policy-and-response-limits-with-a-fake-backend
 :END:
@@ -1178,21 +1178,21 @@ Check the initial schema GET and follow-up downloads. Verify that the
 response sink accepts the limit and refuses the first excess byte even
 when the response arrives in several chunks.
 
-*** TODO Centralize curl handle configuration and response buffering
+*** DONE Centralize curl handle configuration and response buffering
 :PROPERTIES:
 :CUSTOM_ID: task-centralize-curl-handle-configuration-and-response-buffering
 :END:
 Apply the shared security options before sending a request. Keep handle
 ownership and bounded response collection inside the library helper.
 
-*** TODO Route schema GET and HTTP and MTOM requests through the helper
+*** DONE Route schema GET and HTTP and MTOM requests through the helper
 :PROPERTIES:
 :CUSTOM_ID: task-route-schema-get-and-http-and-mtom-requests-through-the-helper
 :END:
 Remove the independent CLI curl setup. Verify that each adapter retains
 its method, headers and body and that schema GETs carry no SOAP headers.
 
-** TODO Authorize schema fetches in the context of the referring document
+** DONE Authorize schema fetches in the context of the referring document
 :PROPERTIES:
 :CUSTOM_ID: feature-authorize-schema-fetches-in-the-context-of-the-referring-document
 :CLOSES: [[file:ISSUES.org::#issue-7][7 Local file reads through =xb fetch=]]
@@ -1201,14 +1201,14 @@ The crawler preserves permitted local imports while keeping every network
 branch isolated from the filesystem. Tests must show that denied requests
 never reach a transport and that redirects obey the same restrictions.
 
-*** TODO Resolve schema references as local paths or network URLs
+*** DONE Resolve schema references as local paths or network URLs
 :PROPERTIES:
 :CUSTOM_ID: task-resolve-schema-references-as-local-paths-or-network-urls
 :END:
 Carry the resource kind through the queue. Resolve each import against
 the effective location of its parent, including after a redirect.
 
-*** TODO Authorize each resolved resource before selecting a transport
+*** DONE Authorize each resolved resource before selecting a transport
 :PROPERTIES:
 :CUSTOM_ID: task-authorize-each-resolved-resource-before-selecting-a-transport
 :END:
@@ -1216,7 +1216,7 @@ Use one policy for roots and descendants. Preserve the operator's local
 access settings for local branches. Prevent a network branch from ever
 regaining filesystem access, even when the crawl started locally.
 
-*** TODO Test resource resolution and authorization with fake transports
+*** DONE Test resource resolution and authorization with fake transports
 :PROPERTIES:
 :CUSTOM_ID: task-test-resource-resolution-and-authorization-with-fake-transports
 :END:
@@ -1224,7 +1224,7 @@ Generate local, remote and mixed chains. Check that server-relative paths
 preserve the scheme and authority, denied requests trigger no transport
 call and network descendants cannot select a local reader.
 
-*** TODO Integrate crawler authorization with the shared curl helper
+*** DONE Integrate crawler authorization with the shared curl helper
 :PROPERTIES:
 :CUSTOM_ID: task-integrate-crawler-authorization-with-the-shared-curl-helper
 :END:

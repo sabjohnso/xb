@@ -22,6 +22,7 @@
 #include <xb/rng_writer.hpp>
 #include <xb/safe_output.hpp>
 #include <xb/schema_documents.hpp>
+#include <xb/http_transport.hpp>
 #include <xb/schema_fetcher.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
@@ -47,10 +48,6 @@
 #include <xb/wsdl_resolver.hpp>
 #include <xb/xsd_to_rng.hpp>
 #include <xb/xsd_writer.hpp>
-
-#ifdef XB_HAS_CURL
-#include <curl/curl.h>
-#endif
 
 #include <chrono>
 #include <cstdlib>
@@ -926,62 +923,26 @@ namespace {
   // fetch subcommand
   // ---------------------------------------------------------------------------
 
-  bool
-  is_http_url(const std::string& s) {
-    return s.starts_with("http://") || s.starts_with("https://");
-  }
-
-#ifdef XB_HAS_CURL
-  std::size_t
-  xb_curl_write_cb(char* ptr, std::size_t size, std::size_t nmemb,
-                   void* userdata) {
-    auto* buf = static_cast<std::string*>(userdata);
-    buf->append(ptr, size * nmemb);
-    return size * nmemb;
-  }
-
   std::string
-  curl_fetch(const std::string& url) {
-    CURL* curl = curl_easy_init();
-    if (!curl) throw std::runtime_error("curl_easy_init failed");
-
-    std::string response;
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, xb_curl_write_cb);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-
-    CURLcode res = curl_easy_perform(curl);
-    if (res != CURLE_OK) {
-      std::string err = curl_easy_strerror(res);
-      curl_easy_cleanup(curl);
-      throw std::runtime_error("fetch failed: " + url + ": " + err);
-    }
-
-    curl_easy_cleanup(curl);
-    return response;
+  read_schema_file(const std::string& url) {
+    std::ifstream in(url, std::ios::binary);
+    if (!in) throw std::runtime_error("cannot open file: " + url);
+    std::ostringstream ss;
+    ss << in.rdbuf();
+    return ss.str();
   }
-#endif
 
-  xb::transport_fn
+  xb::schema_transports
   make_transport() {
-    return [](const std::string& url) -> std::string {
-      if (is_http_url(url)) {
 #ifdef XB_HAS_CURL
-        return curl_fetch(url);
+    return xb::make_schema_transports(read_schema_file, {});
 #else
-        throw std::runtime_error(
-            "HTTP fetch not available (built without curl): " + url);
+    return {read_schema_file,
+            [](const std::string& url) -> xb::schema_response {
+              throw std::runtime_error(
+                  "HTTP fetch not available (built without curl): " + url);
+            }};
 #endif
-      }
-      // Local filesystem
-      std::ifstream in(url, std::ios::binary);
-      if (!in) throw std::runtime_error("cannot open file: " + url);
-      std::ostringstream ss;
-      ss << in.rdbuf();
-      return ss.str();
-    };
   }
 
   int
@@ -994,8 +955,7 @@ namespace {
     auto transport = make_transport();
 
     // Make the source path absolute for local files
-    std::string root_url = url_or_path;
-    if (!is_http_url(root_url)) root_url = fs::absolute(root_url).string();
+    auto root_url = xb::schema_source(url_or_path);
 
     xb::fetch_options fetch_opts;
     fetch_opts.fail_fast = fail_fast;

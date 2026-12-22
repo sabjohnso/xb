@@ -8,11 +8,13 @@
 #include <algorithm>
 #include <cctype>
 #include <deque>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 #include <unordered_set>
+#include <variant>
 #include <vector>
 
 namespace xb {
@@ -103,50 +105,62 @@ namespace xb {
       return s;
     }
 
-    bool
-    is_absolute_url(const std::string& url) {
-      // Any URL with a recognised RFC 3986 scheme is absolute. Bare
-      // absolute paths (starting with "/") are also treated as
-      // absolute. This is broader than the original implementation
-      // (which only recognised http:// and https://); broadening it is
-      // the correct behaviour because @ref check_scheme_allowed is now
-      // the single point that decides which schemes are acceptable.
-      return !extract_scheme(url).empty() || (!url.empty() && url[0] == '/');
-    }
+    struct local_path {
+      std::string path;
+    };
 
-    /// Validate @p url against the scheme allowlist in @p opts. Throws
-    /// @c std::runtime_error if the scheme is not permitted. Used as
-    /// the security gate before invoking the transport.
-    void
-    check_scheme_allowed(const std::string& url, const fetch_options& opts) {
+    struct network_url {
+      std::string scheme;
+      std::string authority;
+      std::string path;
+      std::string query;
+
+      std::string
+      str() const {
+        return scheme + "://" + authority + path + query;
+      }
+    };
+
+    using resource = std::variant<local_path, network_url>;
+
+    network_url
+    parse_network(const std::string& url) {
       auto scheme = extract_scheme(url);
-      if (scheme.empty()) {
-        // No scheme — only allowed when caller opts in to bare local
-        // paths AND the URL is an absolute path.
-        if (opts.allow_local_paths && !url.empty() && url[0] == '/') return;
-        throw std::runtime_error(
-            "xb fetch: refusing URL without an allowed scheme: " + url);
-      }
-      const auto& allow = opts.scheme_allowlist;
-      if (std::find(allow.begin(), allow.end(), scheme) == allow.end()) {
-        throw std::runtime_error("xb fetch: refusing URL with disallowed "
-                                 "scheme \"" +
-                                 scheme + "\": " + url);
+      auto start = scheme.size() + 3;
+      auto end = url.find_first_of("/?#", start);
+      if ((scheme == "https" || scheme == "http") &&
+          url.substr(scheme.size(), 3) == "://" && start < url.size() &&
+          start != end && url.find_first_of(" \\\t\r\n") == std::string::npos &&
+          url.find('\0') == std::string::npos) {
+        auto suffix =
+            end == std::string::npos ? std::string{} : url.substr(end);
+        suffix = suffix.substr(0, suffix.find('#'));
+        auto q = suffix.find('?');
+        return {scheme, url.substr(start, end - start), suffix.substr(0, q),
+                q == std::string::npos ? "" : suffix.substr(q)};
+      } else {
+        throw std::runtime_error("refusing invalid or unsupported URL: " + url);
       }
     }
 
-    // Split a URL into (authority_prefix, path) where authority_prefix is
-    // "scheme://host" for HTTP URLs, or empty for local paths.
-    std::pair<std::string, std::string>
-    split_authority(const std::string& url) {
-      for (auto scheme : {"https://", "http://"}) {
-        if (url.starts_with(scheme)) {
-          auto path_start = url.find('/', std::string(scheme).size());
-          if (path_start == std::string::npos) return {url, "/"};
-          return {url.substr(0, path_start), url.substr(path_start)};
-        }
+    resource
+    classify(const std::string& url) {
+      if (extract_scheme(url).empty()) return local_path{url};
+      return parse_network(url);
+    }
+
+    std::string
+    authorize(const resource& target, const fetch_options& opts) {
+      if (auto* local = std::get_if<local_path>(&target)) {
+        if (opts.allow_local_paths && local->path.starts_with('/'))
+          return local->path;
+      } else {
+        const auto& net = std::get<network_url>(target);
+        const auto& allow = opts.scheme_allowlist;
+        if (std::find(allow.begin(), allow.end(), net.scheme) != allow.end())
+          return net.str();
       }
-      return {"", url};
+      throw std::runtime_error("resource denied by fetch policy");
     }
 
     // Return the parent directory of a path (everything up to last '/').
@@ -189,106 +203,142 @@ namespace xb {
       return result;
     }
 
+    resource
+    resolve(const resource& base, const std::string& ref) {
+      if (!extract_scheme(ref).empty()) return parse_network(ref);
+      if (auto* local = std::get_if<local_path>(&base)) {
+        return local_path{normalize_path(
+            ref.starts_with('/') ? ref : parent_path(local->path) + ref)};
+      }
+      auto net = std::get<network_url>(base);
+      if (ref.starts_with("//")) return parse_network(net.scheme + ":" + ref);
+      auto suffix = ref.substr(0, ref.find('#'));
+      auto q = suffix.find('?');
+      auto path = suffix.substr(0, q);
+      if (!suffix.empty())
+        net.query = q == std::string::npos ? "" : suffix.substr(q);
+      if (!path.empty()) {
+        auto parent = net.path.empty() ? "/" : parent_path(net.path);
+        net.path = normalize_path(path.starts_with('/') ? path : parent + path);
+        if (path.ends_with('/') && !net.path.ends_with('/')) net.path += '/';
+      }
+      return parse_network(net.str());
+    }
+
+    std::vector<std::string>
+    references(const std::string& path, const std::string& content) {
+      std::vector<std::string> refs;
+      if (has_extension(path, ".rnc")) {
+        rng_compact_parser parser;
+        collect_rng_refs(parser.parse(content), refs);
+      } else {
+        expat_reader reader(content);
+        if (has_extension(path, ".rng")) {
+          rng_xml_parser parser;
+          collect_rng_refs(parser.parse(reader), refs);
+        } else {
+          schema_parser parser;
+          auto schema = parser.parse(reader);
+          for (const auto& imp : schema.imports())
+            if (!imp.schema_location.empty())
+              refs.push_back(imp.schema_location);
+          for (const auto& inc : schema.includes())
+            if (!inc.schema_location.empty())
+              refs.push_back(inc.schema_location);
+        }
+      }
+      return refs;
+    }
+
+    std::string
+    extract_path(const std::string& url) {
+      if (extract_scheme(url).empty()) return url;
+      return parse_network(url).path;
+    }
+
+    struct pending {
+      resource target;
+      long redirects = 0;
+    };
   } // namespace
 
   std::string
+  schema_source(const std::string& source) {
+    return extract_scheme(source).empty()
+               ? std::filesystem::absolute(source).string()
+               : source;
+  }
+
+  std::string
   resolve_url(const std::string& base_url, const std::string& relative) {
-    if (is_absolute_url(relative)) return relative;
-
-    auto [authority, base_path] = split_authority(base_url);
-    auto parent = parent_path(base_path);
-    auto combined = parent + relative;
-    auto normalized = normalize_path(combined);
-
-    return authority + normalized;
+    auto target = resolve(classify(base_url), relative);
+    if (auto* local = std::get_if<local_path>(&target)) return local->path;
+    return std::get<network_url>(target).str();
   }
 
   std::vector<fetched_schema>
   crawl_schemas(const std::string& root_url, const transport_fn& transport,
                 const fetch_options& opts) {
+    return crawl_schemas(root_url,
+                         schema_transports{transport,
+                                           [&](const std::string& url) {
+                                             return schema_response{
+                                                 transport(url), {}};
+                                           }},
+                         opts);
+  }
+
+  std::vector<fetched_schema>
+  crawl_schemas(const std::string& root_url, const schema_transports& io,
+                const fetch_options& opts) {
     std::vector<fetched_schema> results;
-    std::deque<std::string> queue;
+    std::deque<pending> queue{{classify(root_url)}};
     std::unordered_set<std::string> visited;
 
-    queue.push_back(root_url);
-
     while (!queue.empty()) {
-      auto url = std::move(queue.front());
+      auto [target, redirects] = std::move(queue.front());
       queue.pop_front();
+      auto url = authorize(target, opts);
+      if (!visited.insert(url).second) continue;
 
-      if (visited.count(url)) continue;
-      visited.insert(url);
-
-      // Security gate: refuse URLs whose scheme is not on the
-      // allow-list. Always thrown — a disallowed scheme is a
-      // configuration error, not a transient fetch failure, so
-      // ignoring it under !fail_fast would mask a real attack.
-      check_scheme_allowed(url, opts);
-
-      std::string content;
+      schema_response response;
       try {
-        content = transport(url);
+        if (std::holds_alternative<local_path>(target))
+          response.content = io.local(url);
+        else
+          response = io.network(url);
       } catch (const std::exception& e) {
         if (opts.fail_fast) throw;
         std::cerr << "xb fetch: warning: " << e.what() << "\n";
         continue;
       }
 
-      results.push_back({url, content});
-
-      // Parse to extract import/include references
-      try {
-        if (has_extension(url, ".rnc")) {
-          rng_compact_parser parser;
-          auto pattern = parser.parse(content);
-          std::vector<std::string> refs;
-          collect_rng_refs(pattern, refs);
-          for (auto& href : refs) {
-            auto resolved = resolve_url(url, href);
-            if (!visited.count(resolved)) queue.push_back(std::move(resolved));
-          }
-        } else if (has_extension(url, ".rng")) {
-          expat_reader reader(content);
-          rng_xml_parser parser;
-          auto pattern = parser.parse(reader);
-          std::vector<std::string> refs;
-          collect_rng_refs(pattern, refs);
-          for (auto& href : refs) {
-            auto resolved = resolve_url(url, href);
-            if (!visited.count(resolved)) queue.push_back(std::move(resolved));
-          }
-        } else {
-          expat_reader reader(content);
-          schema_parser parser;
-          auto s = parser.parse(reader);
-
-          for (const auto& imp : s.imports()) {
-            if (imp.schema_location.empty()) continue;
-            auto resolved = resolve_url(url, imp.schema_location);
-            if (!visited.count(resolved)) queue.push_back(std::move(resolved));
-          }
-          for (const auto& inc : s.includes()) {
-            if (inc.schema_location.empty()) continue;
-            auto resolved = resolve_url(url, inc.schema_location);
-            if (!visited.count(resolved)) queue.push_back(std::move(resolved));
-          }
-        }
-      } catch (const std::exception&) {
-        // Parse failed — keep the content, skip transitive deps
+      if (!response.redirect_url.empty()) {
+        auto next = parse_network(response.redirect_url);
+        if (next.scheme != "https" || redirects >= io.max_redirects)
+          throw std::runtime_error("redirect denied by fetch policy");
+        queue.push_front({std::move(next), redirects + 1});
+        continue;
       }
-    }
 
+      results.push_back({url, std::move(response.content)});
+      std::vector<std::string> refs;
+      try {
+        const auto* network = std::get_if<network_url>(&target);
+        refs =
+            references(network ? network->path : url, results.back().content);
+      } catch (const std::exception&) {
+        // Keep unparseable content. Authorization errors must never be
+        // swallowed.
+        continue;
+      }
+      for (const auto& ref : refs)
+        queue.push_back({resolve(target, ref)});
+    }
     return results;
   }
 
   namespace {
-
-    // Extract the path portion of a URL (after scheme://authority).
-    std::string
-    extract_path(const std::string& url) {
-      auto [authority, path] = split_authority(url);
-      return path;
-    }
 
     // Find the longest common directory prefix across paths (at '/'
     // boundaries).
@@ -325,8 +375,13 @@ namespace xb {
   compute_local_paths(const std::vector<fetched_schema>& schemas) {
     std::vector<std::string> paths;
     paths.reserve(schemas.size());
-    for (const auto& s : schemas)
-      paths.push_back(extract_path(s.source_url));
+    for (const auto& s : schemas) {
+      // Never let a URL's dot segments or doubled slashes turn the output
+      // name into a parent traversal or an absolute filesystem path.
+      auto path = normalize_path(extract_path(s.source_url));
+      if (path.empty() || path == "/") path = "/index.xsd";
+      paths.push_back(std::move(path));
+    }
 
     auto prefix = common_dir_prefix(paths);
     auto prefix_len = prefix.size();

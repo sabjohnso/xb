@@ -372,3 +372,129 @@ TEST_CASE("write_manifest: produces valid JSON structure", "[schema_fetcher]") {
 
   std::remove(path.c_str());
 }
+
+static std::string
+including(const std::string& ref) {
+  return R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation=")" +
+         ref + R"("/></xs:schema>)";
+}
+
+TEST_CASE("network paths stay on the referring authority", "[schema_fetcher]") {
+  CHECK(resolve_url("HTTPS://example.org:8443/a/root.xsd", "/types.xsd") ==
+        "https://example.org:8443/types.xsd");
+  CHECK(resolve_url("https://a/x", "//b/y") == "https://b/y");
+  CHECK(resolve_url("https://a/x?next=/dir/y", "z") == "https://a/z");
+  CHECK(resolve_url("https://a/x", "?v=2") == "https://a/x?v=2");
+}
+
+TEST_CASE("local and remote chains retain their own access",
+          "[schema_fetcher]") {
+  for (int local = 0; local <= 4; ++local) {
+    for (int remote = 1; remote <= 5; ++remote) {
+      CAPTURE(local, remote);
+      int reads = 0, gets = 0;
+      schema_transports io;
+      io.local = [&](const std::string& path) {
+        CHECK(path == "/dir/" + std::to_string(reads));
+        ++reads;
+        return including(reads == local ? "HTTPS://host/0"
+                                        : std::to_string(reads));
+      };
+      io.network = [&](const std::string& url) -> schema_response {
+        CHECK(url == "https://host/" + std::to_string(gets));
+        ++gets;
+        return {gets == remote ? standalone_schema
+                               : including("/" + std::to_string(gets)),
+                {}};
+      };
+      fetch_options opts;
+      opts.allow_local_paths = true;
+      auto results =
+          crawl_schemas(local ? "/dir/0" : "https://host/0", io, opts);
+      CHECK(reads == local);
+      CHECK(gets == remote);
+      CHECK(results.size() == static_cast<size_t>(local + remote));
+    }
+  }
+}
+
+TEST_CASE("authorization precedes transport even in best effort mode",
+          "[schema_fetcher]") {
+  int calls = 0;
+  schema_transports io;
+  io.local = [&](const std::string&) {
+    ++calls;
+    return std::string{};
+  };
+  io.network = [&](const std::string&) -> schema_response {
+    ++calls;
+    return {including("file:///denied"), {}};
+  };
+  for (auto root : {"/denied", "file:///denied", "http://host", "https:/bad",
+                    "https:///bad"})
+    CHECK_THROWS_AS(crawl_schemas(root, io), std::runtime_error);
+  CHECK(calls == 0);
+  fetch_options opts;
+  opts.allow_local_paths = true;
+  opts.scheme_allowlist.push_back("file");
+  CHECK_THROWS_AS(crawl_schemas("https://host/a", io, opts),
+                  std::runtime_error);
+  CHECK(calls == 1);
+}
+
+TEST_CASE("each redirect is authorized and changes the import base",
+          "[schema_fetcher]") {
+  schema_transports io;
+  std::vector<std::string> urls;
+  std::string destination = "https://cdn/sub/main";
+  io.network = [&](const std::string& url) -> schema_response {
+    urls.push_back(url);
+    if (url == "http://host/root") return {{}, destination};
+    if (url == "https://cdn/sub/main") return {including("child"), {}};
+    return {standalone_schema, {}};
+  };
+  fetch_options opts;
+  opts.scheme_allowlist.push_back("http");
+  opts.allow_local_paths = true;
+  auto schemas = crawl_schemas("http://host/root", io, opts);
+  REQUIRE(schemas.size() == 2);
+  CHECK(schemas.front().source_url == destination);
+  CHECK(schemas.back().source_url == "https://cdn/sub/child");
+  for (auto denied : {"file:///denied", "http://host/other", "https:/bad",
+                      "/denied", "https://cdn/x"}) {
+    urls.clear();
+    destination = denied;
+    if (destination == "https://cdn/x") opts.scheme_allowlist = {"http"};
+    CHECK_THROWS_AS(crawl_schemas("http://host/root", io, opts),
+                    std::runtime_error);
+    CHECK(urls.size() == 1);
+  }
+  opts.scheme_allowlist.push_back("https");
+  io.max_redirects = 1;
+  urls.clear();
+  io.network = [&](const std::string& url) -> schema_response {
+    urls.push_back(url);
+    return {{}, "https://host/" + std::to_string(urls.size())};
+  };
+  CHECK_THROWS_AS(crawl_schemas("http://host/root", io, opts),
+                  std::runtime_error);
+  CHECK(urls.size() == 2);
+}
+
+TEST_CASE("network output names stay relative after absolute imports",
+          "[schema_fetcher]") {
+  auto paths = compute_local_paths({{"https://host/dir/root.xsd", ""},
+                                    {"https://cdn/../../child.xsd", ""},
+                                    {"https://cdn//other.xsd", ""}});
+  REQUIRE(paths.size() == 3);
+  CHECK(paths[1].local_path == "child.xsd");
+  CHECK(paths[2].local_path == "other.xsd");
+}
+
+TEST_CASE("redirect directories and CLI URI schemes retain their meaning",
+          "[schema_fetcher]") {
+  CHECK(resolve_url("https://host/x", "sub/") == "https://host/sub/");
+  CHECK(schema_source("HTTPS://host/a") == "HTTPS://host/a");
+  CHECK(schema_source("file:///a") == "file:///a");
+  CHECK(schema_source("relative.xsd").starts_with("/"));
+}

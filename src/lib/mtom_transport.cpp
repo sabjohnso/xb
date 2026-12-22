@@ -7,8 +7,6 @@
 #include <xb/soap_envelope.hpp>
 #include <xb/xop.hpp>
 
-#include <curl/curl.h>
-
 namespace xb::service {
 
   namespace {
@@ -28,89 +26,21 @@ namespace xb::service {
   } // namespace
 
   struct mtom_transport::impl {
+    detail::curl_backend backend;
     http_options http_opts;
     mtom_options mtom_opts;
-    CURL* curl = nullptr;
 
     impl(http_options ho, mtom_options mo)
-        : http_opts(std::move(ho)), mtom_opts(std::move(mo)) {
-      curl = curl_easy_init();
-      if (!curl) { throw transport_error("failed to initialize libcurl"); }
-    }
-
-    ~impl() {
-      if (curl) { curl_easy_cleanup(curl); }
-    }
-
-    impl(const impl&) = delete;
-    impl&
-    operator=(const impl&) = delete;
-
-    struct raw_response {
-      int status_code = 0;
-      std::string content_type;
-      std::string body;
-    };
-
-    raw_response
-    perform(const std::string& endpoint, const std::string& content_type,
-            const std::string& soap_action,
-            const std::vector<std::byte>& body) {
-      curl_easy_reset(curl);
-
-      curl_easy_setopt(curl, CURLOPT_URL, endpoint.c_str());
-      curl_easy_setopt(curl, CURLOPT_POST, 1L);
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.data());
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE,
-                       static_cast<long>(body.size()));
-
-      struct curl_slist* headers = nullptr;
-      std::string ct_header = "Content-Type: " + content_type;
-      headers = curl_slist_append(headers, ct_header.c_str());
-      if (!soap_action.empty()) {
-        std::string sa_header = "SOAPAction: \"" + soap_action + "\"";
-        headers = curl_slist_append(headers, sa_header.c_str());
-      }
-      curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-
-      curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS,
-                       static_cast<long>(http_opts.connect_timeout.count()));
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS,
-                       static_cast<long>(http_opts.request_timeout.count()));
-
-      try {
-        detail::apply_security_options(curl, http_opts);
-      } catch (...) {
-        curl_slist_free_all(headers);
-        throw;
-      }
-
-      detail::write_sink sink{.body = {},
-                              .max_bytes = http_opts.max_response_bytes};
-      curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, detail::write_callback);
-      curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
-
-      CURLcode res = curl_easy_perform(curl);
-      curl_slist_free_all(headers);
-
-      if (res != CURLE_OK) {
-        throw transport_error(std::string("HTTP request failed: ") +
-                              curl_easy_strerror(res));
-      }
-
-      long status_code = 0;
-      curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
-
-      char* ct_ptr = nullptr;
-      curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ct_ptr);
-
-      raw_response resp;
-      resp.status_code = static_cast<int>(status_code);
-      resp.content_type = ct_ptr ? ct_ptr : "";
-      resp.body = std::move(sink.body);
-      return resp;
-    }
+        : http_opts(std::move(ho)), mtom_opts(std::move(mo)) {}
   };
+
+  detail::post_request<std::vector<std::byte>>
+  detail::mtom_post(const soap::envelope& request, const std::string& action,
+                    std::size_t threshold) {
+    auto mp = xop::to_multipart(xop::optimize(request, threshold));
+    return {mime::mtom_content_type(mp.boundary, "root@xb.generated"), action,
+            mime::serialize_multipart(mp)};
+  }
 
   mtom_transport::mtom_transport(http_options http_opts, mtom_options mtom_opts)
       : impl_(std::make_unique<impl>(std::move(http_opts),
@@ -125,20 +55,10 @@ namespace xb::service {
   mtom_transport::call(const std::string& endpoint,
                        const std::string& soap_action,
                        const soap::envelope& request) {
-    // Optimize the request
-    auto mtom_msg =
-        xop::optimize(request, impl_->mtom_opts.optimization_threshold);
-
-    // Convert to MIME multipart
-    auto mp = xop::to_multipart(mtom_msg);
-    auto body = mime::serialize_multipart(mp);
-
-    // Build MTOM Content-Type
-    auto content_type =
-        mime::mtom_content_type(mp.boundary, "root@xb.generated");
-
-    // Send the request
-    auto resp = impl_->perform(endpoint, content_type, soap_action, body);
+    auto resp = detail::send_post(
+        impl_->backend, endpoint, impl_->http_opts,
+        detail::mtom_post(request, soap_action,
+                          impl_->mtom_opts.optimization_threshold));
 
     if (resp.status_code < 200 || resp.status_code >= 300) {
       if (resp.status_code == 500 && !resp.body.empty()) {

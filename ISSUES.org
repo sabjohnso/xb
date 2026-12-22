@@ -176,7 +176,7 @@ The content-independent timing guarantee applies to equal-length inputs.
 The structural checks enforce delegation to OpenSSL. They do not measure
 execution time or prove that the entire authentication path is constant-time.
 
-* PLANNED 4 HTTP policy bypass in =xb fetch=
+* RESOLVED 4 HTTP policy bypass in =xb fetch=
   :PROPERTIES:
   :CUSTOM_ID: issue-4
   :PLAN-REF: [[file:PLAN.org::#feature-share-curl-request-setup-across-protocol-adapters][Share curl request setup across protocol adapters]]
@@ -306,7 +306,7 @@ A lint step that fails the build on a namespace-URI literal outside
 =namespace_uri.hpp=.  Without an enforced check this recurs, which the
 false comment already demonstrates.
 
-* PLANNED 7 Local file reads through =xb fetch=
+* RESOLVED 7 Local file reads through =xb fetch=
   :PROPERTIES:
   :CUSTOM_ID: issue-7
   :PLAN-REF: [[file:PLAN.org::#feature-authorize-schema-fetches-in-the-context-of-the-referring-document][Authorize schema fetches in the context of the referring document]]

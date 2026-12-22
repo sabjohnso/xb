@@ -6,8 +6,6 @@
 #include <xb/ostream_writer.hpp>
 #include <xb/soap_envelope.hpp>
 
-#include <curl/curl.h>
-
 #include <sstream>
 
 namespace xb::service {
@@ -43,79 +41,18 @@ namespace xb::service {
   } // namespace
 
   struct http_transport::impl {
+    detail::curl_backend backend;
     http_options opts;
-    CURL* curl = nullptr;
 
-    explicit impl(http_options o) : opts(std::move(o)) {
-      curl = curl_easy_init();
-      if (!curl) { throw transport_error("failed to initialize libcurl"); }
-    }
-
-    ~impl() {
-      if (curl) { curl_easy_cleanup(curl); }
-    }
-
-    impl(const impl&) = delete;
-    impl&
-    operator=(const impl&) = delete;
-
-    http_response
-    perform(const std::string& endpoint, const std::string& content_type,
-            const std::string& soap_action, const std::string& body) {
-      curl_easy_reset(curl);
-
-      curl_easy_setopt(curl, CURLOPT_URL, endpoint.c_str());
-      curl_easy_setopt(curl, CURLOPT_POST, 1L);
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE,
-                       static_cast<long>(body.size()));
-
-      struct curl_slist* headers = nullptr;
-      std::string ct_header = "Content-Type: " + content_type;
-      headers = curl_slist_append(headers, ct_header.c_str());
-      if (!soap_action.empty()) {
-        std::string sa_header = "SOAPAction: \"" + soap_action + "\"";
-        headers = curl_slist_append(headers, sa_header.c_str());
-      }
-      curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-
-      curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS,
-                       static_cast<long>(opts.connect_timeout.count()));
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS,
-                       static_cast<long>(opts.request_timeout.count()));
-
-      try {
-        detail::apply_security_options(curl, opts);
-      } catch (...) {
-        curl_slist_free_all(headers);
-        throw;
-      }
-
-      detail::write_sink sink{.body = {}, .max_bytes = opts.max_response_bytes};
-      curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, detail::write_callback);
-      curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
-
-      CURLcode res = curl_easy_perform(curl);
-      curl_slist_free_all(headers);
-
-      if (res != CURLE_OK) {
-        throw transport_error(std::string("HTTP request failed: ") +
-                              curl_easy_strerror(res));
-      }
-
-      long status_code = 0;
-      curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status_code);
-
-      char* ct_ptr = nullptr;
-      curl_easy_getinfo(curl, CURLINFO_CONTENT_TYPE, &ct_ptr);
-
-      http_response resp;
-      resp.status_code = static_cast<int>(status_code);
-      resp.content_type = ct_ptr ? ct_ptr : "";
-      resp.body = std::move(sink.body);
-      return resp;
-    }
+    explicit impl(http_options o) : opts(std::move(o)) {}
   };
+
+  detail::post_request<std::string>
+  detail::soap_post(const soap::envelope& request, const std::string& action) {
+    return {soap_content_type(request.version, action),
+            request.version == soap::soap_version::v1_1 ? action : "",
+            serialize_envelope(request)};
+  }
 
   http_transport::http_transport(http_options opts)
       : impl_(std::make_unique<impl>(std::move(opts))) {}
@@ -131,15 +68,8 @@ namespace xb::service {
   http_transport::call(const std::string& endpoint,
                        const std::string& soap_action,
                        const soap::envelope& request) {
-    auto body = serialize_envelope(request);
-    auto content_type = soap_content_type(request.version, soap_action);
-
-    // SOAP 1.1: SOAPAction header separate from Content-Type
-    // SOAP 1.2: action parameter in Content-Type, no separate header
-    std::string sa_header =
-        (request.version == soap::soap_version::v1_1) ? soap_action : "";
-
-    auto resp = impl_->perform(endpoint, content_type, sa_header, body);
+    auto resp = detail::send_post(impl_->backend, endpoint, impl_->opts,
+                                  detail::soap_post(request, soap_action));
 
     if (resp.status_code < 200 || resp.status_code >= 300) {
       // SOAP faults may come as 500 with a valid SOAP envelope
@@ -165,3 +95,14 @@ namespace xb::service {
   }
 
 } // namespace xb::service
+
+xb::schema_transports
+xb::make_schema_transports(transport_fn local,
+                           const service::http_options& options) {
+  return {std::move(local),
+          [options](const std::string& url) {
+            service::detail::curl_backend backend;
+            return service::detail::schema_get(backend, url, options);
+          },
+          options.max_redirects};
+}

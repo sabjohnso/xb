@@ -301,6 +301,7 @@ target_link_libraries(xb_http_transport_test PRIVATE Catch2::Catch2WithMain xb::
 target_compile_features(xb_http_transport_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 if(CURL_FOUND)
   target_compile_definitions(xb_http_transport_test PRIVATE XB_HAS_CURL)
+  target_link_libraries(xb_http_transport_test PRIVATE CURL::libcurl)
 endif()
 if(XB_HAS_SYS_SOCKET)
   target_compile_definitions(xb_http_transport_test PRIVATE XB_HAS_POSIX_SOCKETS)

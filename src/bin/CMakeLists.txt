@@ -105,10 +105,6 @@ json_commander_add_executable(xb
 # Additional link dependencies beyond what json_commander provides
 target_link_libraries(xb PRIVATE xb::library)
 add_dependencies(xb xb_bootstrap_generate)
-if(CURL_FOUND)
-  target_link_libraries(xb PRIVATE CURL::libcurl)
-  target_compile_definitions(xb PRIVATE XB_HAS_CURL)
-endif()
 
 set_target_properties(xb PROPERTIES
   EXPORT_NAME cli
