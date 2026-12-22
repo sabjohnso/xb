@@ -1,0 +1,7 @@
+#+TITLE: Resolved issues
+#+TODO: TRIAGE(t) PLANNED(p) | RESOLVED(r) CANCELED(c)
+
+# Archive for RESOLVED issues moved out of ISSUES.org, each with its
+# Description/Proposed Solutions subtree intact. Numbers stay unique
+# against ISSUES.org and are never reused. Append-only — see the
+# org-plan-archive skill.

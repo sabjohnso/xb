@@ -1,0 +1,812 @@
+#+TITLE: Completed work
+#+TODO: TODO(t) IN-PROGRESS(i) HELD(h) | DONE(d) CANCELED(c)
+
+# Archive for DONE epics moved out of PLAN.org. Append-only — see the
+# org-plan-archive skill.
+#
+# Everything below arrived from the pre-migration PLAN.org ("xb —
+# Security Hardening Plan", 2026-04-26).  The narrative sections that
+# framed that work — Overview, Verification gates, Conventions — are
+# kept here with the phases they describe.
+
+* Overview
+
+Implementation tracker for the multi-phase hardening pass scoped in
+[[file:SecurityReview.org][SecurityReview.org]].  Each step is one TDD cycle (red → green → refactor).
+
+Step ordering minimises blast radius: each later step depends on or sits
+adjacent to earlier ones, but no step waits on a later one.
+
+* DONE Phase 1 — Critical XML & network hardening                                :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-1-critical-xml-network-hardening
+  :END:
+
+Single bundled commit =d44e785= ("🛡 [security] Phase 1 hardening: XML,
+numerics, HTTP, SSRF").  130 ctest targets stayed green under Release and
+RelWithDebInfo (ASan/UBSan); 19 new test cases were added across the
+touched units.
+
+** DONE Step 1.1 — Harden expat parser                                      :CRITICAL:XML:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-1-1-harden-expat-parser
+   :OBJECTIVE: Disable XXE, enable billion-laughs limits, keep internal
+              entities working for legitimate documents.
+   :END:
+
+Addresses [[file:SecurityReview.org::*Disable XML external entity resolution in expat][SR §Disable XML external entity resolution in expat]] and
+[[file:SecurityReview.org::*Enable expat billion-laughs / quadratic-blowup protection][SR §Enable expat billion-laughs / quadratic-blowup protection]].
+
+*** Landed
+- New =expat_reader_options= struct, =allow_external_entities= default
+  =false=. ([[file:src/include/xb/expat_reader.hpp::1][src/include/xb/expat_reader.hpp]])
+- Default refuses external entity references via
+  =XML_SetExternalEntityRefHandler=, sets
+  =XML_PARAM_ENTITY_PARSING_NEVER=, and disables foreign DTDs.
+  ([[file:src/lib/expat_reader.cpp::123][src/lib/expat_reader.cpp]])
+- Billion-laughs cap = 100x amplification, *1 MiB* activation threshold
+  (tightened from the originally-proposed 8 MiB to catch smaller
+  amplification bombs while still tolerating any plausible legitimate
+  document). =XML_SetReparseDeferralEnabled= enabled.
+- The amplification API is feature-detected in
+  [[file:cmake/xb_deps.cmake::10][cmake/xb_deps.cmake]] (forces =XML_GE=1= and exports
+  =XB_HAS_EXPAT_AMPLIFICATION_API= when available).
+- 7 cases added in [[file:test/unit/expat_reader_test.cpp::1][test/unit/expat_reader_test.cpp]] (XXE, billion-laughs,
+  internal-entity expansion, opt-in path, parameter-entity skip).
+
+** DONE Step 1.2 — Cap numeric parser inputs                                :CRITICAL:DoS:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-1-2-cap-numeric-parser-inputs
+   :END:
+
+Addresses [[file:SecurityReview.org::*Allocation DoS in =xb::integer= string parsing][SR §Allocation DoS in xb::integer]] and
+[[file:SecurityReview.org::*Allocation/overflow DoS in duration parsing][SR §Allocation/overflow DoS in duration parsing]].
+
+*** Landed
+- Shared =max_decimal_digits = 4096= constant in
+  [[file:src/lib/parse_limits.hpp::1][src/lib/parse_limits.hpp]] used by =integer=, =decimal=, and the
+  duration parser.  Throw =std::length_error= when exceeded.
+- Duration arithmetic uses =__builtin_mul_overflow= and
+  =__builtin_add_overflow= guards on every multiplication/addition;
+  final =int64_t → int32_t total_months= cast is range-checked too,
+  so silent narrowing is no longer possible.
+- 5 cases added across =integer_test.cpp=, =decimal_test.cpp=,
+  =duration_test.cpp= covering the cap, overflow during parse, and
+  overflow during scaling.
+
+** DONE Step 1.3 — HTTP listener defaults & body cap                        :CRITICAL:Network:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-1-3-http-listener-defaults-body-cap
+   :END:
+
+Addresses [[file:SecurityReview.org::*HTTP listener binds 0.0.0.0 by default and has no auth/size limits][SR §HTTP listener binds 0.0.0.0]],
+[[file:SecurityReview.org::*HTTP listener has no body size cap][SR §HTTP listener has no body size cap]],
+[[file:SecurityReview.org::*HTTP listener does not handle Transfer-Encoding chunked][SR §HTTP listener does not handle Transfer-Encoding chunked]].
+
+*** Landed
+- Default =bind_address = "127.0.0.1"= ([[file:src/include/xb/http_listener.hpp::11][http_listener.hpp:11]]).
+- =max_request_bytes= field added (default 16 MiB).
+- =read_http_request= refactored to return a =read_status= enum so
+  the caller maps oversized → 413, =Transfer-Encoding= → 501, parse
+  failure → 400 cleanly.
+- Header section also bounded at 64 KiB so a malicious peer cannot
+  make us accumulate gigabytes before the CRLFCRLF separator.
+- 3 cases added in =http_listener_test.cpp=.
+
+** DONE Step 1.4 — HTTP transport TLS/redirect/CA/size hardening            :CRITICAL:Network:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-1-4-http-transport-tls-redirect-ca-size-hardening
+   :END:
+
+Addresses [[file:SecurityReview.org::*Cap libcurl response size][SR §Cap libcurl response size]],
+[[file:SecurityReview.org::*Set =CURLOPT_SSL_VERIFYHOST= explicitly][SR §Set CURLOPT_SSL_VERIFYHOST explicitly]],
+[[file:SecurityReview.org::*Cap and constrain redirects][SR §Cap and constrain redirects]],
+[[file:SecurityReview.org::*Validate =opts.ca_bundle= path][SR §Validate opts.ca_bundle path]].
+
+*** Landed
+- libcurl hardening extracted to [[file:src/lib/curl_security.hpp::1][src/lib/curl_security.hpp]] so
+  =http_transport= and =mtom_transport= share one defence-in-depth path
+  (was a refactor we picked up on the way — keeps both transports from
+  drifting in the future).
+- Explicit =CURLOPT_SSL_VERIFYHOST=2=, =CURLOPT_MAXREDIRS=5=,
+  =CURLOPT_REDIR_PROTOCOLS_STR="https"=, =CURLOPT_MAXFILESIZE_LARGE=
+  plus a bounded =write_callback=.  =opts.ca_bundle= now =stat()='d
+  before being passed to curl.
+- =max_redirects= and =max_response_bytes= fields added to
+  =http_options=.
+- 1 case added in =http_transport_test.cpp= (CA-bundle file existence
+  check).  Response-cap and redirect-cap enforcement was *not* given
+  its own unit test — would need a mock server; integration tests
+  exercise the codepath.
+
+** DONE Step 1.5 — URL scheme allowlist + private-IP filter                 :CRITICAL:SSRF:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-1-5-url-scheme-allowlist-private-ip-filter
+   :END:
+
+Addresses [[file:SecurityReview.org::*Restrict URL schemes accepted by schema fetcher][SR §Restrict URL schemes]] and
+[[file:SecurityReview.org::*Block private/loopback/cloud-metadata IPs in HTTP transport][SR §Block private/loopback/cloud-metadata IPs]].
+
+*** Landed
+- =fetch_options::scheme_allowlist= (default ={"https"}=) and
+  =allow_local_paths= (default false) added.  =crawl_schemas=
+  validates every URL — root and transitively-imported — before
+  invoking the transport.
+- =is_absolute_url= now recognises any RFC 3986 scheme so =file://=
+  and other schemes survive =resolve_url= and are caught by the gate
+  rather than silently mangled into HTTPS strings.
+- IP filter added directly in =curl_security.hpp= (no separate
+  =net_acl= module — the helpers are short and live with the rest of
+  the curl hardening).  Uses =CURLOPT_PREREQFUNCTION= (libcurl ≥ 7.80)
+  so the check re-runs after every redirect.  Blocked ranges:
+  loopback / RFC 1918 / link-local / CGNAT / 168.63.129.16 (Azure) /
+  255.255.255.255, plus IPv6 loopback / fe80::/10 / fc00::/7 /
+  IPv4-mapped variants.
+- =http_options::block_private_destinations= added (default true).
+- The CLI =xb fetch= opts in to bare paths and HTTP because the
+  operator chose the source URL.
+- 8 cases added across =schema_fetcher_test.cpp= and
+  =http_transport_test.cpp= (the latter uses =http_listener= as a
+  controlled loopback server to verify the filter actually fires).
+
+* DONE Phase 2 — BES & codegen safety                                            :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-2-bes-codegen-safety
+  :END:
+
+Single bundled commit =bac99ea= ("🛡 [security] Phase 2 hardening: BES
+bounds, codegen safety, symlink-safe output").  131 ctest targets green
+under Release and RelWithDebInfo; 8 new test cases plus one new ctest
+target (=xb_safe_output_test=).
+
+** DONE Step 2.1 — Escape =*/= in generated doc comments                    :MEDIUM:Codegen:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-2-1-escape-in-generated-doc-comments
+   :OBJECTIVE: Schema annotations cannot close /** ... */ blocks and
+              inject C++ tokens.
+   :END:
+
+Addresses [[file:SecurityReview.org::*C++ comment-block injection in generated docs][SR §C++ comment-block injection in generated docs]].
+
+*** Landed
+- Anonymous-namespace helper =sanitize_for_block_comment= rewrites any
+  embedded =*/= as =* /=.  Used by both =write_doc_comment= and
+  =write_class_doc_comment=. ([[file:src/lib/cpp_writer.cpp::95][src/lib/cpp_writer.cpp]])
+- 2 cases in [[file:test/unit/cpp_code_test.cpp::831][cpp_code_test.cpp]] verify the structural property
+  (matched =/**= and =*/= counts) and that the injected token sequence
+  =*/ int evil_injection;= no longer appears verbatim in the output.
+
+** DONE Step 2.2 — Replace =popen= with =posix_spawnp=                       :HIGH:Injection:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-2-2-replace-popen-with-posix-spawnp
+   :END:
+
+Addresses [[file:SecurityReview.org::*=popen= shell construction in =code_formatter.cpp=][SR §popen shell construction in code_formatter]].
+
+*** Landed
+- [[file:src/lib/code_formatter.cpp::1][src/lib/code_formatter.cpp]] rewritten: stdin / stdout pipes,
+  =posix_spawnp= with explicit =argv= array, no shell.  RAII
+  =pipe_pair= for fd hygiene.  =stderr= redirected to =/dev/null= via
+  =posix_spawn_file_actions_addopen= (mirrors the original
+  =2>/dev/null= behaviour).
+- =clang_format_available()= still uses =std::system= because its
+  argument is a fixed literal — no user input flows in.
+- 1 case in [[file:test/unit/code_formatter_test.cpp::55][code_formatter_test.cpp]] checks that a hostile filename
+  containing =;touch <sentinel>;= does *not* create the sentinel.
+  Vacuously passes when =clang-format= is not on PATH (as on the
+  current dev box); CI exercises the real path.
+
+** DONE Step 2.3 — =O_NOFOLLOW= on codegen output                            :HIGH:Symlink:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-2-3-o-nofollow-on-codegen-output
+   :END:
+
+Addresses [[file:SecurityReview.org::*Codegen output files opened without =O_NOFOLLOW=][SR §Codegen output files opened without O_NOFOLLOW]].
+
+*** Landed
+- New header [[file:src/include/xb/safe_output.hpp::1][src/include/xb/safe_output.hpp]] exposes
+  =write_text_file_no_follow(path, content)= and a =write_outcome=
+  enum.  Open uses
+  =O_WRONLY|O_CREAT|O_TRUNC|O_NOFOLLOW|O_CLOEXEC=; =ELOOP= /
+  =EMLINK= are translated to =refused_symlink=.
+- Per the user's call, behaviour is "don't follow symlinks", not
+  "refuse pre-existing files outright".
+- All codegen write sites in [[file:src/bin/xb_bootstrap.cpp::144][xb_bootstrap.cpp]] and the four
+  generate-* sites in [[file:src/bin/xb_commands.cpp::706][xb_commands.cpp]] migrated.
+- New ctest target =xb_safe_output_test= with 3 cases (fresh file,
+  truncate-existing-regular, refuse-symlink).
+- *Out of scope* for this commit: the non-codegen output paths
+  (sample-doc, fetch cache, railroad SVG, test-vectors) still use
+  =std::ofstream= directly.  The SecurityReview entry called out
+  codegen specifically; the others are separate user-supplied
+  =--output= paths and lower-priority.
+
+** DONE Step 2.4 — BES =_view= accessor bounds checks                       :CRITICAL:OOB:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-2-4-bes-view-accessor-bounds-checks
+   :OBJECTIVE: Defensive bounds check in extract/insert helpers that
+              survives noexcept and constexpr contracts.
+   :END:
+
+Addresses [[file:SecurityReview.org::*BES =extract_bits= / =insert_bits= read past =std::span= bounds][SR §BES extract_bits / insert_bits read past span bounds]].
+
+*** Re-verification before fix
+- The ground-truth read of [[file:src/include/xb/wire/bits.hpp::1][bits.hpp]] showed Offset/Width are
+  template parameters baked at codegen time, NOT attacker-controlled.
+- Generated =_view= constructor of *fixed-layout* messages already
+  validates =buf.size() >= wire_size= when @c V >= structural
+  ([[file:src/include/xb/wire/binary_codegen.hpp::704][binary_codegen.hpp:704-711]]).
+- The actual exposure is *variable-length messages* (no constructor
+  check) and the explicit =from_trusted= factory (intentionally
+  bypasses the check).
+- The agent's "shifts ≥ type width" sub-finding was *overstated*:
+  =chunk_width = hi - lo= where both are in =[0, 8]=, so
+  =1u << chunk_width= is always defined.  Skipped.
+
+*** Landed
+- Defensive =require_buffer_size<EndByte>(buf.size())= helper at the
+  top of every =extract_msb= / =extract_lsb= / =insert_msb= /
+  =insert_lsb=.  Calls =std::abort()= on violation: compatible with
+  =noexcept= and turns a UB read into a clean termination.
+- A compile-time call that would trip the guard becomes ill-formed
+  rather than UB, since =std::abort= is not =constexpr=.
+- 1 case in [[file:test/unit/wire_bits_test.cpp::219][wire_bits_test.cpp]] is a fork-based death test:
+  parent forks, child calls =extract_bits<0, 16>= on a 1-byte buffer,
+  parent verifies child died with =SIGABRT=.
+
+** DONE Step 2.5 — BES offset/width widening to =std::size_t=               :CRITICAL:IntegerOverflow:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-2-5-bes-offset-width-widening-to-std-size-t
+   :END:
+
+Addresses [[file:SecurityReview.org::*BES integer overflow in =Offset + Width=][SR §BES integer overflow in Offset + Width]].
+
+*** Landed
+- Template parameters changed from =unsigned= → =std::size_t= on
+  =extract_bits=, =insert_bits=, the =detail::*= helpers, and
+  =uint_for_width_t= ([[file:src/include/xb/wire/bits.hpp::1][bits.hpp]]).  Loop induction variables and
+  intermediate offsets also widened.
+- =static_assert(Offset + Width >= Offset)= at each entry point
+  catches arithmetic overflow at template-instantiation time.
+- 1 positive smoke test in =wire_bits_test.cpp= using a 1 Mi-bit
+  offset.  A failing-test for size_t-class offsets > UINT_MAX would
+  require allocating 512 MiB+ — defended by =static_assert= and code
+  review instead.
+
+* DONE Phase 3 — WS-Security gaps (scoped)                                       :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-3-ws-security-gaps-scoped
+  :END:
+
+Single bundled commit =5373908= ("🛡 [security] Phase 3 hardening: WSS
+validation, role filtering, replay caches").  133 ctest targets green
+under Release and RelWithDebInfo; 30 new test cases plus two new ctest
+targets (=xb_wss_validate_test=, =xb_replay_cache_test=).
+
+Six steps landed; XML signature verification deferred to a future
+"Phase 3b" (see below) because it requires a multi-week C14N + RSA
+chain implementation that is not justified for this session.
+
+** DONE Step 3.1 — UsernameToken default to SHA-256 digest                  :MEDIUM:WSS:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-1-usernametoken-default-to-sha-256-digest
+   :OBJECTIVE: Unconfigured tokens never send the password in clear,
+              and the digest does not use SHA-1.
+   :END:
+
+Addresses [[file:SecurityReview.org::*WS-Security UsernameToken: plaintext password is the default][SR §UsernameToken plaintext default]].
+
+*** Landed
+- Default =password_type= flipped from =password_text_type= to
+  =password_digest_type= in [[file:src/include/xb/wss.hpp::1][wss.hpp]].  New =digest_algorithm= field
+  defaults to =hash_algorithm::sha256=.  SHA-1 stays selectable with
+  one line for OASIS UsernameToken Profile 1.0 wire interop, with a
+  documented warning.
+- =wss_crypto::compute_password_digest= parameterised on
+  =hash_algorithm= (default SHA-256).  The =hash_algorithm= enum
+  hoisted out of the =XB_HAS_OPENSSL= guard so =wss.hpp= can reference
+  it in builds without crypto.
+- 2 new cases in =wss_crypto_test.cpp= cover the SHA-256 default and
+  the explicit-SHA-1 OASIS interop path.
+
+** DONE Step 3.2 — =mustUnderstand= role filtering                          :MEDIUM:SOAP:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-2-mustunderstand-role-filtering
+   :END:
+
+Addresses [[file:SecurityReview.org::*=mustUnderstand= handling does not consider =role=/=actor=][SR §mustUnderstand handling]].
+
+*** Landed
+- =soap::header_pipeline= gains =set_current_role()= and an internal
+  =header_targets_us()= that recognises the SOAP 1.2 "next" / "none" /
+  "ultimateReceiver" roles plus the SOAP 1.1 "next" actor URI.
+  Headers not targeted at this node are skipped without invoking
+  handlers and without raising =mustUnderstand=.
+- 3 new cases in =soap_header_test.cpp=.
+
+** DONE Step 3.3 — WS-Addressing endpoint allowlist                         :MEDIUM:SSRF:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-3-ws-addressing-endpoint-allowlist
+   :END:
+
+Addresses [[file:SecurityReview.org::*WS-Addressing ReplyTo/FaultTo: no allow-list][SR §WS-Addressing ReplyTo/FaultTo allow-list]].
+
+*** Landed
+- =wsa::endpoint_validation_options { address_allowlist }= struct.
+- =extract_addressing_headers(env, opts)= overload validates =ReplyTo=,
+  =FaultTo=, and =From= against the allowlist before populating the
+  result.  The WSA anonymous URI is always permitted (it carries no
+  SSRF value).  The single-arg overload preserves the legacy
+  permissive behaviour.
+- 6 new cases in =wsa_headers_test.cpp=.
+
+** DONE Step 3.4 — Timestamp Created/Expires validation                     :HIGH:WSS:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-4-timestamp-created-expires-validation
+   :END:
+
+Addresses [[file:SecurityReview.org::*WS-Security Timestamp: not validated][SR §Timestamp validation]] and
+[[file:SecurityReview.org::*No =wsu:Created= validation][SR §wsu:Created validation]].
+
+*** Landed
+- New header [[file:src/include/xb/wss_validate.hpp::1][src/include/xb/wss_validate.hpp]] +
+  [[file:src/lib/wss_validate.cpp::1][src/lib/wss_validate.cpp]] (in =xb::library=, not =xb_objects=).
+- =validate_timestamp(ts, opts, now)= parses ISO 8601 (UTC or ±HH:MM
+  offset).  Default =max_clock_skew= is 1 minute (tighter than the
+  SAML/Kerberos 5-minute convention).
+- When =Expires= is absent, =Created= is bounded against the same
+  skew so a stale token cannot replay forever.
+- =now= is parameterised so tests can pin the clock; defaults to
+  =system_clock::now()= at second precision.
+- 7 new cases in =wss_validate_test.cpp= (new ctest target).
+
+** DONE Step 3.5 — UsernameToken digest verification + Created bound        :MEDIUM:WSS:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-5-usernametoken-digest-verification-created-bound
+   :END:
+
+Addresses [[file:SecurityReview.org::*No nonce uniqueness / replay protection on UsernameToken][SR §UsernameToken digest verification]].
+
+*** Landed
+- =verify_username_token(ut, lookup, opts, now)= in the same header.
+  Recomputes the digest via =compute_password_digest=, compares
+  constant-time, and bounds =Created= against the skew window.
+- Plaintext mode (=password_text_type=) returns
+  =missing_credentials= — callers needing to accept plaintext compare
+  passwords themselves over a TLS connection.
+- =password_lookup_fn= callback supplied by the caller so xb never
+  stores credentials.
+- SHA-1 opt-in path still works for legacy peers.
+- 6 new cases in =wss_validate_test.cpp= (gated on =XB_HAS_OPENSSL=).
+
+** DONE Step 3.6 — Replay caches for nonces and MessageIDs                  :MEDIUM:WSS:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-3-6-replay-caches-for-nonces-and-messageids
+   :END:
+
+Addresses [[file:SecurityReview.org::*No nonce uniqueness / replay protection on UsernameToken][SR §nonce / MessageID replay]].
+
+*** Landed
+- New header [[file:src/include/xb/replay_cache.hpp::1][src/include/xb/replay_cache.hpp]]: a TTL-keyed string
+  set with lazy eviction.  No background thread, no global state.
+- Default TTL of 10 minutes (=default_replay_ttl=).
+- =record_or_reject(key, now)= returns =accepted= on first sight,
+  =replayed= on duplicate within the window, =accepted= once the
+  entry has aged out.
+- 6 new cases in =replay_cache_test.cpp= (new ctest target,
+  header-only target so no link cost).
+
+* DONE Phase 4 — Build / supply chain                                            :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-4-build-supply-chain
+  :END:
+
+Single bundled commit =604cc4b= ("🛡 [security] Phase 4 hardening:
+pinned deps, Release flags, fuzz POC").  133 ctest targets green under
+Release on clang-20, gcc-13, and gcc-14.
+
+** DONE Step 4.1 — Pin third-party CMake dependencies                       :CRITICAL:SupplyChain:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-4-1-pin-third-party-cmake-dependencies
+   :OBJECTIVE: Replace floating refs (devel / main / no-tag) with
+              fixed revisions so every clean build is reproducible.
+   :END:
+
+Addresses [[file:SecurityReview.org::*Pin third-party CMake dependencies][SR §Pin third-party CMake dependencies]].
+
+*** Landed
+- "Pinned third-party dependency versions" block in
+  [[file:cmake/xb_deps.cmake::1][cmake/xb_deps.cmake]] sets each upstream's =_GIT_TAG= cache
+  variable BEFORE the find_package call:
+  - =catch2_GIT_TAG= → =v3.7.1=
+  - =nlohmann_json_schema_validator_GIT_TAG= → =2.4.0=
+    (initially pinned to 2.3.0; bumped to 2.4.0 because
+    json-commander's codegen aborted on the older release)
+  - =json-commander_GIT_TAG= → commit
+    =97a4afa44facc55fd561a94a52cb9af9f9fe6114= (no upstream tags yet)
+  - =CTestDeps_GIT_TAG= → commit
+    =e0e435853b56a158bbc6e62656ce9fa6cfe0f45e= (no upstream tags yet)
+- All four use =CACHE STRING ... FORCE= so a stale build cache cannot
+  silently downgrade the pin.  The block carries an inline update
+  policy: revisit on Dependabot alert, on a fix needed by xb, or on
+  quarterly review.
+
+** DONE Step 4.2 — Add hardening flags to Release preset                    :CRITICAL:Hardening:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-4-2-add-hardening-flags-to-release-preset
+   :END:
+
+Addresses [[file:SecurityReview.org::*Release builds lack hardening flags][SR §Release builds lack hardening flags]].
+
+*** Landed
+- =CMakePresets.json='s =multi= preset adds to
+  =CMAKE_CXX_FLAGS_RELEASE=:
+  - =-D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS=
+    =-fstack-protector-strong -fstack-clash-protection=
+- Linker hardening on =CMAKE_EXE_LINKER_FLAGS_RELEASE= /
+  =CMAKE_SHARED_LINKER_FLAGS_RELEASE= /
+  =CMAKE_MODULE_LINKER_FLAGS_RELEASE=:
+  - =-Wl,-z,relro -Wl,-z,now -Wl,-z,noexecstack=
+- =_GLIBCXX_ASSERTIONS= also added to
+  =CMAKE_CXX_FLAGS_RELWITHDEBINFO= so libstdc++ precondition checks
+  fire alongside the ASan/UBSan in that config.
+- Verified the resulting =xb= binary via =readelf=: =BIND_NOW=,
+  =PIE=, =GNU_RELRO= segment, non-executable =GNU_STACK= all
+  present.
+- Flags live at the build-config layer (preset cache variables),
+  not as =target_compile_definitions(xb_library PUBLIC ...)=, so
+  they apply to xb's own compilation but do *not* propagate to
+  downstream consumers via the exported =xb::library= /
+  =xb-config.cmake=.  Verified by grepping for any =PUBLIC= /
+  =INTERFACE= occurrence.
+- =CMakeLists.txt= grows a second GCC suppression block (scoped to
+  GCC 12-14) that disables =-Wstringop-overflow=.  Required because
+  GCC's interprocedural analysis under =-O3 + _FORTIFY_SOURCE=3=
+  produces a known false positive on
+  =std::vector<std::byte>::insert= which fires in
+  =mime_multipart::serialize_multipart=.  The existing GCC 12-13
+  =-Wmaybe-uninitialized= suppression stays in its own block since
+  that bug was fixed in GCC 14.  Re-evaluate the new block on GCC
+  15+ bump.
+- *Caveat for the user*: the local =CMakeUserPresets.json='s
+  per-compiler =gcc-13= / =gcc-14= / =clang-{18,19,20}= entries each
+  override =CMAKE_CXX_FLAGS_RELWITHDEBINFO= with =-O3 -g -DNDEBUG=,
+  removing the upstream sanitizers AND the new
+  =_GLIBCXX_ASSERTIONS=.  The =multi= preset change reaches CI but
+  not these per-developer builds until the user updates their
+  personal preset file.  Earlier "RelWithDebInfo (sanitizers)
+  verification" claims in Phase 1-3 were therefore inaccurate for
+  the local build dirs — only CI was actually exercising
+  sanitizers.
+
+** DONE Step 4.3 — Fuzz target POC for expat_reader                         :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-27]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-4-3-fuzz-target-poc-for-expat-reader
+   :END:
+
+Addresses [[file:SecurityReview.org::*No fuzz harnesses][SR §No fuzz harnesses]] (POC scope only — additional
+parsers tracked as follow-up below).
+
+*** Landed
+- New =xb_BUILD_FUZZERS= option (default OFF) in the top-level
+  [[file:CMakeLists.txt::1][CMakeLists.txt]].
+- New [[file:test/fuzz/CMakeLists.txt::1][test/fuzz/CMakeLists.txt]] with an =xb_add_fuzz_target= helper
+  that builds harnesses with =-fsanitize=fuzzer,address,undefined=,
+  scoped to Clang (warning + skip on GCC).
+- New [[file:test/fuzz/expat_reader_fuzz.cpp::1][test/fuzz/expat_reader_fuzz.cpp]] drains every event the
+  reader emits — name, attributes, text, depth, line, column —
+  so accessor side effects are exercised, not just the constructor.
+- Documented failure-mode contract in the file header: xb's own
+  =std::runtime_error= / =std::length_error= are documented parse
+  failures and not bugs; only crashes, hangs, sanitiser violations,
+  and the wire/bits.hpp =std::abort= count.
+- 6-second smoke run: ~96k iterations, no crashes (no corpus →
+  low coverage, expected for blind-input fuzzing of a strict
+  parser).
+
+*** Follow-up status
+- Five additional parser harnesses delivered as Phase 4-followup
+  ([[file:PLAN.org::*Phase 4-followup][Phase 4-followup]] section below): =xb_dtd_parser_fuzz=,
+  =xb_rng_compact_parser_fuzz=, =xb_rng_parser_fuzz=,
+  =xb_schema_parser_fuzz=, =xb_mime_multipart_fuzz=.
+- BES dispatch fuzzer landed as =xb_bes_choice_fuzz= under
+  [[file:PLAN.org::*Phase 4b — Deferred fuzzing work][Phase 4b]] (the differential =xmlsec1= harness remains FUTURE,
+  blocked on Phase 3b).
+- Seed corpus directories created under =test/fuzz/corpus/<harness>/=
+  with a README; actual seeding is operator-driven.
+
+* DONE Phase 4-followup — Additional fuzz harnesses                              :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-4-followup-additional-fuzz-harnesses
+  :END:
+
+Single bundled commit (TBD) — five parser harnesses + corpus
+README + SECURITY.md update.
+
+** DONE Add =xb_dtd_parser_fuzz=                                            :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-dtd-parser-fuzz
+   :END:
+   Drives =xb::dtd_parser::parse= with arbitrary bytes.
+
+** DONE Add =xb_rng_compact_parser_fuzz=                                    :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-rng-compact-parser-fuzz
+   :END:
+   Drives =xb::rng_compact_parser::parse= directly (no XML front
+   end, so coverage grows quickly even from blind input).
+
+** DONE Add =xb_rng_parser_fuzz=                                            :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-rng-parser-fuzz
+   :END:
+   Drives =xb::expat_reader= → =xb::rng_xml_parser= for the XML
+   form of RELAX NG.  Low coverage from blind input until the
+   corpus is seeded with =.rng= samples.
+
+** DONE Add =xb_schema_parser_fuzz=                                         :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-schema-parser-fuzz
+   :END:
+   Drives =xb::expat_reader= → =xb::schema_parser=.  Largest
+   parser surface in xb (~1500 lines of grammar code).  Coverage
+   benefits the most from a seeded corpus.
+
+** DONE Add =xb_mime_multipart_fuzz= (with XOP/cid)                         :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-mime-multipart-fuzz-with-xop-cid
+   :END:
+   Drives =xb::mime::parse_multipart= AND, on success, drives
+   =xb::xop::from_multipart= + =xb::xop::deoptimize= so the cid:
+   resolution path is exercised too.  Boundary string is mutated
+   alongside the body via a small length-prefix scheme.
+
+* DONE Phase 4b — Deferred fuzzing work (completed portion)                      :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-4b-deferred-fuzzing-work-completed-portion
+  :END:
+
+** DONE Add =xb_bes_choice_fuzz=                                            :MEDIUM:Fuzzing:
+   CLOSED: [2026-04-26]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-add-xb-bes-choice-fuzz
+   :RESOLUTION: Reused the existing =xb_choice_types= library
+               generated from =test/feature/choice/choice.bes.xml=
+               rather than spinning up a new fixture, eliminating
+               the original blocker.
+   :END:
+
+*** Landed
+- New harness [[file:test/fuzz/bes_choice_fuzz.cpp][test/fuzz/bes_choice_fuzz.cpp]] reusing the
+  =xb_choice_types= library generated from the existing
+  =test/feature/choice/choice.bes.xml= fixture.  Covers both wire
+  shapes the BES codegen emits:
+  - =TaggedMessage= (variable layout, tag-dispatched: 4–7 bytes)
+  - =FixedChoice= (fixed layout, 5 bytes for every alternative)
+- Exercises three call paths Phase 2.4's =require_buffer_size=
+  guard defends:
+  1. Validating constructor =T_view(span)= (structural-level
+     wire_size check on fixed layouts; per-field =extract_bits=
+     check on variable layouts).
+  2. =T_view::from_trusted(span)= static factory (bypasses the
+     constructor check by design).
+  3. =T_view::compute_size(buf)= (reads the discriminant out of
+     the buffer; must abort cleanly on undersized buffers).
+- =xb_add_fuzz_target= helper extended in
+  [[file:test/fuzz/CMakeLists.txt][test/fuzz/CMakeLists.txt]] with an =EXTRA_LIBS= keyword so the
+  harness can link the per-fixture =xb_choice_types= library.
+- Inputs are padded to ≥16 bytes inside the harness so the fuzzer
+  drives accessor logic rather than re-discovering the documented
+  =require_buffer_size= abort (already exercised deterministically
+  by the unit suite).
+- Smoke run: 1.1M iterations / 5 s, no crashes.
+- [[file:SECURITY.md][SECURITY.md]] table updated with the new harness row.
+
+* DONE Phase 5 — Polish                                                          :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-5-polish
+  :END:
+
+Single bundled commit =d30a59f= ("🛡 [security] Phase 5 polish:
+SECURITY.md, fault sanitisation, SPDX SBOM").  134 ctest targets
+green; one new ctest target (=xb_soap_fault_sanitize_test=).
+
+** DONE Step 5.1 — SECURITY.md (threat model + std::regex trust boundary)   :MEDIUM:Docs:
+   CLOSED: [2026-04-28]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5-1-security-md-threat-model-std-regex-trust-boundary
+   :END:
+
+Addresses [[file:SecurityReview.org::*Document threat model in =SECURITY.md=][SR §Document threat model]] and
+[[file:SecurityReview.org::*=std::regex= compiled at codegen *and* runtime][SR §std::regex compiled at codegen and runtime]] (documentation-only;
+real RE2 swap deferred).
+
+*** Landed
+- New [[file:SECURITY.md][SECURITY.md]] at the project root (GitHub auto-detects).
+  Documents:
+  - GHSA-based reporting channel with response-time commitments.
+  - Per-input-source trust boundary table covering schemas, URL
+    references, HTTP destinations / responses, XML documents,
+    numeric strings, HTTP request bodies, BES wire frames, WSS
+    UsernameTokens / Timestamps, WSA EPRs, codegen output paths,
+    and clang-format invocation.
+  - Documented gaps: XML signature verification (Phase 3b
+    deferred), std::regex on operator-controlled patterns
+    (acceptable within xb's threat model; RE2 substitution
+    deferred).
+  - Dependency-update policy (Dependabot + quarterly + CVE-driven,
+    with =CACHE STRING ... FORCE= enforcement).
+  - Build-hardening defaults summary tied to the security commits.
+  - libFuzzer harness how-to.
+- The std::regex trust-boundary note inside SECURITY.md is the
+  Step 5.4 deliverable per the user's pick; the actual RE2
+  substitution is tracked under "Phase 5b (deferred)" below.
+
+** DONE Step 5.2 — SOAP fault sanitisation helper                           :MEDIUM:InfoLeak:
+   CLOSED: [2026-04-28]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5-2-soap-fault-sanitisation-helper
+   :END:
+
+Addresses [[file:SecurityReview.org::*SOAP fault helpers do not sanitise application-supplied text][SR §SOAP fault helpers info leak]].
+
+*** Landed
+- New [[file:src/include/xb/soap_fault_sanitize.hpp][src/include/xb/soap_fault_sanitize.hpp]] +
+  [[file:src/lib/soap_fault_sanitize.cpp][src/lib/soap_fault_sanitize.cpp]].
+- =sanitize_fault(fault&, opts)= operates on both =fault_1_1= and
+  =fault_1_2= (variant dispatch).  Two modes:
+  - *Pattern redaction (default)*: filesystem paths (Unix
+    =/foo/bar=, Windows =C:\foo\bar=) → =<path>=, hex addresses
+    (=0x= + 8+ hex digits) → =<addr>=, SQL-error fragments (UNIQUE /
+    FOREIGN KEY / NOT NULL constraints, syntax errors,
+    =near "..."=) → =<sql-error>=.  =detail= dropped unconditionally.
+  - *Generic replace* (=replace_with_generic=true=): every text
+    field replaced with =generic_message=; =detail= dropped.
+- 9 new cases in [[file:test/unit/soap_fault_sanitize_test.cpp][soap_fault_sanitize_test.cpp]] (new ctest
+  target =xb_soap_fault_sanitize_test=).
+
+** DONE Step 5.3 — SPDX-JSON SBOM emission                                  :MEDIUM:SupplyChain:
+   CLOSED: [2026-04-28]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5-3-spdx-json-sbom-emission
+   :END:
+
+Addresses [[file:SecurityReview.org::*No SBOM / dependency tracking][SR §No SBOM / dependency tracking]].
+
+*** Landed
+- New template [[file:cmake/xb-sbom.spdx.json.in][cmake/xb-sbom.spdx.json.in]] (SPDX-2.3 JSON).
+- New [[file:cmake/xb_sbom.cmake][cmake/xb_sbom.cmake]] does =configure_file= of the template
+  with: xb's version, the four pinned third-party deps read from
+  the same cache vars that drive =find_package=, the
+  =cmake_utilities= submodule commit, and the configure-time-
+  resolved versions of =expat= / =libcurl= / =OpenSSL=.
+- Output: =${PROJECT_BINARY_DIR}/xb-${VERSION}.spdx.json=,
+  installed to =${xb_INSTALL_DATADIR}/xb/=.
+- No new build dependency — hand-rolled SPDX-JSON template.
+- Validated via =python3 -c "import json; json.load(...)"=.
+  =libcurl= version reads "unknown" when the FetchContent'd build
+  doesn't expose =CURL_VERSION_STRING=; this is honest rather than
+  guessing.
+
+** DONE Step 5.4 — std::regex trust-boundary documentation                  :MEDIUM:Docs:
+   CLOSED: [2026-04-28]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5-4-std-regex-trust-boundary-documentation
+   :END:
+
+Folded into Step 5.1's SECURITY.md.  The actual RE2 substitution
+is tracked as deferred work below.
+
+* DONE Phase 5b — RE2 swap                                                       :LANDED:
+  :PROPERTIES:
+  :CUSTOM_ID: epic-phase-5b-re2-swap
+  :END:
+
+Single bundled commit =67d7db3= ("🛡 [security] Phase 5b: RE2 swap
+for runtime, RE2-codegen opt-in").  134 ctest targets green under
+Release on clang-20 / gcc-13 / gcc-14.
+
+** DONE Step 5b.1 — RE2 dependency setup with xb_USE_RE2 option              :MEDIUM:SupplyChain:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5b-1-re2-dependency-setup-with-xb-use-re2-option
+   :END:
+
+*** Landed
+- New =option(xb_USE_RE2 "..." ON)= in [[file:CMakeLists.txt::1][CMakeLists.txt]].
+- [[file:cmake/xb_deps.cmake::1][cmake/xb_deps.cmake]] prefers =find_package(re2 CONFIG QUIET)=,
+  falls back to =pkg_check_modules= with an aliased =re2::re2=
+  IMPORTED target.  Sets =xb_HAVE_RE2= cache var; downstream
+  =xb-config.cmake.in= mirrors the same fallback chain so
+  installed consumers pick up RE2 transparently.
+- =XB_HAS_RE2= added to xb's compile defs when present.
+
+** DONE Step 5b.2 — Replace std::regex in naming.cpp with RE2 (gated)        :MEDIUM:DoS:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5b-2-replace-std-regex-in-naming-cpp-with-re2-gated
+   :END:
+
+*** Landed
+- [[file:src/lib/naming.cpp::1][src/lib/naming.cpp]]'s pattern application gated on =XB_HAS_RE2=:
+  uses =re2::RE2::GlobalReplace= when available, falls back to
+  =std::regex_replace=.
+- Malformed RE2 patterns are skipped silently to preserve
+  std::regex's existing CLI semantics; a future iteration can
+  surface diagnostics.
+- 1 new case in [[file:test/unit/naming_test.cpp::1][naming_test.cpp]] exercising a
+  catastrophic-backtracking pattern.
+
+** DONE Step 5b.3 — Optional RE2-based generated codegen output              :MEDIUM:DoS:
+   CLOSED: [2026-04-30]
+   :PROPERTIES:
+   :CUSTOM_ID: feature-step-5b-3-optional-re2-based-generated-codegen-output
+   :END:
+
+*** Landed
+- New =validation_engine= enum ({=std_regex=, =re2=}) and
+  =codegen_options::pattern_engine= field defaulting to =std_regex=
+  for backwards compatibility.  Per the operator's call, the
+  default flips to =re2= at the next major version bump.
+- [[file:src/lib/codegen.cpp::1][codegen.cpp]] =generate_facet_checks= gains an =engine= parameter.
+  When =re2=, emits =re2::RE2::FullMatch= with the pattern
+  translated by =translate_xsd_pattern_for_re2=.
+- *Translator*: handles XSD escapes =\\i= / =\\I= / =\\c= / =\\C=
+  (XML name-class shortcuts that RE2 lacks) by mapping to ASCII
+  approximations.  Other XSD-specific syntax (e.g. character-class
+  subtraction =[a-z-[aeiou]]=) passes through and is rejected by
+  RE2 at compile time with a clear pattern error — the appropriate
+  failure mode for a codegen-time decision.
+- =has_re2_usage= parallels =has_regex_usage= so generated files
+  include =<re2/re2.h>= only when needed.
+- 2 new cases in [[file:test/unit/codegen_test.cpp::1][codegen_test.cpp]] cover engine selection and
+  the XSD-pattern translator.
+- [[file:SECURITY.md::1][SECURITY.md]] updated to reflect engine choice and the planned
+  default flip at the next major version.
+
+* Verification gates
+
+Per project TDD policy, no step is marked DONE until:
+
+1. Failing tests demonstrate the issue (red phase).
+2. Implementation makes them pass (green).
+3. Existing suite (Catch2 + integration) remains green under both
+   Release and RelWithDebInfo (sanitisers) builds.
+4. Each step lands in a single commit — bundled per-phase has been
+   the working pattern.
+
+* Conventions used while implementing
+
+- C++20, follow [[file:~/.claude/lang/C++.md][~/.claude/lang/C++.md]] (leading return types,
+  doxygen, generic algorithms).
+- CMake additions follow [[file:~/.claude/lang/CMake.md][~/.claude/lang/CMake.md]].
+- Public headers ship in =src/include/xb/= alongside their =.cpp=.
+- Private headers shared between TUs live in =src/lib/= (e.g.
+  =parse_limits.hpp=, =curl_security.hpp=).
+- For each phase, the bundled commit message follows the project
+  format (emoji + module + state + Problem/Solution + haiku) without
+  any =Co-Authored-By= attribution per project rules.

@@ -1,0 +1,67 @@
+#+TITLE: Requirements
+
+# This file contains the requirements of the project, as prose.
+# Headings have no TODO keywords. Each heading has a :CUSTOM_ID:
+# (req-<slug>), so that PLAN.org descriptions can link to it with
+# [[file:REQUIREMENTS.org::#req-<slug>][title]].
+
+* The specifications are the requirements
+:PROPERTIES:
+:CUSTOM_ID: req-specifications
+:END:
+The specification of each schema language that xb supports is a
+requirements document of xb. Each feature that a specification defines
+is a requirement. A feature that has no test is a requirement that has
+no evidence. It is not a corner case.
+
+| Language          | Specification (local copy: scripts/fetch-specs.py writes specs/)     |
+|-------------------+-----------------------------------------------------------------------|
+| XSD 1.1           | W3C XML Schema Definition Language (XSD) 1.1 Part 1: Structures (2012) |
+| XSD 1.1           | W3C XML Schema Definition Language (XSD) 1.1 Part 2: Datatypes (2012)  |
+| RELAX NG          | ISO/IEC 19757-2, and OASIS RELAX NG Specification (2001)               |
+| RELAX NG compact  | ISO/IEC 19757-2 Annex C, and OASIS RELAX NG Compact Syntax (2002)      |
+| DTD               | W3C Extensible Markup Language (XML) 1.0, Fifth Edition (2008)         |
+| Schematron        | ISO/IEC 19757-3                                                        |
+
+[[file:conformance/feature-catalog.tsv][conformance/feature-catalog.tsv]] lists the features of each specification.
+[[file:scripts/feature-catalog.py][scripts/feature-catalog.py]] derives it from the normative grammars in
+specs/: XMLSchema.xsd, the section headings of XSD 1.1 Part 2, the RELAX
+NG schema for RELAX NG, the productions of the compact syntax, and the
+productions of XML 1.0 and of Namespaces in XML.  Nobody writes the
+list by hand.  The functions of xb for each feature are:
+
+- Read: the parser reads the feature into the schema model.
+- Codegen: the generated C++ reads and writes each document that uses
+  the feature.
+- Validate: =xb validate= and =xb::validation= check the feature.
+- Convert: =xb convert= keeps the feature, or reports that it cannot.
+
+The coverage of each feature and each function comes from the tests
+(feature-spec-feature-coverage-gate in PLAN.org), not from a table that
+a person or a model fills in.
+
+* Simple values in each place
+:PROPERTIES:
+:CUSTOM_ID: req-simple-value-places
+:END:
+No grammar lists this requirement of the generated code: each kind of
+simple type can occur in each place where XSD permits a simple value.  The generated code must read and write the value in
+each place.  An element place applies to a required, an optional and a
+repeated element.  Each cell needs a test of the reader and of the
+writer, for example a round trip.
+
+| Kind of simple type           | Attribute | Element text | Simple content | Choice branch | Type alternative | Default or fixed value |
+|-------------------------------+-----------+--------------+----------------+---------------+------------------+------------------------|
+| Built-in atomic type          |           |              |                |               |                  |                        |
+| Restriction with facets       |           |              |                |               |                  |                        |
+| Enumeration                   |           |              |                |               |                  |                        |
+| Restriction of an enumeration |           |              |                |               |                  |                        |
+| List of a built-in type       |           |              |                |               |                  |                        |
+| List of an enumeration        |           |              |                |               |                  |                        |
+| List of a union               |           |              |                |               |                  |                        |
+| Restriction of a list         |           |              |                |               |                  |                        |
+| Union of built-in types       |           |              |                |               |                  |                        |
+| Union with an enumeration     |           |              |                |               |                  |                        |
+| Union with a list member      |           |              |                |               |                  |                        |
+| Restriction of a union        |           |              |                |               |                  |                        |
+

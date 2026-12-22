@@ -1,0 +1,2950 @@
+#+TITLE: Issues
+#+TODO: TRIAGE(t)  PLANNED(p) | RESOLVED(r) CANCELED(c)
+
+# Numbered issues, one depth-1 heading each: "* TRIAGE <n> Title", with
+# :CUSTOM_ID: issue-<n>. Numbers are unique across ISSUES.org and
+# RESOLVED.org and never reused. Under each issue: a required
+# "** Description" heading and an optional "** Proposed Solutions"
+# heading whose "*** Solution <k> Title" children hold the ideas; the
+# chosen one is suffixed " (Accepted)". TRIAGE -> PLANNED when a fix is
+# accepted into PLAN.org (see org-issue-plan), PLANNED -> RESOLVED when
+# the closing PLAN.org node is DONE (see org-plan-sync), or -> CANCELED
+# if it won't be fixed.
+
+* PLANNED 1 =expat_reader= has no depth, size, or event bound
+  :PROPERTIES:
+  :CUSTOM_ID: issue-1
+  :PLAN-REF: [[file:PLAN.org::#feature-enforce-a-per-document-budget-in-expatreader][Enforce a per-document budget in expat_reader]]
+  :END:
+
+** Description
+
+=expat_reader_options= exposes only =allow_external_entities= and the
+billion-laughs amplification ratio.  There is no nesting-depth cap, no
+total-input-size cap, and no event-count cap, so a hostile document
+costs memory proportional to its expanded event stream.
+
+Measured by the Layer 1 remediation re-audit: a 7,000,000-byte,
+10^6-deep document parses *successfully* through [[file:src/lib/expat_reader.cpp::1][expat_reader]] at a peak
+resident set of 519,128 KB in 1.47 s.  The same document is refused by
+the new [[file:src/lib/xml/infoset_reader.cpp::1][xb::xml::infoset_reader]] at 18,432 KB in 0.02 s.
+
+The bound was added to the new reader only.  Every production path
+still uses =expat_reader=: [[file:src/lib/http_listener.cpp::38][http_listener.cpp:38]] (network-facing),
+[[file:src/lib/http_transport.cpp::38][http_transport.cpp:38]], [[file:src/lib/mtom_transport.cpp::18][mtom_transport.cpp:18]], [[file:src/lib/schema_fetcher.cpp::251][schema_fetcher.cpp:251]] and
+[[file:src/lib/xop.cpp::126][xop.cpp:126]].
+
+Separately, [[file:src/lib/expat_reader.cpp::154][expat_reader.cpp:154]] performs an unguarded
+=static_cast<int>(xml.size())= before =XML_Parse=.  An input over 2 GiB,
+reachable from the command-line interface reading a local file, hands
+expat a negative length.  =infoset_reader= clamps to =INT_MAX=; this
+reader did not receive the clamp.
+
+This is a defect in shipped code, independent of
+[[file:PLAN.org::#epic-xml-signature-verification][epic-xml-signature-verification]].
+
+*Review — Partial.* =expat_reader.cpp:251-321= now limits each parse call
+to 256 MiB and enforces =max_depth= (default 10,000). The old whole-input
+cast and unlimited depth are gone. The event vector and total input still
+have no explicit ceilings. The second reader and shared
+header are absent. Solution 4 applies the shared policy to the current
+reader and keeps it reusable by future readers.
+
+** Proposed Solutions
+
+*** Solution 1 Share one parse-limit policy between both readers
+
+Hoist the depth, byte and event limits into the existing shared
+[[file:src/lib/expat_config.hpp::1][expat_config.hpp]] so both readers enforce one policy rather than two
+copies.  Clamp the =XML_Parse= length argument at the same site.
+
+*** Solution 2 Bound only the callers
+
+Rejected: five call sites, each able to forget.  The reader is the
+place the input is already known.
+
+*** Solution 3 Limit buffered data separately from parse chunks (Codex review)
+
+Reject excess input before parsing and charge events and accumulated text
+as callbacks append them. Stop with a distinct limit error. Test small
+configured bounds at and just over the limit, including character data
+merged across chunks.
+
+*** Solution 4 Combine shared parse limits with a per-document budget (Accepted)
+
+Combine solutions 1 and 3. Keep the policy in an immutable =parse_limits=
+and give each document a fresh =parse_budget=. Share the accounting
+logic so another reader can use it without copying the Expat callbacks.
+
+Check total input bytes before parsing. Enforce depth, stored event
+count, accumulated text bytes and retained data bytes independently.
+Include element and attribute names, attribute values and namespace
+declarations in retained data. Charge text even when a callback extends
+an existing event. Check each charge before storing data and report
+which limit was exceeded.
+
+Keep =parse_chunk_size= and its existing cap separate from the document
+budget. Test each boundary with small limits and vary the chunk size
+to verify that it changes neither the events nor the verdict.
+
+* PLANNED 2 =parse_multipart= boundary search is unanchored
+  :PROPERTIES:
+  :CUSTOM_ID: issue-2
+  :PLAN-REF: [[file:PLAN.org::#feature-recognize-complete-mime-delimiters-and-match-ascii-headers][Recognize complete MIME delimiters and match ASCII headers]]
+  :END:
+
+** Description
+
+[[file:src/lib/mime_multipart.cpp::1][parse_multipart]] searches for the MIME boundary without anchoring it to
+a line start, so a part's own content can split the message.  Reachable
+today through [[file:src/lib/mtom_transport.cpp::1][mtom_transport]], not only through the planned signature
+verifier.
+
+The same file folds header names with =std::tolower= without a fixed
+locale, which is locale-sensitive.
+
+Found by the Layer 2 design pass; independent of
+[[file:PLAN.org::#epic-xml-signature-verification][epic-xml-signature-verification]].
+
+*Review — Open.* =mime_multipart.cpp:35-49,102= still scans every byte and
+uses locale-dependent case conversion. Solution 1 needs a trailing
+delimiter check too.
+
+** Proposed Solutions
+
+*** Solution 1 Anchor the boundary search to a line start and pin the locale
+
+*** Solution 2 Recognize a complete MIME delimiter line (Codex review) (Accepted)
+
+Accept the initial delimiter or a delimiter after CRLF. Check for the
+optional closing marker, legal padding and line ending before splitting.
+Fold ASCII header names explicitly. Round-trip binary content containing
+both an embedded marker and a longer line starting with the marker.
+
+* PLANNED 3 Constant-time comparison is enforced only by a comment
+  :PROPERTIES:
+  :CUSTOM_ID: issue-3
+  :PLAN-REF: [[file:PLAN.org::#task-enforce-constant-time-authentication-digest-comparison-in-ci][Enforce constant-time authentication digest comparison in CI]]
+  :END:
+
+** Description
+
+=xb::detail::constant_time_equal= in [[file:src/lib/openssl_handle.hpp::1][openssl_handle.hpp]] delegates to
+=CRYPTO_memcmp=, but rewriting its body as =std::memcmp= leaves the
+entire test suite green.  The security invariant is held by a Doxygen
+=@warning= and nothing else.
+
+A wall-clock timing test in a unit suite is flaky and is not the
+answer.
+
+*Review — Partial.* The cited header and helper are absent. The current
+equivalent is =wss_crypto.cpp:174=, with equality tests in
+=wss_crypto_test.cpp:166= and no CI check of the call. Solution 1 can
+check that wrapper directly. A blanket matcher cannot infer which buffers
+hold secrets. Solution 2 records the gap only. No timing or mutation
+experiment was run.
+
+** Proposed Solutions
+
+*** Solution 1 Static check that the body calls =CRYPTO_memcmp=
+
+A =clang-query= matcher in continuous integration asserting the single
+call site, paired with a matcher forbidding =memcmp= on key material.
+
+*** Solution 2 Accept and document
+
+Record the residual risk in =SECURITY.md= rather than pretending the
+suite covers it.
+
+*** Solution 3 Enforce digest comparison through one wrapper (Codex review) (Accepted)
+
+Use =xb::wss::crypto::constant_time_equal= as the single comparison
+point for authentication digests. In OpenSSL-enabled CI, use =clang-query=
+to check that the equal-length path returns the result of comparing
+=CRYPTO_memcmp= with zero over the full input length. Also check that
+=verify_username_token= uses the wrapper's result to decide whether the
+received digest matches the expected digest.
+
+Keep the functional equality tests and add equal and unequal binary
+strings with embedded nulls, including a difference after a null.
+Document the wrapper, its callers and the CI checks in =SECURITY.md=.
+The content-independent timing guarantee applies to equal-length inputs.
+The structural checks enforce delegation to OpenSSL. They do not measure
+execution time or prove that the entire authentication path is constant-time.
+
+* PLANNED 4 =xb fetch= bypasses the HTTP fetch security policy
+  :PROPERTIES:
+  :CUSTOM_ID: issue-4
+  :PLAN-REF: [[file:PLAN.org::#feature-share-curl-request-setup-across-protocol-adapters][Share curl request setup across protocol adapters]]
+  :END:
+
+** Description
+
+[[file:src/lib/curl_security.hpp::123][apply_security_options]] is the single home of xb's HTTP fetch policy:
+bounded redirects (=CURLOPT_MAXREDIRS=), HTTPS-only redirect
+protocols, TLS peer and host verification, a response size cap
+(=CURLOPT_MAXFILESIZE_LARGE=), and the private-destination block
+(=CURLOPT_PREREQFUNCTION=).
+
+Two of xb's three fetch sites call it: [[file:src/lib/http_transport.cpp::88][http_transport.cpp:88]] and
+[[file:src/lib/mtom_transport.cpp::82][mtom_transport.cpp:82]].  The third does not.  [[file:src/bin/xb_commands.cpp::882][curl_fetch]] open-codes
+its own curl setup and sets =CURLOPT_FOLLOWLOCATION, 1L= at
+[[file:src/bin/xb_commands.cpp::891][xb_commands.cpp:891]] with no redirect cap, no redirect-protocol
+restriction, no size cap and no private-destination guard.  Verified
+directly: =grep apply_security_options src/bin/xb_commands.cpp=
+returns nothing.
+
+That is the transport =xb fetch= actually runs — =run_fetch= →
+=make_transport= → =curl_fetch= — feeding =crawl_schemas=, which
+chases URLs found *inside fetched documents*.  The one consumer left
+out of the centralised policy is the schema crawler: the component
+whose whole purpose is following attacker-influenced URLs.
+
+Server-side request forgery against internal addresses, unbounded
+redirect chains, and unbounded response size, in shipped code.
+
+*Review — Open.* =xb_commands.cpp:925-953= still sets up a separate GET.
+Only the two library transports call =apply_security_options=. Solution 1
+is viable if the common layer supports GET without SOAP behavior. Solution
+2 is an interim improvement. Keep the crawler's resource policy separate
+(issue 7).
+
+** Proposed Solutions
+
+*** Solution 1 Route every fetch through one transport
+
+Delete =curl_fetch= and have the command-line interface use the same
+transport as the library, so there is one curl setup site and one
+policy.  Adopt the =openssl_ptr= ownership pattern for the curl handle
+and the =curl_slist= at the same time.
+
+*** Solution 2 Call =apply_security_options= from =curl_fetch=
+
+Rejected: it leaves three curl setup sites, and a fourth can be added
+tomorrow without noticing.
+
+*** Solution 3 Share the curl request setup below the protocol adapters (Codex review) (Accepted)
+
+Construct a configured handle and bounded response sink in one library
+helper. Let each adapter supply its method, headers and body. Test the CLI
+adapter with a fake request backend and verify the same policy is selected
+for every request.
+
+* PLANNED 5 One hash vocabulary is enumerated twice in one namespace
+  :PROPERTIES:
+  :CUSTOM_ID: issue-5
+  :PLAN-REF: [[file:PLAN.org::#task-unify-hash-identifiers-and-sha-1-policy][Unify hash identifiers and SHA-1 policy]]
+  :END:
+
+** Description
+
+=xb::dsig::hash_function{sha1,sha256,sha384,sha512}= in
+[[file:src/include/xb/dsig/policy.hpp::28][policy.hpp:28]] and =xb::dsig::digest_algorithm{sha1,sha256,sha384,sha512}=
+in [[file:src/include/xb/dsig/algorithm.hpp::80][algorithm.hpp:80]] are the same vocabulary in the same namespace,
+joined by an identity relabelling at [[file:src/lib/dsig/verify.cpp::130][verify.cpp:130]].  Adding SHA-224
+means editing two lists and a map.
+
+Introduced by [[file:PLAN.org::#epic-xml-signature-verification][epic-xml-signature-verification]] itself, which makes it
+this epic's to fix.
+
+Separately, "is SHA-1 acceptable?" is answered by two unrelated
+switches: =allow_sha1_for_legacy_interop()= for XML Signature and
+=xb::wss::crypto::hash_algorithm= for WS-Security UsernameToken
+digests.  A deployment that refuses SHA-1 in one gets no such control
+over the other.
+
+*Review — Absent.* Neither cited dsig header nor the verifier exists in
+this checkout. Only the WS-Security side is present. There is no duplicate
+here to merge. If both return, a common algorithm identifier is viable,
+with explicit protocol-specific defaults and an overriding deployment
+policy.
+
+** Proposed Solutions
+
+*** Solution 1 One enumeration, one SHA-1 policy (Accepted)
+
+* PLANNED 6 The XSD namespace URI has 26 copies and no home
+  :PROPERTIES:
+  :CUSTOM_ID: issue-6
+  :PLAN-REF: [[file:PLAN.org::#feature-centralize-namespace-uris-and-enforce-their-use][Centralize namespace URIs and enforce their use]]
+  :END:
+
+** Description
+
+=http://www.w3.org/2001/XMLSchema= appears as a literal 26 times
+across 19 files and is not declared in [[file:src/include/xb/namespace_uri.hpp::1][namespace_uri.hpp]] at all.
+
+That header's own comment reads "Each URI below is declared once here
+and referred to everywhere else, so agreement is a property of the
+program rather than of a reviewer's attention."  The sentence is false
+as written: the XML namespace URI itself has five copies outside it,
+in =xml_value.cpp=, =schema_parser.cpp= and =soap_fault.cpp=.
+
+Also without a home: the XSD datatypes namespace (4 copies), and the
+RELAX NG structure namespace, held independently by the parser and the
+writer under different names.
+
+*Review — Open.* I counted 29 occurrences of the XSD URI followed by a
+closing quote in 23 files under =src/=. =validation/common_names.hpp= has
+a local constant. The cited public header is absent. Solution 1 is viable
+with a new shared header. Limit the lint to production literals and allow
+generated output and independent expected values in tests.
+
+** Proposed Solutions
+
+*** Solution 1 Give every wire constant one home and prove it with a check (Accepted)
+
+A lint step that fails the build on a namespace-URI literal outside
+=namespace_uri.hpp=.  Without an enforced check this recurs, which the
+false comment already demonstrates.
+
+* PLANNED 7 =xb fetch= reads arbitrary local files named by a fetched document
+  :PROPERTIES:
+  :CUSTOM_ID: issue-7
+  :PLAN-REF: [[file:PLAN.org::#feature-authorize-schema-fetches-in-the-context-of-the-referring-document][Authorize schema fetches in the context of the referring document]]
+  :END:
+
+** Description
+
+Supersedes the part of [[file:ISSUES.org::#issue-4][issue-4]] that was closed.  The libcurl leg of
+=xb fetch= is now hardened; the leg that never touches libcurl is not,
+and that is the dangerous one.
+
+Three distinct escapes, each verified directly:
+
+1. *Bare absolute paths.*  [[file:src/lib/schema_fetcher.cpp::107][is_absolute_url]] returns true for any string
+   beginning with =/=.  A document fetched from the network can name
+   =/etc/passwd=; =crawl_schemas= treats it as an absolute URL and
+   routes it to the local-file branch, which creates no libcurl handle,
+   so every defence added for the network path is irrelevant to it.
+   The auditor drove this end to end with the shipped binary: exit
+   status 0, contents written to the output directory.
+
+2. *=file://= through the "hardened" transport.*  =CURLOPT_PROTOCOLS_STR=
+   is set nowhere in =src/= (grep returns nothing), and the bundled
+   libcurl is built with =CURL_DISABLE_FILE=OFF=, =CURL_DISABLE_GOPHER=OFF=
+   and =CURL_DISABLE_DICT=OFF= per =build-clang-20/CMakeCache.txt=.
+   =file:///etc/passwd= therefore returns the file, and the
+   private-destination guard cannot see it because no connection opens.
+
+3. *=0.0.0.0/8= is not blocked.*  [[file:src/lib/curl_security.hpp::38][is_blocked_ipv4]] has rows for
+   127/8, 10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, the
+   broadcast address and the Azure metadata address — but none for
+   =0.0.0.0/8=, which on Linux reaches the local host.
+
+Separately fixed while investigating: the Azure metadata constant was
+=0xA8FE7E10=, which is 168.254.126.16, not the 168.63.129.16 its
+comment claimed.  That endpoint was never blocked.
+
+*Review — Partial.* =schema_fetcher.cpp:121-135,227= checks schemes before
+transport, so the described direct file-URI path is outdated.
+=xb_commands.cpp:983-989= still grants local access for the whole crawl.
+The claim that issue 4 was closed also conflicts with this tree. The
+address table in =curl_security.hpp:30-44= still needs reconciliation with
+its comments. Solution 1 needs the referring resource's origin.
+
+** Proposed Solutions
+
+*** Solution 1 One gate in front of every fetch, whatever the scheme
+
+The scheme decision, the destination decision and the transport
+selection must sit behind one gate that no branch can go around.  A
+local-file branch reachable without passing it is the defect.  Set
+=CURLOPT_PROTOCOLS_STR= to =https,http= explicitly rather than relying
+on the build's libcurl feature set, and add the missing =0.0.0.0/8=
+row.
+
+*** Solution 2 Resolve references relative to the referring resource (Codex review)
+
+Distinguish local paths from HTTP resources in the queue. Resolve a
+network document's references as URLs and never grant filesystem access to
+its descendants. Apply the same policy to redirects. Use fake transports
+to test local and remote roots and mixed chains without performing network
+requests.
+
+*** Solution 3 Combine contextual resolution with centralized authorization (Accepted)
+
+Combine solutions 1 and 2. Represent local paths and parsed network URLs
+as distinct resources throughout the crawl. Resolve each reference against
+the referring document's effective location, then authorize the result
+before choosing a transport. Apply this check to every redirect as well.
+
+A network document and all its descendants have no filesystem access,
+even if the operator started with a local schema. Preserve permitted
+local imports and resolve server-relative references on the remote host.
+
+Use the shared HTTP transport from [[file:ISSUES.org::#issue-4][issue 4]] for authorized network requests.
+Restrict curl to the allowed HTTP protocols, preserve the stricter redirect
+policy, cover =0.0.0.0/8= and correct the Azure address constant. Verify
+these rules with property tests and fake transports, including mixed
+dependency chains and redirects.
+
+* PLANNED 8 Three tests assert properties they cannot fail on
+  :PROPERTIES:
+  :CUSTOM_ID: issue-8
+  :PLAN-REF: [[file:PLAN.org::#task-remove-vacuous-checks-and-verify-digest-uri-coverage][Remove vacuous checks and verify digest URI coverage]]
+  :END:
+
+** Description
+
+Introduced by the fixes for [[file:ISSUES.org::#issue-4][issue-4]] and [[file:ISSUES.org::#issue-5][issue-5]]:
+
+- =xml_escape_agreement_test.cpp= compares =xb::escape_text= against
+  =xb::escape_text=; the merge it was written to protect removed the
+  second implementation, so the test now compares a function with
+  itself.
+- Two =hash_vocabulary_test= cases assert a stored-and-returned member
+  of a template, which cannot differ.
+- =fetch transport: satisfies xb::transport_fn= asserts
+  =static_cast<bool>(fn)= on a =std::function= initialised from a
+  lambda, which is always true.
+
+Also: adding one hash function was measured to cost four production
+files, not the one the [[file:ISSUES.org::#issue-5][issue-5]] fix aimed for, and the digest-URI table
+has no completeness test — a hash added to the vocabulary silently gets
+no digest URI.
+
+*Review — Absent.* Neither named test file nor the transport test title
+occurs in this tree. The digest table is also absent. There is nothing to
+delete here. If restored, use solution 1 with independent expected values
+and check every supported identifier maps to exactly one intended URI.
+
+** Proposed Solutions
+
+*** Solution 1 Delete what cannot fail; add the completeness test that can (Accepted)
+
+* PLANNED 9 No external canonicalisation oracle exists on this machine
+  :PROPERTIES:
+  :CUSTOM_ID: issue-9
+  :PLAN-REF: [[file:PLAN.org::#task-require-independent-xml-comparisons-in-dedicated-ci][Require independent XML comparisons in dedicated CI]]
+  :END:
+
+** Description
+
+Three planned tasks depend on comparing xb's output against an
+independent implementation, and neither candidate tool is installed:
+
+- =xmlsec1= — not installed.  Candidate =1.2.39-5build2=.
+- =xmllint= (package =libxml2-utils=) — not installed.  Candidate
+  =2.9.14+dfsg-1.3ubuntu3.8=.
+
+Affected: [[file:PLAN.org::#task-c14n-differential-fuzz][task-c14n-differential-fuzz]], [[file:PLAN.org::#task-vector-generation][task-vector-generation]] and
+[[file:PLAN.org::#task-differential-fuzz-xmlsec1][task-differential-fuzz-xmlsec1]].
+
+This matters more than a missing convenience.  [[file:PLAN.org::#task-vector-generation][task-vector-generation]]
+deliberately refuses to generate positive vectors with xb's own signer,
+because a sign-then-verify round trip passes even when a
+canonicalisation bug is symmetric across signer and verifier.  With no
+external oracle, the exclusive C14N implementation is currently
+verified only against its own specification reading and its own
+property tests — both of which share a single author's understanding
+of the rule.
+
+Note also that =xmlsec1= has NO =--c14n= command; its whole vocabulary
+is keys/sign/verify/encrypt/decrypt.  =xmllint --c14n / --c14n11 /
+--exc-c14n= is the canonicalisation oracle, and it covers only the
+three whole-document WITH-COMMENTS identifiers.  =xmlsec1 --sign
+--store-references= is the separate node-set and comments-off oracle.
+
+*Review — Partial.* Neither executable was on PATH. The three tasks are
+listed in PLAN.org. The signature implementation is absent here. Solution 1 is viable when those
+tests exist. Solution 2 supports offline regression tests only. Solution 3
+would abandon ongoing comparisons and needs a project decision.
+
+** Proposed Solutions
+
+*** Solution 1 Install both, wire them as optional dependencies
+
+=sudo apt install xmlsec1 libxml2-utils=.  Discover both at configure
+time following the existing optional-dependency pattern for OpenSSL,
+CURL and RE2; skip the dependent tests when absent rather than failing
+the build.  Requires operator action — xb cannot install them itself.
+
+*** Solution 2 Ship pre-generated vectors only
+
+Weaker.  Checked-in vectors with recorded provenance let the suite run
+without the tools, but a differential fuzzer cannot run at all, so
+divergence is only ever found at the vectors someone thought to write.
+
+*** Solution 3 Cancel the differential tasks
+
+If the tools will not be installed, [[file:PLAN.org::#task-differential-fuzz-xmlsec1][task-differential-fuzz-xmlsec1]] must
+be CANCELED with the reason recorded rather than left TODO forever.  A
+seeded-corpus fuzzer is not a substitute and recording it as one would
+overstate the assurance.
+
+*** Solution 4 Require an independent comparison in one CI configuration (Codex review) (Accepted)
+
+Adopt solution 1's optional local discovery of =xmllint= and =xmlsec1=.
+Report skipped comparisons when a tool is unavailable locally. Retain
+reviewed fixtures with provenance for offline runs.
+
+Require both tools in a dedicated CI job. Record their versions and the
+number of comparisons performed with each. Fail the job if either tool
+is missing, either comparison suite runs zero cases, or results disagree.
+
+* PLANNED 10 The signature corpus is untracked, so it has no restore point
+  :PROPERTIES:
+  :CUSTOM_ID: issue-10
+  :PLAN-REF: [[file:PLAN.org::#task-track-the-signature-corpus-and-guard-against-accidental-regeneration][Track the signature corpus and guard against accidental regeneration]]
+  :END:
+
+** Description
+
+=test/corpus/= holds 151 files and *none of them is tracked in git*
+(=git ls-files test/corpus/= returns nothing).  Two consecutive
+automated rounds regenerated the key material and re-authored all 53
+vectors, the second time against an explicit instruction not to touch
+the directory.  Neither overwrite could be reversed, because there was
+nothing to reverse to.
+
+The material damage was nil and I verified that independently with
+=openssl= rather than through xb:
+
+- =corpus-signer.cert.pem= chains to =corpus-ca.cert.pem= (=openssl
+  verify= reports OK) and carries =keyUsage: critical, Digital
+  Signature=.
+- =corpus-expired.cert.pem= genuinely expired (=notAfter= June 2025).
+- =corpus-nokeyusage.cert.pem= genuinely carries no extensions.
+
+So the placeholder-certificate failure an earlier audit warned of —
+every wrapping vector refusing for the wrong reason before any
+structural check runs — is absent.
+
+The defect is not the content, it is that an untracked corpus has no
+restore point *by construction*, and a corpus regenerated together
+with its own expectations attests only to itself.
+
+*Review — Absent.* There is no =test/corpus/= directory or named generator
+here. An empty tracked-file list cannot establish that 151 local files
+exist. Solution 1 is viable if the corpus returns, after reviewing fixture
+provenance and excluding private credentials. Solution 2 supplies no
+restore mechanism.
+
+** Proposed Solutions
+
+*** Solution 1 Track the corpus, and make the generator refuse to overwrite (Accepted)
+
+Commit =test/corpus/= so any regeneration is a reviewable diff rather
+than a silent overwrite.  Then make =xb_dsig_corpus_generate= refuse to
+run when its outputs already exist unless given an explicit
+=--regenerate= flag, so the accident is not available.
+
+*** Solution 2 Instruct agents more firmly
+
+Rejected: two rounds were already instructed not to touch the
+directory and both did.  An instruction that has failed twice is not a
+control.
+
+* PLANNED 11 Binary views at =validation_level::full= do not check XSD facets
+  :PROPERTIES:
+  :CUSTOM_ID: issue-11
+  :PLAN-REF: [[file:PLAN.org::#feature-enforce-xsd-facets-throughout-the-binary-message-lifecycle][Enforce XSD facets throughout the binary message lifecycle]]
+  :END:
+
+** Description
+
+The comment on =validation_level::full= in
+[[file:src/include/xb/wire/types.hpp::21][types.hpp:21]] says "all XSD
+facets enforced".  The generator does not write a facet check for any
+level.  The only generated check is a buffer-size check at
+=structural= and higher, in
+[[file:src/include/xb/wire/binary_codegen.hpp::705][binary_codegen.hpp:705]]
+and
+[[file:src/include/xb/wire/binary_codegen.hpp::963][binary_codegen.hpp:963]].
+Thus =full= and =structural= give the same code.  A view at =full=
+accepts a field value outside its =minInclusive=, =maxInclusive=,
+=length= or =pattern= facet.  The dispatch function template in
+[[file:src/include/xb/wire/binary_codegen.hpp::1127][binary_codegen.hpp:1127]]
+only forwards =V= to the views.
+
+*Review — Open.* =wire/binary_codegen.hpp:695-705,955-963= checks
+structural size and emits no full-level facet logic. Solution 1 needs
+resolved field constraints and a rule for mutations. Accessor checks in
+solution 2 leave unread data unchecked. Solution 3 changes the advertised
+contract.
+
+** Proposed Solutions
+
+*** Solution 1 Write facet checks at =full= from the XSD type of each field
+
+For each field that has an XSD type with facets, write a check inside
+=if constexpr (V >= validation_level::full)=.  Put the check in the
+constructor of the view, so that a view at =full= cannot exist for a
+buffer with a bad value.  Use the facet-check generator that the XML
+=validate_<Type>()= functions use
+([[file:src/lib/codegen.cpp::3636][codegen.cpp:3636]]), so that the two
+paths apply the same rules.  First write a failing test that reads a
+buffer with an out-of-range value through a =full= view.
+
+*** Solution 2 Check the facets in each accessor
+
+Check the facet when the program reads the field, inside the accessor
+at =full=.  The constructor then stays O(1), but each read costs a
+check, and an accessor that is not called never checks its field.
+
+*** Solution 3 Correct the comment
+
+If facet checks in binary views are not wanted, change the comment on
+=full= so that it states what the level does.  Then remove =full= or
+make it an alias of =structural=.
+
+*** Solution 4 Compile constraints once and define when validation holds (Codex review) (Accepted)
+
+Resolve effective constraints across the whole restriction chain once
+during code generation. Use them for both XML and binary checks. Report
+unsupported constraints explicitly. Keep facet checks out of the lower
+validation levels.
+
+At =validation_level::full=, distinguish opening an existing message from
+building a new one. Validate all fields of an existing buffer before
+returning a read-only or mutable view. Let a builder hold partially
+initialized data, including zeroes that would violate a positive minimum.
+Only successful validation of the complete message at finalization
+may produce a validated view.
+
+Check proposed setter values before committing changes. A failed write
+must leave the buffer unchanged. Reads of validated fields do not repeat
+facet checks. The =from_trusted()= factory assumes prior validation.
+External modifications invalidate that guarantee and require revalidation.
+
+Test inherited bounds, rejected updates and a builder that fails
+finalization until the required fields have valid values.
+
+* PLANNED 12 The =--validation-level= option of =xb generate= has no effect
+  :PROPERTIES:
+  :CUSTOM_ID: issue-12
+  :PLAN-REF: [[file:PLAN.org::#feature-select-the-default-binary-validation-level-from-the-command-line][Select the default binary validation level from the command line]]
+  :END:
+
+** Description
+
+[[file:src/bin/xb.json::149][xb.json:149]] declares the
+=--validation-level= option for =xb generate=, with the values =full=,
+=structural= and =discriminant=.  No code in =src/bin= or =src/lib=
+reads the option.  The generated views always use the default
+template argument =validation_level::full=
+([[file:src/include/xb/wire/binary_codegen.hpp::694][binary_codegen.hpp:694]]).
+The command accepts any value and does not change its output.
+
+*Review — Open.* =xb.json:149= advertises the option. The command never
+reads it. Solution 1 preserves the interface. Cover view, mutable view and
+dispatch defaults plus the explicit nested full levels at
+=binary_codegen.hpp:625,645=. Solution 2 is viable only as an announced
+CLI removal.
+
+** Proposed Solutions
+
+*** Solution 1 Pass the option to the binary code generator (Accepted)
+
+Parse the option value in
+[[file:src/bin/xb_commands.cpp::1][xb_commands.cpp]] into
+=xb::wire::validation_level=, and refuse an unknown value with a usage
+error.  Give the level to the binary code generator, which writes it as
+the default template argument.  First write a failing feature test that
+runs =xb generate --validation-level structural= and checks the default
+template argument in the output.
+
+*** Solution 2 Remove the option
+
+The template parameter already lets each program select the level.  If
+a default from the command line is not necessary, remove the option
+from =xb.json=, so that the command refuses it.
+
+* RESOLVED 13 The schema parser ignores =form= and =elementFormDefault= for local elements
+  :PROPERTIES:
+  :CUSTOM_ID: issue-13
+  :END:
+
+** Description
+
+[[file:src/lib/schema_parser.cpp::770][schema_parser.cpp:770]] gives
+every local element declaration the name =qname(tns, name)=, so the
+model treats every local element as qualified.  XSD 1.1 §3.3.2 says
+that a local element is in the target namespace only when its =form=
+attribute, or else the =elementFormDefault= of its schema, is
+=qualified=, and the default is =unqualified=.  The parser reads
+neither attribute.  For a schema without =elementFormDefault="qualified"=,
+the model expects ={tns}child= where a valid document has ={}child=.
+The generated readers then skip the child, and the validator of
+[[file:PLAN.org::#epic-xml-document-validation][the validation epic]]
+rejects a valid document.  The parser handles local attributes
+correctly ([[file:src/lib/schema_parser.cpp::486][schema_parser.cpp:486]]
+always uses no namespace), but it does not read =form= or
+=attributeFormDefault= either.
+
+*Review — Fixed.* =schema_parser.cpp:739,1025,1452= now reads both schema
+defaults and local overrides. The parser tests starting at
+=schema_parser_test.cpp:1568= cover precedence and passed. Solution 1 is
+implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Read =form=, =elementFormDefault= and =attributeFormDefault= in the parser
+
+Read =elementFormDefault= and =attributeFormDefault= on =xs:schema=
+(default =unqualified=), and =form= on each local =xs:element= and
+=xs:attribute=.  Give a local declaration the target namespace only
+when the result is =qualified=.  First write failing parser tests for
+the four combinations, then a codegen round-trip test for an
+unqualified schema.  Global declarations do not change.
+
+* PLANNED 14 The schema parser does not read =notNamespace= and =notQName= on wildcards
+  :PROPERTIES:
+  :CUSTOM_ID: issue-14
+  :PLAN-REF: [[file:PLAN.org::#task-parse-namespace-and-name-exclusions-on-xsd-wildcards][Parse namespace and name exclusions on XSD wildcards]]
+  :END:
+
+** Description
+
+[[file:src/lib/schema_parser.cpp::162][parse_wildcard_attrs]] reads
+=namespace= and =processContents= only.  XSD 1.1 adds =notNamespace=
+and =notQName= on =xs:any= and =xs:anyAttribute=.  The model has the
+fields =wildcard::except_namespaces= and =wildcard::except_names=, and
+the validator uses them, but a schema document can not set them.  A
+wildcard with =notNamespace= or =notQName= therefore accepts names that
+the schema excludes.
+
+*Review — Open.* The parser still lacks both exclusion attributes.
+Solution 1 works for explicit names and URIs. Resolve QNames in scope,
+reject incompatible combinations and report unsupported context-dependent
+tokens until the declaration sets are available. Test both element and
+attribute wildcards.
+
+** Proposed Solutions
+
+*** Solution 1 Read the two attributes into the existing fields (Accepted)
+
+Read =notNamespace= (a list of URIs, with =##targetNamespace= and
+=##local=) into =except_namespaces=, and =notQName= (a list of QNames,
+with =##defined= and =##definedSibling=) into =except_names=.  First
+write failing parser tests, then a validator test that uses a parsed
+schema.  =##defined= and =##definedSibling= need the declarations of
+the schema, so the first step can reject them with a clear error.
+
+* RESOLVED 15 =schema_set= does not know the XSD 1.1 built-in types
+  :PROPERTIES:
+  :CUSTOM_ID: issue-15
+  :END:
+
+** Description
+
+The table of built-in type names in
+[[file:src/lib/schema_set.cpp::12][schema_set.cpp]] (=is_builtin_type=,
+line 65) lists the XSD 1.0 types only.  It does not have
+=anyAtomicType=, =dayTimeDuration=, =yearMonthDuration= and
+=dateTimeStamp=.  =schema_set::resolve()= throws for a schema that uses
+one of them as a declared type, although xb claims XSD 1.1 support and
+the type map and the simple-type checker know them.  The validation
+feature tests compile such schemas without =resolve()= for this reason.
+
+*Review — Fixed.* =schema_set.cpp:18= uses =xsd_builtin_names.hpp= and
+=validation/builtin_types.cpp:193= checks agreement. Solution 1 is
+implemented. The separate mapping problem remains in issue 38.
+
+** Proposed Solutions
+
+*** Solution 1 Add the four names, and share one table (Accepted)
+
+Done: [[file:src/lib/xsd_builtin_names.hpp::1][xsd_builtin_names.hpp]]
+holds the one table.  =schema_set= uses it, and a =static_assert= in
+[[file:src/lib/validation/builtin_types.cpp::1][builtin_types.cpp]]
+makes the rule table of the validator name the same types.  The
+default type map maps =dateTimeStamp=, =dayTimeDuration= and
+=yearMonthDuration= (issue 38 has the rest).
+
+Add the four XSD 1.1 names.  Then make =schema_set= and
+=xb::validation::is_builtin_simple_type= use one table, so that the
+two lists can not drift apart again.  First write a failing
+=schema_set= test that resolves a schema with each of the four types.
+
+* PLANNED 16 The generated reader takes an empty optional string attribute as absent
+  :PROPERTIES:
+  :CUSTOM_ID: issue-16
+  :PLAN-REF: [[file:PLAN.org::#feature-preserve-empty-optional-string-attributes][Preserve empty optional string attributes]]
+  :END:
+
+** Description
+
+For an optional attribute, the generated reader tests
+=if (!attr_val__.empty())= ([[file:src/lib/codegen.cpp::3233][codegen.cpp:3233]]).
+=xml_reader::attribute_value= gives an empty view both for an absent
+attribute and for an attribute with an empty value, so =code=""= on an
+optional =xs:string= attribute reads as =std::nullopt=.  The round trip
+of =std::optional<std::string>("")= is therefore not exact.
+
+*Review — Open.* A generated optional string reader still tests
+=!attr_val__.empty()= at =codegen.cpp:3771=. Solution 1 works, but a
+separate presence query can search twice.
+
+** Proposed Solutions
+
+*** Solution 1 Ask the reader whether the attribute is present
+
+Add a presence query to =xml_reader= (for example
+=bool has_attribute(const qname&) const=, or an optional value), and
+generate a test on presence instead of on emptiness.  First write a
+failing round-trip test with an empty optional string attribute.
+
+*** Solution 2 Return presence and value together (Codex review) (Accepted)
+
+Move =find_attribute= from =validation/instance_rules.cpp:43= into a
+shared runtime helper. It already returns =std::optional<std::string_view>=
+using the indexed interface. Generate one lookup and branch on presence.
+Test absent, present empty and present nonempty values through both
+ordinary and validating readers.
+
+* PLANNED 17 A choice of two elements with the same C++ type loses the element name
+  :PROPERTIES:
+  :CUSTOM_ID: issue-17
+  :PLAN-REF: [[file:PLAN.org::#feature-preserve-element-names-in-choices-with-shared-value-types][Preserve element names in choices with shared value types]]
+  :END:
+
+** Description
+
+An =xs:choice= whose alternatives have the same C++ type (for example
+=pickup= and =delivery=, both =xs:string=) generates
+=std::variant<std::string>=.  The writer always writes the first
+alternative, and the branch for the second alternative is dead code.  A
+document with =delivery= reads back as =pickup= after a round trip.
+
+*Review — Open.* Two string alternatives generated one variant slot and
+two identical type conditions. Only the first writer branch is reachable.
+Both proposed representations work. Prefer named alternatives for a stable
+API. If using duplicate slots, construct and visit by index throughout,
+including repeated choices.
+
+** Proposed Solutions
+
+*** Solution 1 Give each alternative its own variant alternative (Accepted)
+
+Wrap each alternative in a distinct type (for example a small tagged
+struct per element name), or use =std::variant= with an index per
+alternative instead of per C++ type.  First write a failing round-trip
+test for such a choice.
+
+* PLANNED 18 The sample document generators declare a namespace only once per document
+  :PROPERTIES:
+  :CUSTOM_ID: issue-18
+  :PLAN-REF: [[file:PLAN.org::#feature-delegate-namespace-scope-to-the-xml-writer][Delegate namespace scope to the XML writer]]
+  :END:
+
+** Description
+
+=ensure_namespace= in [[file:src/lib/doc_generator.cpp::97][doc_generator.cpp:97]]
+and [[file:src/lib/test_doc_generator.cpp::20][test_doc_generator.cpp:20]]
+declares a namespace on the first element that uses it, and then
+remembers it for the whole document.  When that element closes, the
+declaration goes out of scope, but later elements in the same
+namespace get no declaration.  With two or more namespaces (a UBL
+Invoice with =cbc= and =cac= children), the samples are not valid.
+
+*Review — Partial.* Both generators still cache namespace decisions for
+the entire document. With two sibling references into a second namespace,
+=sample-doc= emitted a prefix on the first and a default declaration on
+the second. The result passed validation. The writer now repairs missing
+declarations. The general invalid-output claim no longer follows from the
+cache alone.
+
+** Proposed Solutions
+
+*** Solution 1 Track the declarations per element scope
+
+Keep a stack of declared namespaces, pop it at each end tag, or declare
+every namespace on the root element.  First write a failing test that
+validates a generated UBL sample.
+
+*** Solution 2 Give namespace scope to the writer (Codex review) (Accepted)
+
+Use the scoped bindings already maintained by =ostream_writer=. Keep a
+separate preferred-prefix policy only if stable spellings are required.
+Test expanded names across siblings with both generators and any supported
+alternate writer before removing explicit declarations.
+
+* PLANNED 19 The sample generators do not handle simple content that extends a complex type
+  :PROPERTIES:
+  :CUSTOM_ID: issue-19
+  :PLAN-REF: [[file:PLAN.org::#feature-generate-inherited-simple-content-and-required-attributes][Generate inherited simple content and required attributes]]
+  :END:
+
+** Description
+
+For a complex type with simple content that extends another complex
+type (UBL =cbc:IssueDate= of =udt:DateType=, =cbc:PayableAmount= of
+=udt:AmountType=), =write_simple_content_value= in
+[[file:src/lib/doc_generator.cpp::1][doc_generator.cpp]] writes empty
+text and leaves out the attributes of the base type (the required
+=currencyID=).  Example: =xb sample-doc --element=TaxAmount= on the UBL
+schemas.
+
+*Review — Open.* A simple-content extension of a complex base with integer
+content and required =id= produced =<root/>=. =doc_generator.cpp:297=
+follows simple types only. Solution 1 is viable if it merges effective
+attribute uses, including prohibitions and overrides, and detects cycles.
+
+** Proposed Solutions
+
+*** Solution 1 Follow the simple-content derivation chain (Accepted)
+
+Resolve the value type and the attributes through the whole chain of
+the base types, as the validator does, and write a value and every
+required attribute.
+
+* PLANNED 20 The sample generator treats every type in the XML Schema namespace as built-in
+  :PROPERTIES:
+  :CUSTOM_ID: issue-20
+  :PLAN-REF: [[file:PLAN.org::#feature-identify-builtin-xsd-types-by-namespace-and-local-name][Identify built-in XSD types by namespace and local name]]
+  :END:
+
+** Description
+
+[[file:src/lib/doc_generator.cpp::58][is_xsd_builtin]] tests only the
+namespace.  In =XMLSchema.xsd= the user types (=xs:schema=,
+=xs:element= and others) are in that namespace, so
+=xb sample-doc --element=schema XMLSchema.xsd= writes =<schema>0</schema>=.
+
+*Review — Open.* The integration XMLSchema and xml schemas yielded a root
+with text =0=. =doc_generator.cpp:58= checks only the namespace. Use
+solution 1 with the shared simple-type table and a separate case for
+=anyType=. Resolve other names through the schema set.
+
+** Proposed Solutions
+
+*** Solution 1 Use the table of built-in type names (Accepted)
+
+Test the local name against the built-in type table (see issue 15),
+and fall back to the schema set for the other names.
+
+* PLANNED 21 The sample generator writes "string" for an attribute of a union type
+  :PROPERTIES:
+  :CUSTOM_ID: issue-21
+  :PLAN-REF: [[file:PLAN.org::#feature-generate-valid-sample-values-for-union-attributes][Generate valid sample values for union attributes]]
+  :END:
+
+** Description
+
+=resolve_simple_type_value= in
+[[file:src/lib/doc_generator.cpp::1][doc_generator.cpp]] falls back to
+the text =string= for a union-typed attribute.  FIXML =IOI= gets
+=Qty="string"=, which no member type of the union accepts, so the FIXML
+root sample is not valid.
+
+*Review — Open.* A required attribute of an int-or-boolean union yielded
+=a="string"=. =doc_generator.cpp:335= follows only base types. Solution 1
+should verify each candidate against member and union constraints,
+including anonymous members. Report failure if none works.
+
+** Proposed Solutions
+
+*** Solution 1 Generate a value of the first member type that can have one (Accepted)
+
+Walk the member types of the union and generate a value for the first
+member that the generator supports.
+
+* PLANNED 22 The sample generator cuts a recursive type and leaves out required content
+  :PROPERTIES:
+  :CUSTOM_ID: issue-22
+  :PLAN-REF: [[file:PLAN.org::#feature-plan-recursive-sample-content-before-writing-xml][Plan recursive sample content before writing XML]]
+  :END:
+
+** Description
+
+The generator stops at the first repetition of a recursive type.  When
+the repeated element has required content, the sample is not valid:
+DocBook =<set>= gives =<set><title/><set/><book/></set>=, and the inner
+=<set/>= has no =title=.
+
+*Review — Open.* With =--populate-optional= a recursive node requiring a
+title generated =<next/>= and validation returned 5. The early return at
+=doc_generator.cpp:180= happens after the tag is open. Solution 1 must
+decide before opening that tag.
+
+** Proposed Solutions
+
+*** Solution 1 Prefer an alternative that ends the recursion
+
+At the recursion limit, choose a choice branch or a minimum occurrence
+that does not repeat the type, and still write the required content.
+
+*** Solution 2 Plan finite content before writing (Codex review) (Accepted)
+
+Compute which branches can terminate within the remaining depth. Omit
+optional recursion first, then choose a viable required branch. If none
+exists, return an explicit generation error before emitting an incomplete
+document. Test optional recursion, a terminating choice and a required
+cycle.
+
+* PLANNED 23 The RELAX NG compact parser silently treats unresolved datatypes as strings
+  :PROPERTIES:
+  :CUSTOM_ID: issue-23
+  :PLAN-REF: [[file:PLAN.org::#feature-resolve-datatype-prefixes-in-relax-ng-compact-schemas][Resolve datatype prefixes in RELAX NG compact schemas]]
+  :END:
+
+** Description
+
+The compact syntax [[file:specs/relaxng-compact-20021121.txt::697][initial environment]] predeclares =xsd= as a datatype
+prefix. In [[file:src/lib/rng_compact_parser.cpp::966][parse_cname_datatype]], a missing prefix leaves the datatype
+library empty. The translator then falls back to =xs:string= for =xsd:int=.
+The same fallback hides errors such as an undeclared =unknown:int=.
+
+*Review — Open.* This example uses an explicit start to isolate prefix
+resolution from the [[#issue-24][inline start defect]] originally reported here.
+
+#+begin_src rnc
+start = element list { element n { xsd:int }+ }
+#+end_src
+
+With this schema, =xb convert -f xsd= emitted =xs:string= for =n= and
+=xb validate= accepted =<list><n>abc</n></list>= (exit 0). Adding the
+explicit declaration below produced =xs:int= and rejected the same
+document (exit 5). Replacing =xsd:int= with undeclared =unknown:int=
+without a declaration also produced =xs:string= and exit 0.
+
+#+begin_src rnc
+datatypes xsd = "http://www.w3.org/2001/XMLSchema-datatypes"
+#+end_src
+
+** Proposed Solutions
+
+*** Solution 1 Predeclare xsd and diagnose undeclared datatype prefixes (Accepted)
+
+Initialize the parser's datatype map with the standard =xsd= binding.
+Allow an explicit declaration of the same binding and reject a
+[[file:specs/relaxng-compact-20021121.txt::1415][conflicting binding]]. Report an undeclared datatype prefix at its use.
+Test that both forms of the standard binding accept an integer and
+reject nonnumeric text, and that an unknown prefix fails during parsing.
+
+* PLANNED 24 The RELAX NG translator does not declare the elements of an inline start pattern
+  :PROPERTIES:
+  :CUSTOM_ID: issue-24
+  :PLAN-REF: [[file:PLAN.org::#feature-derive-document-roots-from-the-relax-ng-start-pattern][Derive document roots from the RELAX NG start pattern]]
+  :END:
+
+** Description
+
+The compact and XML syntaxes share this translator defect. The compact
+case was split from [[#issue-23][issue 23]]. The [[file:specs/relaxng-compact-20021121.txt::137][compact syntax]] permits a bare
+top-level pattern. [[file:src/lib/rng_compact_parser.cpp::391][parse_top_level]] already puts it in the grammar's
+start. The example uses =text= to avoid any datatype prefix dependency.
+
+#+begin_src rnc
+element list { element n { text }+ }
+#+end_src
+
+For this pattern, =xb convert -f xsd= emitted an empty schema and
+=xb validate= rejected =<list><n>abc</n></list>= with an undeclared root
+(exit 5). Adding an explicit start assignment declared the root and the
+same document passed (exit 0).
+
+=rng_translate= in [[file:src/lib/rng_translator.cpp::1][rng_translator.cpp]]
+makes global element declarations from the named definitions only.  An
+element written inline in =<start>= (=<start><element name="list"><empty/></element></start>=)
+is not declared, so every document gets =The element is not declared=.
+Also, the global declarations do not follow the start pattern: for
+=test/integration/docbook/schema/docbook.rng= (start at lines 45-74),
+=<para>= is not declared, but =<title/>=, =<col/>=, =<colgroup/>= and
+=<tr>= are accepted as the root, which the start pattern does not allow
+(libxml2 reports RELAXNG_ERR_ELEMWRONG).
+
+*Review — Open.* An inline start containing an empty list element returned
+5 on =<list/>=. =rng_translator.cpp:379= iterates definitions only.
+Solution 1 is viable. Follow references and choices with a visited set and
+stop at the first element on each path. Retain reusable definitions
+internally. [[#issue-56][Issue 56]] records the XML conformance suite case.
+
+** Proposed Solutions
+
+*** Solution 1 Declare exactly the elements that the start pattern reaches as global (Accepted)
+
+Compute the elements that the start pattern allows as the root, declare
+those as global elements, and make the other definitions local.
+
+Fix root selection in the shared translator. Test the bare compact
+pattern, an explicit compact start, an XML inline start and a reference
+to a named definition. All four must accept the same list document and
+reject a nested =n= as the document root.
+
+* PLANNED 25 QName and NOTATION enumerations and fixed values compare the text, not the value
+  :PROPERTIES:
+  :CUSTOM_ID: issue-25
+  :PLAN-REF: [[file:PLAN.org::#feature-compare-qname-and-notation-values-by-expanded-name][Compare QName and NOTATION values by expanded name]]
+  :END:
+
+** Description
+
+=in_enumeration= and =same_value= in
+[[file:src/lib/validation/simple_type_checker.cpp::543][simple_type_checker.cpp]]
+compare the lexical text of a QName.  The value of an =xs:QName= is the
+pair (namespace, local name).  With =xmlns:t="urn:t"= in the schema and
+an enumeration =t:a=, the document =<r xmlns:x="urn:t">x:a</r>= is valid
+(libxml2 agrees) but xb rejects it, and =<r xmlns:t="urn:other">t:a</r>=
+is not valid but xb accepts it.  Fixed values of type =xs:QName= have
+the same defect.
+
+*Review — Open.* The alternate prefix for the same namespace returned 5
+and the same prefix for another namespace returned 0. Solution 1 needs a
+namespace resolver returning the URI. The current prefix-presence callback
+cannot supply it. Preserve the original lexical text separately for
+pattern checks.
+
+** Proposed Solutions
+
+*** Solution 1 Keep the namespace scope of facet values in the model (Accepted)
+
+Make the schema parser resolve a QName facet, fixed or default value
+with the namespaces in scope in the schema document, and store the pair.
+Then compare pairs in the checker, with the document value resolved in
+the scope of its element.
+
+* RESOLVED 26 =ostream_writer= writes a namespaced attribute with no prefix binding in no namespace
+  :PROPERTIES:
+  :CUSTOM_ID: issue-26
+  :END:
+
+** Description
+
+=write_prefixed_name= in [[file:src/lib/ostream_writer.cpp::1][ostream_writer.cpp]]
+writes the local name only when the namespace of the name has no
+prefix binding.  For an element, the writer now declares the namespace
+(see the default-namespace invariant).  An attribute without a prefix
+is always in no namespace, so an attribute ={urn:u}a= with no binding
+for =urn:u= is written as =a= and reads back in no namespace.
+
+*Review — Fixed.* =ostream_writer.cpp:254-260= now allocates missing
+attribute prefixes. Namespace tests cover sibling reuse and multiple
+attribute namespaces and passed. Solution 1 is implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Bind a generated prefix for the attribute
+
+When an attribute is in a namespace that has no non-empty prefix in
+scope, declare a generated prefix on the element (the writer already
+has =unused_prefix()=).  First extend the round-trip law of
+=xml_writer_namespace_test.cpp= with namespaced attributes.
+
+* RESOLVED 27 =ostream_writer= maps a URI to one prefix, so a rebound prefix gives wrong names
+  :PROPERTIES:
+  :CUSTOM_ID: issue-27
+  :END:
+
+** Description
+
+The writer keeps a map from namespace URI to prefix.  When a child
+element binds a prefix that an ancestor already uses for another URI
+(=xmlns:p="urn:a"= on the parent, =xmlns:p="urn:b"= on the child), a
+name in =urn:a= inside the child is still written as =p:x=, which then
+means ={urn:b}x=.
+
+*Review — Fixed.* =ostream_writer.cpp:172-203,320= now tracks prefix
+rebinding and restores scope on exit. The namespace round-trip suite
+passed. Solution 1 is implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Resolve a prefix against the bindings in scope
+
+Keep the bindings as a scoped prefix-to-URI map.  Write a prefix for a
+URI only when that prefix still names the URI in scope, and otherwise
+declare a new prefix.  First extend the round-trip law with prefix
+rebinding.
+
+* RESOLVED 28 Generated pattern checks with std::regex use the raw XSD pattern
+  :PROPERTIES:
+  :CUSTOM_ID: issue-28
+  :END:
+
+** Description
+
+For the =std_regex= engine, the generated =validate_<Type>()= functions
+use the XSD pattern text as it is
+([[file:src/lib/codegen.cpp::3569][codegen.cpp:3569]]).  The XSD
+meaning of =.=, =^=, =$=, =\d=, =\w=, =\i= and =\c= differs from the
+ECMAScript meaning, so the generated check and the validator can give
+different verdicts.  The RE2 branch uses =translate_xsd_pattern=, but
+it does not refuse a pattern with character-class subtraction, which
+RE2 accepts with another meaning.
+
+*Review — Fixed.* =codegen.cpp:4117= uses =translate_checked= for either
+dialect and =xsd_pattern.hpp:480= rejects subtraction. The codegen tests
+around line 4247 passed. Solution 1 addresses the stated defect. Unicode
+block support remains separate (issue 71).
+
+** Proposed Solutions
+
+*** Solution 1 Use the shared translation for both engines
+
+Call =translate_xsd_pattern(pattern, pattern_dialect::std_regex)= in the
+=std_regex= branch, and refuse a pattern for which
+=uses_class_subtraction()= is true in both branches, with a clear
+message at generation time.  First write codegen tests that compare the
+generated check with the validator on the same patterns.
+
+* PLANNED 29 The integration tests share fixed temporary directories
+  :PROPERTIES:
+  :CUSTOM_ID: issue-29
+  :PLAN-REF: [[file:PLAN.org::#feature-allocate-a-private-temporary-directory-per-test-invocation][Allocate a private temporary directory per test invocation]]
+  :END:
+
+** Description
+
+[[file:test/integration/fixml/fixml_test.cpp::199][fixml_test.cpp:199]],
+[[file:test/integration/ubl/ubl_test.cpp::215][ubl_test.cpp:215]] and
+[[file:test/integration/docbook/docbook_test.cpp::238][docbook_test.cpp:238]]
+put their generated files in =temp_directory_path() / "xb_<set>_<test>"=.
+Two builds that run at the same time (for example two worktrees) use the
+same directories, and the tests fail with "No such file" errors.
+
+*Review — Open.* The fixed paths remain in FIXML, UBL and DocBook,
+including their round-trip helpers. Solution 1 separates builds but
+concurrent invocations of one build can still collide.
+
+** Proposed Solutions
+
+*** Solution 1 Use a directory per build
+
+Put the generated files under the build directory (a path that CMake
+passes as a compile definition), or add the process id to the name.
+
+*** Solution 2 Allocate a private directory per invocation (Codex review) (Accepted)
+
+Share a test helper that creates a unique directory atomically under a
+configurable scratch root. Clean up only that directory. Run two copies of
+the same test concurrently and check that each reads its own output.
+
+* PLANNED 30 =xsi:type= can name an anonymous type through its generated name
+  :PROPERTIES:
+  :CUSTOM_ID: issue-30
+  :PLAN-REF: [[file:PLAN.org::#task-only-named-types-in-the-xsi-type-table][Only named types in the xsi:type table]]
+  :END:
+
+** Description
+
+The schema parser names an anonymous type ={tns}<name>_type= and keeps
+it in the same list as the named types.  The grammar compiler cannot
+tell it apart, so =xsi:type="s_type"= names the anonymous type of the
+element =s=.  XSD 1.1 §3.3.4.3 clause 4.1 says that the QName must
+resolve to a type definition with that name; an anonymous type has no
+name.
+
+*Review — Open.* The validator accepted =xsi:type="s_type"= for the
+anonymous type of s. Solution 1 would filter lookup only. Accepted
+solution 2 also addresses issue 31. Use stable internal identities for
+references and keep the public QName lookup limited to named types.
+
+** Proposed Solutions
+
+*** Solution 1 Mark anonymous types in the model
+
+Add an =anonymous= flag to =complex_type= and =simple_type=, set it
+where the parser makes the generated name, and leave anonymous types
+out of the table that =xsi:type= uses.
+
+*** Solution 2 Keep anonymous types without names in the model (Accepted)
+
+An element or attribute declaration refers to a named type through its
+qualified name, or it owns its anonymous type.  Only named types go into
+the table of names, so =xsi:type= cannot find an anonymous type.  This
+also removes the cause of issue 31.
+
+* PLANNED 31 A named type declared after an anonymous type with the same generated name collides
+  :PROPERTIES:
+  :CUSTOM_ID: issue-31
+  :PLAN-REF: [[file:PLAN.org::#task-c-names-for-anonymous-types-in-one-pass][C++ names for anonymous types in one pass]]
+  :END:
+
+** Description
+
+The parser now gives each anonymous type a unique name, but only against
+the types that it already read.  A named type that comes later in the
+document with the same name as a generated one (for example a named
+=complexType a_type= after an element =a= with an anonymous type) still
+collides, because the reader is forward-only and the references to the
+generated name are already made.
+
+*Review — Partial.* An anonymous type for a followed by a named =a_type=
+now yields an explicit collision error and exit 3. The valid schema still
+fails. Solution 1 reserves synthetic spellings but leaks them into the
+model. Accepted solution 2 removes the collision. Test both declaration
+orders and cross-document naming.
+
+** Proposed Solutions
+
+*** Solution 1 Use names that an XSD name can not have
+
+Generate anonymous type names with a character that an NCName can not
+contain, so that no named type can collide with them.  Codegen must then
+map such names to valid C++ identifiers.
+
+*** Solution 2 Keep anonymous types without names in the model (Accepted)
+
+The parser does not give a name to an anonymous type.  The declaration
+that contains the type owns it.  The code generator gives the C++ names
+of all types in one pass, with knowledge of all names, so the order of the
+declarations in the document has no effect.  Until this fix, a clear error
+message and a prefix option are a workaround
+([[file:PLAN.org::#feature-workaround-for-name-collisions-of-anonymous-types][workaround]]).
+
+* PLANNED 32 The "Expected" text of an error walks the content model once for each name
+  :PROPERTIES:
+  :CUSTOM_ID: issue-32
+  :PLAN-REF: [[file:PLAN.org::#feature-list-expected-elements-in-one-content-model-traversal][List expected elements in one content model traversal]]
+  :END:
+
+** Description
+
+=expected_text= in [[file:src/lib/validation/validator.cpp::1][validator.cpp]]
+calls =first_matches(model, name)= once for each distinct name of the
+type, and each call walks the first position of the model.  So each
+reported error costs O(k x m) for k names and a first position of m
+leaves.  A wide type (hundreds of optional children) with many
+unexpected children pays this for each error, up to the error limit.
+
+*Review — Open.* =validator.cpp:166-199= caches per distinct name, but
+=content_model.cpp:1115= still walks the first position for each distinct
+name and wildcard witness. Solution 1 can reduce the exact-name portion
+from O(k m) to O(k + m). Keep substitution names, wildcard precedence,
+deduplication and diagnostic order. Compare complete messages on small
+models before benchmarking wide ones.
+
+** Proposed Solutions
+
+*** Solution 1 List the first-position leaves in one walk (Accepted)
+
+Add =first_leaves(const content_model&)= to the content model (it needs
+the private representation): the ids of the leaves in the first
+position, in the order of first occurrence.  Build the text from that
+list.  A law: the list equals the union of =first_matches= over the
+names of the leaves.
+
+* PLANNED 33 No test observes the cap on the chunk size of =expat_reader=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-33
+  :PLAN-REF: [[file:PLAN.org::#feature-verify-the-expat-chunk-size-cap-at-compile-time][Verify the Expat chunk size cap at compile time]]
+  :END:
+
+** Description
+
+[[file:src/lib/expat_reader.cpp::1][expat_reader.cpp]] lowers
+=expat_reader_options::parse_chunk_size= to at most 256 MiB.  The test
+of the helper went away when the helper became internal, and the
+remaining test uses a short document, which passes without the cap.
+
+*Review — Open.* =expat_reader_test.cpp:746= supplies huge settings but
+only a short input. It cannot observe the clamp in =expat_reader.cpp:288=.
+Keep the cap because the Expat length is signed. An internal helper test
+is viable.
+
+** Proposed Solutions
+
+*** Solution 1 Test the internal helper
+
+Put the helper in an internal header that the test includes, and check
+its result for a value above the cap.  Or remove the cap if no
+observable behaviour needs it.
+
+*** Solution 2 Check the production calculation at compile time (Codex review) (Accepted)
+
+Make the positive-size clamp a private constexpr function used by the
+reader. Assert results immediately below, at and above the cap and at the
+maximum size. Keep the public zero-size error and multi-chunk event tests.
+This avoids exposing the helper or allocating a huge fixture.
+
+* TRIAGE 34 The cost tests measure time, and one cannot catch every quadratic defect
+  :PROPERTIES:
+  :CUSTOM_ID: issue-34
+  :END:
+
+** Description
+
+The cost tests in [[file:test/unit/decimal_test.cpp::1][decimal_test.cpp]]
+and [[file:test/unit/integer_test.cpp::1][integer_test.cpp]] compare the
+growth of the time between two input sizes
+([[file:test/unit/growth_ratio.hpp::1][growth_ratio.hpp]]).  Each bound
+records the ratio that a mutation of the defect gave, but a loaded
+machine can still move a ratio.  The integer division test does not
+catch a bit-by-bit division (it is linear for a divisor of one limb) or
+a quadratic insert at the front of the quotient.  A test run with a
+defect takes minutes.
+
+*Review — Open.* =integer_test.cpp:697= still measures a ratio with a
+one-limb divisor. Solution 1 needs to count data movement too. A limb
+arithmetic counter alone misses front insertion. Coordinate the
+instrumentation with issue 40. Use independent operand sizes and verify
+quotient and remainder as well as work bounds.
+
+** Proposed Solutions
+
+*** Solution 1 Count work through a seam that ships nothing
+
+Give the integer operations a work counter through a policy parameter or
+a separate test build of the library, so that a test can count limb
+steps without global state in the shipped library.  Then replace the
+time ratios by counts.
+
+* PLANNED 35 =expat_reader= does not bind the prefix =xml=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-35
+  :PLAN-REF: [[file:PLAN.org::#feature-bind-the-xml-prefix-in-every-expat-reader-scope][Bind the xml prefix in every Expat reader scope]]
+  :END:
+
+** Description
+
+[[file:src/lib/expat_reader.cpp::399][namespace_uri_for_prefix]] returns
+the empty text for the prefix =xml= unless the document declares
+=xmlns:xml=.  XML Namespaces says that =xml= is always bound to
+=http://www.w3.org/XML/1998/namespace=.  A QName value =xml:lang= in an
+attribute of type =xs:QName=, or =xsi:type="xml:..."=, then has the
+wrong namespace.
+
+*Review — Open.* =expat_reader.cpp:404= only searches the scope.
+=expat_reader_test.cpp:331= explicitly expects an empty URI. Solution 1 is
+viable. Update the characterization and namespace law together. Check
+existing Expat refusal of invalid declarations before duplicating it. The
+validator already special-cases prefix presence at =validator.cpp:65=.
+
+** Proposed Solutions
+
+*** Solution 1 Bind =xml= in every scope (Accepted)
+
+Return the XML namespace for the prefix =xml= in
+=namespace_uri_for_prefix=, and refuse a declaration that binds =xml=
+to another namespace.  First write a failing reader test.
+
+* PLANNED 36 The bound of the counter-state law is an empirical value
+  :PROPERTIES:
+  :CUSTOM_ID: issue-36
+  :PLAN-REF: [[file:PLAN.org::#feature-use-the-derived-node-bound-for-nested-repetitions][Use the derived node bound for nested repetitions]]
+  :END:
+
+** Description
+
+The law in [[file:test/unit/validation_content_model_test.cpp::1][validation_content_model_test.cpp]]
+bounds the size of a derivative of =(a{n1,m1}){n2,m2}= by 3 nodes for
+each counter state.  The value 3 is the maximum of 15 300 random cases;
+the comment in =content_model.hpp= derives the bound 7.  A change of the
+generator can find a case above 3 that is still correct.
+
+*Review — Open.* Both =validation_content_model_test.cpp:2828= and
+=content_model.hpp:71= describe an empirical 3 and a structural 7.
+Solution 1 is viable. Use the derived upper bound for correctness and keep
+3 as a measured observation until a tighter proof accounts for
+simplification and node sharing.
+
+** Proposed Solutions
+
+*** Solution 1 Prove the bound or use the derived one (Accepted)
+
+Derive the exact number of nodes for each counter state from the
+derivative rules and assert that, or assert the derived bound 7.
+
+Use the derived upper bound of 7 nodes per counter state for the
+correctness test. Keep 3 as an empirical observation. Tighten the bound
+only if a proof justifies it.
+
+* PLANNED 37 =grammar::compile= gives one exception for a bad schema and for an unsupported construct
+  :PROPERTIES:
+  :CUSTOM_ID: issue-37
+  :PLAN-REF: [[file:PLAN.org::#task-report-unsupported-schemas-separately-in-xsts][Report unsupported schemas separately in XSTS]]
+  :END:
+
+** Description
+
+=grammar::compile= throws =std::invalid_argument= for a schema that is
+not valid (an unresolved reference, a bad facet, a cycle) and also for a
+type alternative with a test outside the supported subset
+([[file:src/lib/cta_test.cpp::145][cta_test.cpp:145]]).  A caller cannot
+tell the two cases apart.  The XSTS driver
+([[file:PLAN.org::#feature-xsts-conformance-run][XSTS conformance run]])
+then records "invalid" for a valid schema that xb does not support, and
+a schema test that expects "invalid" can pass for the wrong reason.
+
+*Review — Open.* =cta_test.cpp:145= throws invalid_argument.
+=test/xsts/schema_loader.cpp:40= classifies all remaining standard
+exceptions as invalid. Solution 1 must also change that catch order. The
+driver already has a not-checked verdict.
+
+** Proposed Solutions
+
+*** Solution 1 A separate exception type for an unsupported construct
+
+Add =xb::validation::unsupported_schema= (derived from
+=std::invalid_argument=, so that callers that exist do not change) and
+throw it where the library refuses a construct that it does not
+support.  The XSTS driver then gives the verdict "unsupported", and the
+comparison does not count it as a pass.
+
+*** Solution 2 Separate unsupported input from an invalid schema in the runner (Codex review) (Accepted)
+
+Catch the typed unsupported error first and return =not_checked= with a
+stable reason. Count it separately in reports. Reserve invalid for known
+schema errors and propagate unexpected implementation failures. Test the
+same unsupported construct with both expected verdicts.
+
+* PLANNED 38 The default type map has no C++ type for eight built-in types
+  :PROPERTIES:
+  :CUSTOM_ID: issue-38
+  :PLAN-REF: [[file:PLAN.org::#feature-map-or-explicitly-reject-the-eight-missing-xsd-builtin-types][Map or explicitly reject the eight missing XSD built-in types]]
+  :END:
+
+** Description
+
+[[file:src/lib/type_map.cpp::12][type_map::defaults()]] has no entry for
+=anySimpleType=, =anyAtomicType=, =NOTATION=, =gYear=, =gYearMonth=,
+=gMonth=, =gMonthDay= and =gDay=.  =schema_set::resolve()= accepts these
+types, and the code generator then writes the name of the XSD type,
+converted to a C++ name, as the C++ type.  The generated code does not
+compile.  (For =dateTimeStamp= this happened in the work on issue 15,
+before the type map had a default for it.)  The type map also keeps its own lists of names
+(=known_xsd_types= and the enumeration of
+[[file:schema/xb-typemap.xsd::1][xb-typemap.xsd]]); a test checks only
+that each name of the schema is in the one table of
+[[file:src/lib/xsd_builtin_names.hpp::1][xsd_builtin_names.hpp]].
+
+*Review — Open.* =type_map.cpp= still omits the eight entries and
+maintains =known_xsd_types= separately. A generated gYear field failed to
+compile. Solution 1 is viable with explicit diagnostics for unmapped or
+disallowed uses. A string alone loses NOTATION namespace identity.
+Preserve mapping overrides and distinguish built-in recognition from legal
+declaration contexts. See issue 64.
+
+** Proposed Solutions
+
+*** Solution 1 Map each built-in type, or refuse it with a clear error (Accepted)
+
+Give each of the eight types a default C++ type (for example
+=std::string= for =anySimpleType=, =anyAtomicType= and =NOTATION=, and
+value types for the Gregorian types), or make the generator throw for a
+built-in type without a mapping.  Write a compile test for each type
+first.  Derive =known_xsd_types= from the one table.
+
+* PLANNED 39 Some content of a repeated group keeps the old flattened code
+  :PROPERTIES:
+  :CUSTOM_ID: issue-39
+  :PLAN-REF: [[file:PLAN.org::#feature-preserve-repeated-groups-in-generated-types-readers-and-writers][Preserve repeated groups in generated types, readers and writers]]
+  :END:
+
+** Description
+
+The code generator writes a repetition struct for a repeated
+=xs:sequence= or =xs:all= group (review finding 9).  For a group that
+holds a nested sequence or all group, an =xs:group ref= to a sequence or
+all group, an abstract element with a substitution group, or an element
+with several alternative types, it keeps the old flattened shape: each
+element is a vector field of the enclosing struct, so the order of the
+repetitions is lost.  Also:
+- the choice writer does not write an =xs:group= alternative inside a
+  choice (the tests read such content only);
+- the reader branch for an element ref inside a choice group assumes a
+  complex type: with a simple type (for example =xs:long=) the generated
+  code does not compile.  This existed before the change;
+- two wildcards in one repeated group give two =any= fields.
+
+*Review — Open.* =codegen.cpp:345-372= explicitly selects flattening.
+The feature test at line 1626 still expects it. Issue 48 also reproduced.
+A direct xs:long reference in a choice compiled. Wrapping the reference
+in a named choice group triggered =xml_schema::read_long_= at the call
+generated by =codegen.cpp:3702= and failed compilation. Two wildcards
+with different namespaces in one repeated sequence also failed with a
+duplicate =any_type= declaration. Solution 1 needs a shared particle
+plan, the same simple-value dispatch at both nesting depths and unique
+field names for wildcards.
+
+** Proposed Solutions
+
+*** Solution 1 Repetition structs for the remaining content (Accepted)
+
+Let a repetition item hold a nested group as a member (a nested item
+struct), and write the group alternative of a choice.  Write a
+round-trip test for each case first.
+
+* TRIAGE 40 The cost tests of =xb::decimal= and =xb::integer= measure time
+  :PROPERTIES:
+  :CUSTOM_ID: issue-40
+  :END:
+
+** Description
+
+Four tests in [[file:test/unit/decimal_test.cpp::815][decimal_test.cpp]]
+and [[file:test/unit/integer_test.cpp::1][integer_test.cpp]] compare the
+run time of two input sizes
+([[file:test/unit/growth_ratio.hpp::1][growth_ratio.hpp]]).  They take
+much of the run time of the unit tests (2.5 s and 4.0 s in the review).
+On a machine with a high load, a time ratio can go above its bound.  The
+build runs the tests, so a false failure stops the build.  Issue 34
+records that one of these tests cannot find the defect that its name
+gives.  (Review of the validation work, finding 5.)
+
+*Review — Open.* Three decimal checks at lines 842, 868 and 908 and one
+integer check at line 697 still use =growth_ratio::of=. No claim about
+current runtime follows from the historical timings. Solution 1 is viable
+with the counters in issue 34. Solution 2 isolates timing noise but loses
+default coverage. Solution 3 leaves the risk unchanged.
+
+** Proposed Solutions
+
+*** Solution 1 Count the work behind a compile-time seam
+
+Give =xb::decimal= and =xb::integer= an operation counter that only a
+test build compiles in, and let the tests compare counts, not times.
+The library keeps no global state in a normal build.
+
+*** Solution 2 Keep the time tests out of the default run
+
+Give the four tests a tag that the default =ctest= run does not select,
+and run them in the nightly workflow.
+
+*** Solution 3 Accept the risk
+
+Keep the tests as they are, and record the risk of a false failure.
+
+*** Solution 4 Keep deterministic checks in the build and measure latency separately (Codex review)
+
+Use the same algorithms with a test-only counting policy for scaling
+checks. Retain the timing comparisons in a separate performance job with
+repeated samples. Avoid building a second copy of the entire library just
+to instrument numeric operations.
+
+* TRIAGE 41 A validator checks one document and cannot be used again
+  :PROPERTIES:
+  :CUSTOM_ID: issue-41
+  :END:
+
+** Description
+
+The constructor of =validator=
+([[file:src/lib/validation/validator.cpp::810][validator.cpp:810]])
+makes a new state for each document, and the class has no function that
+uses the state again.  For a small message the fixed cost is larger than
+the checks: the review measured 520 ns against 200 ns for each event, in
+one run on one machine.  The users that the validator is for (low
+latency, many small messages) pay this cost for each message.  (Review
+of the validation work, finding 6.)
+
+*Review — Design.* =validator.hpp:70= explicitly specifies one document
+per validator. The grammar is reusable. The quoted timings were not
+remeasured. Solution 1 correctly requires evidence before changing the
+API. Include retained memory, a large document followed by a small one, an
+interrupted parse and leakage of IDs or errors across documents in the
+decision.
+
+** Proposed Solutions
+
+*** Solution 1 Measure, then add =reset()=
+
+First measure the fixed cost for a document on more than one machine.
+If the measurement supports it, add =validator::reset()=, which starts a
+new document and keeps the buffers.  Write a test first that a
+validator after =reset()= gives the same errors as a new validator.
+
+* RESOLVED 42 =xb validate= does not follow =xs:import= and =xs:include=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-42
+  :END:
+
+** Description
+
+=xb validate= reads only the schema files that =--schema= names
+([[file:src/bin/xb_commands.cpp::1874][load_schema_set]]).  A schema that
+imports or includes another file gives "unresolved element reference"
+until the user gives each file with =--schema=.  The other subcommands
+behave the same way, but a user of a validation command expects that
+=schemaLocation= works.  (Review of the validation work, finding 7.)
+
+*Review — Fixed.* =xb_commands.cpp:1910= and =test/xsts/schema_loader.cpp=
+call =add_schema_documents=. Validation of a two-namespace sample
+succeeded with only the importing file supplied. Solution 1 addresses the
+validation path. Solution 2 remains useful for unresolved references but
+cannot load dependencies.
+
+** Proposed Solutions
+
+*** Solution 1 Load the documents that schemaLocation names (Accepted)
+
+Done: [[file:src/include/xb/schema_documents.hpp::1][xb::add_schema_documents]]
+reads the documents.  =xb validate= and the XSTS driver use it.
+
+Load each file that an =xs:include= or an =xs:import= names with a
+=schemaLocation= on disk, one time for each file, as the XSTS driver
+does ([[file:test/xsts/xb_processor.cpp::1][xb_processor.cpp]]).  A
+location that does not resolve is not an error (XSD 1.1 Part 1, 4.2.3).
+
+*** Solution 2 A better error message
+
+At the minimum, let the error name the namespace of the unresolved
+reference and tell the user to add the schema file with =--schema=.
+
+* RESOLVED 43 The columns in the error lines of =xb validate= start at 0
+  :PROPERTIES:
+  :CUSTOM_ID: issue-43
+  :END:
+
+** Description
+
+=format_error_line= writes =<document>:<line>:<column>= with the column
+that expat gives, which starts at 0
+([[file:src/lib/validation/document_check.cpp::122][document_check.cpp:122]]).
+Compilers and editors count columns from 1, so a jump to the position of
+an error goes one character to the left.  An error for an attribute has
+the position of its element, not the position of the attribute.  (Review
+of the validation work, finding 11.)
+
+*Review — Fixed.* =document_check.cpp:123= adds one at formatting time.
+Both the column property and the attribute location test in
+=validation_document_check_test.cpp:220-243= passed. Solution 1 and the
+documented element-location option of solution 2 are implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Write 1-based columns (Accepted)
+
+Done: =format_error_line= writes =error.column + 1=, and
+=validation_error::column= stays 0-based.
+
+Add 1 to the column in =format_error_line=, and say in
+=validation_error= that =column= stays 0-based, so that the library
+interface does not change.  Write a failing test of the line format
+first.
+
+*** Solution 2 The position of the attribute (Accepted)
+
+Done: =document_check.hpp= and the validation guide say that an error
+for an attribute has the position of its element, and a test checks it.
+
+Expat does not give the position of an attribute.  Find the attribute in
+the text of the start tag, or record in the documentation that an
+attribute error has the position of its element.
+
+* TRIAGE 44 The limit on the state of a content model is a constant
+  :PROPERTIES:
+  :CUSTOM_ID: issue-44
+  :END:
+
+** Description
+
+Three limits protect the validator against a hostile document: the error
+limit (100), the nesting limit of =expat_reader= (10 000) and the limit
+on the state of a content model
+([[file:src/lib/validation/grammar_model.hpp::102][state_size_limit]]).
+The caller can change the first two, but not the third.  A schema with a
+large model that is not hostile cannot raise it.  (Review of the
+validation work, finding 12.)
+
+*Review — Design.* =grammar_model.hpp:102= fixes the floor at 4096 and
+factor at 16. =grammar_options= exposes neither. Solution 1 works if the
+values are part of the compiled grammar and preserve saturation. Define or
+reject a zero factor before division. Test defaults and small synthetic
+limits. No workload requiring a higher limit was established.
+
+** Proposed Solutions
+
+*** Solution 1 An option of grammar_options (Accepted)
+
+Add the factor and the floor of =state_size_limit= to =grammar_options=,
+with the present values as the defaults.  Write a test first that a
+larger limit accepts a model that the default limit refuses.
+
+* TRIAGE 45 The paths in validation errors are long for schemas with long namespaces
+  :PROPERTIES:
+  :CUSTOM_ID: issue-45
+  :END:
+
+** Description
+
+The path of an error writes each step as ={uri}local=, for example
+=/{urn:a}root/{urn:b}item[2]/{urn:b}qty[1]=.  The path is exact, but
+for a schema such as UBL each step repeats a URI of about 60
+characters, so the path is hard to read.  (Review of the validation
+work, finding 13; the review calls this a matter of taste.)
+
+*Review — Design.* =path_builder.hpp= still prints expanded names and
+truncates deep paths. Repeated long URIs remain a readability issue.
+Solution 1 becomes ambiguous after prefix rebinding. Prefer solution 2 as
+an opt-in CLI rendering, assigning keys per report and preserving library
+paths and default machine-readable output.
+
+** Proposed Solutions
+
+*** Solution 1 Prefixes of the document
+
+Write each step with the prefix that the document uses for its
+namespace, and keep the ={uri}local= form for a name without a prefix in
+scope.
+
+*** Solution 2 A table of namespaces
+
+Write each step with a short key (=ns1:qty=), and add a table of the
+keys to the error, or to the end of the report of =xb validate=.
+
+* RESOLVED 46 The generated reader of an element with an enumeration type does not link
+:PROPERTIES:
+:CUSTOM_ID: issue-46
+:END:
+** Description
+For an element of a simple type, [[file:src/lib/codegen.cpp::emit_read_element(const read_element_info& info][emit_read_element]] generates
+=xb::read_simple<T>(reader)=.  [[file:src/include/xb/xml_io.hpp::read_simple(xml_reader& reader)][read_simple]] calls =xb::parse<T>=, and the
+library defines =xb::parse<T>= only for the built-in types.  Thus the
+link of a generated reader fails for an element with an enumeration
+type: "undefined reference to xb::parse<e::phase_type>".  A union type
+or a list type in element text probably fails in the same way.  An
+attribute links, because the generator reads it with [[file:src/lib/codegen.cpp::parse_expr(const std::string& text_expr][parse_expr]], which
+calls the generated =<type>_from_string=.
+
+egtk found the problem (issue 6 of ../egtk/ISSUES.org).  egtk uses
+attributes in place of elements to prevent it.
+
+*Review — Fixed.* The selected enumeration, choice, alternative and union
+compile-and-run tests passed. =read_simple_expr= now selects the generated
+parser. Solution 1 fixes the enumeration path. The separate group writer
+and typed list failures remain in issues 48 and 47.
+
+** Proposed Solutions
+*** Solution 1 Parse the text of an element with parse_expr (Accepted)
+The generated reader reads the text with =xb::read_text= and parses
+it with the expression that parse_expr gives, as for an attribute.
+
+Done: [[file:src/lib/codegen.cpp::read_simple_expr(const qname& type_name][read_simple_expr]] gives the read expression of each simple
+element, also in a choice and in a type alternative, and
+[[file:src/lib/codegen.cpp::read_text_value_expr(const qname& type_name][read_text_value_expr]] gives it for simple content.  The writer of a
+simple type alternative now writes the text with format_expr: before,
+it did not compile for an enumeration, and for a built-in type it
+wrote the element two times, one in the other.
+
+* PLANNED 47 The generated code of an element with a list type does not compile
+:PROPERTIES:
+:CUSTOM_ID: issue-47
+:PLAN-REF: [[file:PLAN.org::#feature-generate-item-conversions-for-xsd-lists-in-elements-attributes-and-unions][Generate item conversions for XSD lists in elements, attributes and unions]]
+:END:
+** Description
+For an element with a list type, for example =<xs:list itemType="xs:int"/>=,
+the generated writer calls =xb::format(value.l)= with a
+=std::vector<int32_t>=.  The library has =xb::format= only for
+=std::vector<std::string>= and =std::vector<std::byte>=, so the
+compiler stops with "no matching function for call to 'format'".  The
+generated reader calls =xb::read_simple<std::vector<int32_t>>=, and the
+library has =xb::parse= only for =std::vector<std::string>=.  For an
+attribute with a list type, [[file:src/lib/codegen.cpp::format_expr(const std::string& value_expr][format_expr]] writes an empty text (a TODO).
+
+The XSTS run of the generated code (test/xsts/, label xsts-codegen)
+measures the effect: in the NIST part, 1173 schema tests of list types
+give invalid (their generated code does not compile), and 5740 of their
+instance tests are not checked.
+
+*Review — Open.* A generated element of list-of-int type failed syntax
+checking at the call to format. =codegen.cpp:2150= also still emits empty
+list text for attributes. This confirms the defect independently of the
+historical XSTS totals.
+
+** Proposed Solutions
+
+*** Solution 1 Generate item conversions for all list positions (Codex review) (Accepted)
+
+Split on XML whitespace and invoke the resolved item parser for each
+token. Format each item through its own formatter and join with one space.
+Reuse this logic for attributes, elements and union members. Test an empty
+list, multiple integers, an enumeration and a malformed token.
+
+* PLANNED 48 The generated writer drops an element of a group in a choice
+:PROPERTIES:
+:CUSTOM_ID: issue-48
+:PLAN-REF: [[file:PLAN.org::#feature-preserve-elements-from-referenced-groups-in-choices][Preserve elements from referenced groups in choices]]
+:END:
+** Description
+For =<xs:choice><xs:group ref="G"/><xs:element name="f" .../></xs:choice>=,
+where the group G is a choice with the element h, the generated reader
+reads h into the variant of the choice.  The generated writer has a
+branch only for f, so it writes nothing when the variant holds the
+value of h.  A round trip loses the element.  The type of h has no
+effect: it occurs for =xs:string= and for an enumeration.  The test
+"an enumeration element in a choice" in
+[[file:test/feature/codegen_compile_test.cpp::an enumeration element in a choice][codegen_compile_test.cpp]] checks only the reader for this reason.
+
+*Review — Open.* With group G containing h and the other choice branch f,
+the generated writer had a start tag only for f. The test at
+=codegen_compile_test.cpp:2205= checks h on read only.
+
+** Proposed Solutions
+
+*** Solution 1 Expand group alternatives once (Codex review) (Accepted)
+
+Resolve references into the same ordered alternatives used for the
+variant, reader and writer. Keep the element identity from issue 17.
+Extend the existing h case through write and reread and check the emitted
+element name independently.
+
+* PLANNED 49 The generator tests check the text and the compilation of the generated code, not its behavior
+:PROPERTIES:
+:CUSTOM_ID: issue-49
+:PLAN-REF: [[file:PLAN.org::#feature-run-generated-readers-and-writers-in-each-output-mode][Run generated readers and writers in each output mode]]
+:END:
+** Description
+The tests of the code generator do not show that the generated code
+works.
+- The test cases of [[file:test/unit/codegen_test.cpp][codegen_test.cpp]] check the text of the generated
+  code, for example that a read function holds =xb::read_simple<=.  Such
+  a test passes for code that does not link or that gives a wrong
+  value.
+- [[file:test/feature/codegen_compile_test.cpp::compile_generated_files(const std::vector<cpp_file>& files,][compile_generated_files]] compiles the generated headers with
+  =int main() { return 0; }=.  Nothing calls the generated read and
+  write functions, so the compiler does not emit them and the linker
+  does not resolve their calls.  22 checks used it before issue 46
+  was fixed.  "generate from enumeration compiles" passed while no
+  reader of an enumeration element could link.
+- The full-schema checks [[file:test/integration/fixml/fixml_test.cpp::TEST_CASE("FIXML generated code compiles"][FIXML]], [[file:test/integration/ubl/ubl_test.cpp::TEST_CASE("UBL generated code compiles"][UBL]] and [[file:test/integration/docbook/docbook_test.cpp::TEST_CASE("DocBook generated code compiles"][DocBook]] use the same
+  helper.  Thus the generated code of the large schemas is compiled,
+  but it is not linked and not run.  Each of these test files has one
+  round trip of one small document.
+
+These tests were a recommendation of Claude Code, and the
+recommendation was wrong.  A test of generated code must run the code.
+
+*Review — Partial.* The empty main remains at
+=codegen_compile_test.cpp:67=. Seven selected feature tests now compile
+and exercise cases including enumeration and binding round trips or
+compile the flattened representation. Text and compile checks still leave
+behavior gaps.
+
+** Proposed Solutions
+
+*** Solution 1 Test a real consumer in each output mode (Codex review) (Accepted)
+
+Keep fast text tests for spelling and diagnostics. Generate a consumer
+that calls each representative reader and writer and checks values.
+Compile source and consumer separately in split mode. Include a
+no-target-namespace fixture to catch the linkage failure in
+CodexReview.org.
+
+* PLANNED 50 The round trip of the generated code is not a property over schemas and values
+:PROPERTIES:
+:CUSTOM_ID: issue-50
+:PLAN-REF: [[file:PLAN.org::#feature-test-xml-round-trips-across-generated-schemas-and-values][Test XML round trips across generated schemas and values]]
+:END:
+** Description
+The main law of the code generator is read(write(v)) == v, for each
+schema and each value v of a generated type.  No property test states
+this law.  The round-trip tests in
+[[file:test/feature/codegen_compile_test.cpp][codegen_compile_test.cpp]] use fixed schemas and fixed documents.  The
+property of repeated groups generates documents, but only for fixed
+schemas.
+
+A property that generates schemas from the features in
+[[file:REQUIREMENTS.org::#req-simple-value-places][the simple values in each place]] and values for them would have found
+issues 46, 47 and 48, and the double element of the type alternative
+writer, at the same time.
+
+*Review — Open.* The repeated-group property at
+=codegen_compile_test.cpp:1639= varies documents for fixed schemas. I
+found no general schema-and-value round-trip property. Ambiguous content
+models can admit several equivalent representations.
+
+** Proposed Solutions
+
+*** Solution 1 Generate a schema and valid values together (Codex review) (Accepted)
+
+Generate a small supported schema, its expected shape and valid witnesses.
+Compile once per schema and run several values. Compare representable
+values directly and compare normalized events for ambiguous groups. Shrink
+schema and witnesses together and keep failing seeds. Share generators
+with issue 81.
+
+* PLANNED 51 The generator writes wrong code for a feature that it does not support
+:PROPERTIES:
+:CUSTOM_ID: issue-51
+:PLAN-REF: [[file:PLAN.org::#feature-check-conversion-support-before-writing-generated-files][Check conversion support before writing generated files]]
+:END:
+** Description
+For a feature that it does not support, the generator writes code that
+gives a wrong result, and it reports no error.  For a list type,
+[[file:src/lib/codegen.cpp::return "std::string{} /* TODO: list serialization */";][format_expr]] writes =std::string{} /* TODO: list serialization */=, and
+the union formatter writes =std::string{} /* TODO: list format */= for a
+list member.  The generated writer then writes an empty text, and the
+data is lost.  [[file:src/lib/codegen.cpp][codegen.cpp]] has 4 TODO lines of this kind.  Version
+0.18.0 contains them.
+
+A value of type =xs:QName= has the same kind of problem: format_expr
+and the union formatter write only =local_name()=.  A QName in a
+namespace thus loses its namespace when the generated writer writes it.
+
+A generator must refuse a feature that it cannot generate correctly:
+=xb generate= must stop with an error that names the feature and the
+schema component.
+
+*Review — Open.* =codegen.cpp:1391,2150= still emits empty strings for
+list cases. QName namespace loss is separate from the compilation error in
+issue 72. The proposed explicit refusal is viable. Reject only affected
+uses and identify the component and unsupported operation.
+
+** Proposed Solutions
+
+*** Solution 1 Check conversion support before writing files (Codex review) (Accepted)
+
+Resolve required read, write and validation operations for each used type
+and position before emission. Collect missing operations as diagnostics
+and stop before publishing partial output. Cover lists,
+namespace-sensitive values and unsupported assertions that currently
+suppress independent checks.
+
+* PLANNED 52 The generated header depends on the order of the schema files on the command line
+:PROPERTIES:
+:CUSTOM_ID: issue-52
+:PLAN-REF: [[file:PLAN.org::#feature-order-generated-declarations-across-schema-documents][Order generated declarations across schema documents]]
+:END:
+** Description
+=xb generate --header-only a.xsd b.xsd= writes the code of each schema
+document in the order of the arguments.  When a.xsd uses a type that
+b.xsd declares (one target namespace for both files), the reader in
+the header calls the parse function of that type before the header
+declares it.  The compiler stops with "use of undeclared identifier
+'parse_first'".  The order b.xsd a.xsd compiles and reads the document
+correctly.  XSD does not give a meaning to the order of the schema
+documents, so the generated code must not depend on it.
+
+Found when the output of the generator was compared with the output of
+commit b56826e for all FIXML schema files in alphabetical order: both
+versions give 912 errors for that order.
+
+*Review — Open.* In header-only mode a consumer of union First before its
+definition failed on undeclared =parse_first=. Reversing the two input
+documents compiled.
+
+** Proposed Solutions
+
+*** Solution 1 Order declarations after combining schema documents (Codex review) (Accepted)
+
+Plan types and functions for the entire output namespace. Emit necessary
+declarations before any body uses them and order complete-type
+dependencies separately. Compile and run both input orders and include a
+recursive case. Sorting filenames alone cannot guarantee dependency order.
+
+* PLANNED 53 A build does not generate the code again when the generator changes
+:PROPERTIES:
+:CUSTOM_ID: issue-53
+:PLAN-REF: [[file:PLAN.org::#feature-track-the-generator-executable-in-cmake-generation-rules][Track the generator executable in CMake generation rules]]
+:END:
+** Description
+The custom command of [[file:test/integration/xsd/CMakeLists.txt::add_custom_command(][test/integration/xsd/CMakeLists.txt]] and the
+rules of [[file:cmake/xbGenerateCpp.cmake::Build-order dependency: ensure the generator binary is built][xbGenerateCpp.cmake]] depend on the schema files only.  The
+comment in xbGenerateCpp.cmake says that a change of the generator
+binary must not start the rule again.  Thus an incremental build keeps
+generated code from an old generator.
+
+In build-clang-20 the generated header of xsd_translate_test was from
+2026-11-27.  The generator of commit fb25439 changed the content of
+xs:schema_type (choice_2 became the repetition vector group_), and the
+test did not compile against it.  The incremental build hid this until
+a fresh build directory showed it on 2026-11-30.
+
+*Review — Open.* =xbGenerateCpp.cmake:219,320,367,403= and
+=test/integration/xsd/CMakeLists.txt:52= omit the executable from file
+dependencies. Target ordering alone does not invalidate a completed stamp.
+I did not modify the existing build to replay the old failure.
+
+** Proposed Solutions
+
+*** Solution 1 Depend on the executable that produced each output (Codex review) (Accepted)
+
+Add the configuration-specific generator executable as a file dependency
+to every generation rule, including BES conversion. Keep copy-if-different
+and per-configuration stamps. In a scratch build verify that replacing the
+generator reruns the rule once and an unchanged rebuild does nothing.
+
+* RESOLVED 54 The binding of a simple global element needs a header that the generated header does not include
+:PROPERTIES:
+:CUSTOM_ID: issue-54
+:END:
+** Description
+For a schema with only =<xs:element name="n" type="xs:int"/>=,
+=xb generate --header-only= writes an empty header: no =#include= and no
+function.  [[file:src/include/xb/codegen.hpp::struct element_binding][element_binding]] of that element has the read
+expression =xb::read_simple<int32_t>(reader)=, which needs
+<xb/xml_io.hpp>.  The header law of element_binding says that the names
+are complete after the program includes =header=, so the law is false
+for this case.  The XSTS processor of the generated code includes the
+header in its main.cpp as a workaround.
+
+*Review — Fixed.* =codegen.cpp:1631-1644,1724= now includes xml_io for
+bound elements. The single simple global element test at
+=codegen_compile_test.cpp:2451= compiled and ran. Header tests also cover
+multiple output modes. The XSTS program no longer includes xml_io
+directly.
+
+* PLANNED 55 RELAX NG simplification does not make the top-level element a grammar
+:PROPERTIES:
+:CUSTOM_ID: issue-55
+:PLAN-REF: [[file:PLAN.org::#feature-normalize-relax-ng-grammars-before-translation][Normalize RELAX NG grammars before translation]]
+:END:
+** Description
+RELAX NG section 4.18: "the schema is transformed so that its top-level
+element is grammar and so that it has no other grammar elements".  For
+a schema whose root is not =grammar= (for example =<element name="foo">=),
+rng_simplify does not wrap it, and rng_translate stops with
+"rng_translate: expected a grammar pattern (run simplification first)".
+=xb validate= fails in the same way.  In the RELAX NG test suite
+(test/relaxng/, option xb_BUILD_RELAX_NG_SUITE), 145 of the 172 correct
+schemas do not load, all with this message.
+
+*Review — Open.* A bare XML-syntax element returned 3 with the grammar
+diagnostic. =rng_translator.cpp:396= still requires a grammar. The current
+XML-syntax suite reports 20 correct schemas loaded and 152 unchecked. The
+historical 145 is not a current failure count.
+
+** Proposed Solutions
+
+*** Solution 1 Normalize all starts before translation (Codex review) (Accepted)
+
+Wrap a non-grammar root in a grammar with an explicit start. Resolve
+nested grammar scopes and parent references before flattening. Preserve
+source locations. Test the same root as a bare element, inline start and
+named reference alongside issue 24.
+
+* PLANNED 56 A RELAX NG start pattern that holds an element does not declare it
+:PROPERTIES:
+:CUSTOM_ID: issue-56
+:PLAN-REF: [[file:PLAN.org::#task-verify-equivalent-inline-and-referenced-relax-ng-start-patterns][Verify equivalent inline and referenced RELAX NG start patterns]]
+:END:
+** Description
+For a grammar whose =start= holds an =element= pattern directly, the
+validator gives "The element is not declared" for a valid document.
+The same schema with =start= → =ref= → =define= → =element= works.
+Found by the RELAX NG test suite (test/relaxng/).
+
+*Review — Open.* The direct inline start failed exactly as in issue 24.
+This is the same root-selection defect. Use the solution there and retain
+the direct versus referenced start pair as a regression test.
+
+** Proposed Solutions
+
+*** Solution 1 Use the shared root selection and test equivalent start patterns (Accepted)
+
+In =translate_grammar=, use the [[#issue-24][issue 24]] traversal of =g.start= for both
+inline elements and references. Send each reachable root through the
+same element translation code so its name, namespace and content model
+survive. Both examples already have a grammar, so the [[#issue-55][issue 55]] wrapper
+for bare patterns cannot fix this case alone.
+
+Add a paired XML-syntax regression test. Define a =list= containing one
+required =n= with text, first inline in =start= and then through a named
+definition. Verify that both forms accept =<list><n>abc</n></list>=,
+reject =<n>abc</n>= as an undeclared root and reject =<list/>= for
+missing =n=. Check the reason for the last rejection because an
+undeclared =list= also returns exit 5.
+
+* PLANNED 57 RELAX NG externalRef and include do not read the referenced schema
+:PROPERTIES:
+:CUSTOM_ID: issue-57
+:PLAN-REF: [[file:PLAN.org::#feature-resolve-relax-ng-external-references-and-includes][Resolve RELAX NG external references and includes]]
+:END:
+** Description
+RELAX NG sections 4.6 (externalRef) and 4.7 (include) replace the
+element with the referenced schema.  The resolver of rng_simplify is a
+stub, so a schema with externalRef or include does not load.  The test
+cases of the RELAX NG test suite (test/relaxng/) that use resources
+fail for this reason.
+
+*Review — Open.* =rng_simplify.cpp:243= discards resolver content.
+=test/relaxng/xb_processor.cpp:116= skips resource-dependent schemas
+before compilation. Both paths need changes.
+
+** Proposed Solutions
+
+*** Solution 1 Supply a base-aware resource resolver (Codex review) (Accepted)
+
+Pass a resolver and base URI through parsing and simplification. Expand
+externalRef as a pattern and apply include overrides in grammar scope.
+Track active references for cycles. Use an in-memory fixture map for the
+suite and keep ambient network and file access disabled.
+
+* PLANNED 58 Incorrect RELAX NG schemas load without an error
+:PROPERTIES:
+:CUSTOM_ID: issue-58
+:PLAN-REF: [[file:PLAN.org::#feature-reject-invalid-relax-ng-schemas-at-the-appropriate-processing-phase][Reject invalid RELAX NG schemas at the appropriate processing phase]]
+:END:
+** Description
+The RELAX NG test suite (test/relaxng/) has 213 incorrect schemas that a
+processor must refuse.  xb refuses 124 and loads 89.  Sections 4.16
+(constraints of simplification) and 7 (restrictions) define the errors
+that xb does not find.  The expectations file lists each case; the
+entries are not yet sorted by the rule that they break.
+
+*Review — Open.* The XML-syntax suite now reports 17 incorrect schemas
+refused, 83 accepted and 113 unchecked. Only the 83 are demonstrated false
+acceptances. The previous split of 124 and 89 is obsolete.
+
+** Proposed Solutions
+
+*** Solution 1 Classify errors by the phase that can decide them (Codex review) (Accepted)
+
+Reduce accepted invalid cases by rule. Check local syntax before
+simplification and structural restrictions after reference resolution.
+Pair each negative with a valid near-neighbor. Keep unsupported and
+unreadable schemas separate from successful rejection.
+
+* PLANNED 59 dtd_parser cannot read many DTDs of the XML Conformance Test Suite
+:PROPERTIES:
+:CUSTOM_ID: issue-59
+:PLAN-REF: [[file:PLAN.org::#feature-report-dtd-load-failures-and-isolate-their-causes][Report DTD load failures and isolate their causes]]
+:END:
+** Description
+The XML Conformance Test Suite run (test/xmlconf/, option
+xb_BUILD_XML_CONFORMANCE) gives "xb cannot read the DTD" for 100 valid or
+invalid documents: unexpected character (36), expected content spec (27),
+unexpected token, mostly parameter entity references (25), expected
+name (12).  4 more give "schema_set: duplicate type".  XML 1.0 sections
+3.2 to 3.4 and 4.4 define these declarations.  The expectations files in
+test/xmlconf/expectations/ list each case.
+
+*Review — Open.* I counted 74 reported DTD read failures across the six
+XML runs, including 27 content-spec errors.
+=test/xmlconf/runner.cpp:101-126= falls back to well-formedness when
+validity is unchecked. A successful fallback can hide a DTD failure. The
+old 100 plus four is not directly comparable.
+
+** Proposed Solutions
+
+*** Solution 1 Record both outcomes and reduce each parser failure (Codex review) (Accepted)
+
+Retain the original DTD-load result alongside the fallback verdict. Group
+failures by parser production and isolate parameter-entity processing from
+declaration parsing. Test duplicate type names at the translation stage
+separately from syntax errors.
+
+* PLANNED 60 The validator accepts documents that break a DTD validity constraint
+:PROPERTIES:
+:CUSTOM_ID: issue-60
+:PLAN-REF: [[file:PLAN.org::#feature-enforce-dtd-validity-constraints][Enforce DTD validity constraints]]
+:END:
+** Description
+In the XML Conformance Test Suite run (test/xmlconf/), 63 documents of
+type invalid get the verdict valid from xb::validation (eduni 17, ibm 3,
+sun 29, others).  The validity constraints ([VC: ...] in XML 1.0) that
+they break are not checked.
+
+*Review — Open.* The expectations contain 52 rows explicitly labeled as
+broken validity constraints and 12 more untriaged acceptances. The six
+runs reported 64 acceptances across all refusal categories. That does not
+establish 64 missing validity checks or reproduce the historical count of
+63.
+
+** Proposed Solutions
+
+*** Solution 1 Map false acceptances to individual validity constraints (Codex review) (Accepted)
+
+Separate invalid tests from namespace and well-formedness cases first. For
+each missing rule add a minimal invalid document and a valid control.
+Check declaration rules during DTD compilation and document-wide
+constraints at end of input. Keep DTD-only rules out of the generic XSD
+path.
+
+* PLANNED 61 The validator refuses valid documents of the XML Conformance Test Suite
+:PROPERTIES:
+:CUSTOM_ID: issue-61
+:PLAN-REF: [[file:PLAN.org::#feature-preserve-valid-dtd-content-models-and-attributes][Preserve valid DTD content models and attributes]]
+:END:
+** Description
+In the XML Conformance Test Suite run (test/xmlconf/), 46 documents of
+type valid get errors from xb::validation: unexpected element (27), text
+that is not allowed (10), incomplete content (8), wrong fixed value (1).
+Also, for 15 valid documents the validator reports =xml:lang= or
+=xml:space= as not declared.
+
+*Review — Open.* The runs still show unexpected children, incomplete
+content and undeclared XML attributes. Expectations label 27 unexpected
+elements, 10 text errors, eight incomplete models and 15 XML attribute
+errors. The driver passes through DTD translation, so the validator alone
+is not established as the cause.
+
+** Proposed Solutions
+
+*** Solution 1 Check the intermediate declarations before changing validation (Codex review) (Accepted)
+
+Reduce examples by error category and assert the parsed DTD and translated
+content model independently. Preserve mixed content and map declared XML
+attributes consistently. Compare each valid fixture with a minimally
+changed invalid one to prevent overly permissive fixes.
+
+* PLANNED 62 expat refuses the name characters of XML 1.0 fifth edition
+:PROPERTIES:
+:CUSTOM_ID: issue-62
+:PLAN-REF: [[file:PLAN.org::#feature-check-xml-fifth-edition-name-characters][Check XML fifth edition name characters]]
+:END:
+** Description
+XML 1.0 fifth edition (section 2.3, productions [4] and [4a]) permits
+more name characters than earlier editions.  For 302 valid documents of
+the eduni part of the XML Conformance Test Suite (ibm-valid-P85 to P89,
+invalid-sa-140 and 141), expat_reader gives "invalid token".  xb names
+XML 1.0 fifth edition as its reference (specs.manifest).
+
+*Review — Open.* The eduni baseline identifies 302 name-character cases
+and the run reports matching invalid-token groups of 300 and two. These
+fail at XML reading, before validation. The result applies to the tested
+Expat build.
+
+** Proposed Solutions
+
+*** Solution 1 Test parser capability before selecting an implementation (Codex review) (Accepted)
+
+Pin representative newly legal name characters and nearby illegal
+controls. Run the reader cases against candidate dependency versions or a
+compatible alternate backend. Record unsupported coverage until a backend
+passes both sets. Avoid rewriting input names, which would change identity
+and diagnostics.
+
+* PLANNED 63 xb reads no external entity, which a validating processor must read
+:PROPERTIES:
+:CUSTOM_ID: issue-63
+:PLAN-REF: [[file:PLAN.org::#feature-restrict-external-entity-resolution-to-suite-fixtures][Restrict external entity resolution to suite fixtures]]
+:END:
+** Description
+XML 1.0 section 5.1: a validating processor must read the external
+subset and the external parameter and general entities.  xb refuses
+them by default (a security choice against external entity attacks,
+see SECURITY.md); expat_reader has the opt-in option
+allow_external_entities for a trusted document, but =xb validate= and the
+driver of the suite do not use it.  Thus 22 tests of the XML Conformance
+Test Suite fail with "xb reads no external general entity", and
+documents with external parameter entities are not checked.  Also, 79
+not-wf tests use external entities, so their pass can come from this
+refusal and not from the error that the test is about.
+
+*Review — Partial.* The suite runner already reads and merges the external
+subset at =test/xmlconf/runner.cpp:38,81=. The reader still lacks an
+entity loader. Setting =allow_external_entities= only omits the refusal
+handler at =expat_reader.cpp:232=. The runs reported 22 external-reference
+processing errors. The older 79-test attribution was not verified.
+
+** Proposed Solutions
+
+*** Solution 1 Resolve only explicitly supplied suite resources (Codex review) (Accepted)
+
+Keep the default refusal. Give the suite an opt-in resolver restricted to
+a fixture manifest with bounded expansion and cycle detection. Distinguish
+policy refusal from a syntax error in verdicts and test that an
+unavailable resource cannot count as the expected parsing failure.
+
+* PLANNED 64 The default type map has no C++ type for gYear, gYearMonth, gMonth, gMonthDay and gDay
+:PROPERTIES:
+:CUSTOM_ID: issue-64
+:PLAN-REF: [[file:PLAN.org::#task-check-all-five-gregorian-types-in-scalars-and-unions][Check all five Gregorian types in scalars and unions]]
+:END:
+** Description
+XSD 1.1 Part 2 section 3.3 defines the built-in datatypes gYearMonth,
+gYear, gMonthDay, gDay and gMonth.  [[file:src/lib/type_map.cpp][type_map.cpp]] maps none of them, so the
+generator uses a name from the type name (=g_month_day=) that no header
+declares, and the generated code does not compile.  In the XSTS run of
+the generated code (test/xsts/, label xsts-codegen), the NIST atomic
+tests of these types give 1234 instance tests that are not checked
+(gMonth 273, gDay 253, gYear 246, gYearMonth 231, gMonthDay 231), and the
+union tests with these members fail in the same way.
+
+*Review — Open.* This is the Gregorian subset of issue 38. None of the
+five names has a default mapping. An xs:gYear field generated an
+undeclared =g_year= and failed compilation. Use issue 38's diagnostic
+until each representation preserves the components and optional timezone.
+Exercise all five as scalars and union members.
+
+** Proposed Solutions
+
+*** Solution 1 Apply the built-in type policy to all five Gregorian types (Accepted)
+
+Use the diagnostic from issue 38 for each unsupported type until its
+mapping preserves the calendar components and optional timezone.
+Test all five types as scalar values and as union members.
+
+* PLANNED 65 A range facet of date, time, dateTime or duration generates code that does not compile
+:PROPERTIES:
+:CUSTOM_ID: issue-65
+:PLAN-REF: [[file:PLAN.org::#feature-share-temporal-range-comparisons-with-generated-code][Share temporal range comparisons with generated code]]
+:END:
+** Description
+For =<xs:maxInclusive value="1985-01-05"/>= on xs:date, the generator
+writes =value <= xb::parse<xb::date>("1985-01-05")=, and xb::date defines
+no =<==; the same holds for xb::time, xb::date_time and xb::duration.
+XSD 1.1 Part 2 defines a partial order for these types (a value without
+a time zone and a duration with months and days are not comparable with
+all values), so the check must follow that order and not a total =<=.
+In the XSTS run of the generated code, the NIST atomic tests of time,
+duration, dateTime and date give 704 instance tests that are not
+checked (176 each).
+
+*Review — Open.* The generated date upper bound failed compilation on the
+less-than-or-equal operator. The generator emits ordinary comparisons at
+=codegen.cpp:4140= while =validation/simple_type_value.cpp= already models
+partial order. Only the date case was compiled in this review.
+
+** Proposed Solutions
+
+*** Solution 1 Share partial comparisons with the runtime (Codex review) (Accepted)
+
+Extract the temporal comparison routines into a runtime component usable
+without linking the validator. Generate explicit checks for allowed
+ordering results. Unordered must fail an ordered range check. Compare
+equal instants across offsets, missing zones and month-versus-day
+durations in both validation paths.
+
+* PLANNED 66 The round trip of the generated code cannot find content that the reader drops
+:PROPERTIES:
+:CUSTOM_ID: issue-66
+:PLAN-REF: [[file:PLAN.org::#feature-detect-content-lost-by-generated-readers][Detect content lost by generated readers]]
+:END:
+** Description
+The XSTS run of the generated code (test/xsts/codegen_processor.*)
+compares read(write(read(d))) with read(d) and validates the written
+document.  A reader that drops optional content (an optional attribute,
+wildcard content, xsi:nil, xsi:type) gives two equal values and a valid
+document, so the test passes.  XSD 1.1 Part 1 sections 2.7.1 and 2.7.2
+give xsi:type and xsi:nil a meaning that the data must keep.  The run
+must also compare the written document with the input (for example
+their canonical forms, with the values in canonical form).
+
+*Review — Open.* =test/xsts/program_source.cpp:26-40= compares a reread
+with the first parsed value. =codegen_processor.cpp:152= validates the
+output. Neither observes information lost before the first comparison.
+Canonical XML alone cannot account for schema defaults or equivalent typed
+spellings.
+
+** Proposed Solutions
+
+*** Solution 1 Compare independently observed document content (Codex review) (Accepted)
+
+Record expanded names, ordered children, attribute presence, nil and
+dynamic type from the input and output readers independently of generated
+bindings. Normalize only documented schema equivalences. Begin with absent
+versus empty attributes and nil versus an empty value. Report the first
+differing path.
+
+* PLANNED 67 The XML conformance run does not compare the output of valid documents
+:PROPERTIES:
+:CUSTOM_ID: issue-67
+:PLAN-REF: [[file:PLAN.org::#feature-compare-xml-output-with-catalog-references][Compare XML output with catalog references]]
+:END:
+** Description
+About 331 selected valid tests of the XML Conformance Test Suite give a
+canonical output file (attributes OUTPUT and OUTPUT3).  The catalog
+reader of test/xmlconf/ does not read them, so no test shows that xb
+gives the application the correct data: XML 1.0 section 2.11 (line
+breaks), section 3.3.3 (normalization of attribute values) and section
+5.1 (default attribute values, replacement text of internal entities).
+
+*Review — Open.* =test/xmlconf/catalog.cpp= does not consume OUTPUT or
+OUTPUT3 and the runner checks verdicts only. The historical estimate of
+331 eligible files was not recounted.
+
+** Proposed Solutions
+
+*** Solution 1 Add a separate output verdict (Codex review) (Accepted)
+
+Resolve the applicable reference file relative to the catalog entry.
+Render the events according to the suite's output conventions and compare
+with the fixture. Report differences separately from validity and mark
+missing references unchecked. Start with normalized line endings, default
+attributes and replacement text.
+
+* PLANNED 68 Schematron support has no specification text, no catalog entry and no conformance run
+:PROPERTIES:
+:CUSTOM_ID: issue-68
+:PLAN-REF: [[file:PLAN.org::#feature-catalog-and-test-supported-schematron-constructs][Catalog and test supported Schematron constructs]]
+:END:
+** Description
+CLAUDE.md says that xb reads Schematron (an overlay) and generates
+validation assertions from it, and lists Schematron among the
+requirements.  ISO/IEC 19757-3 is not free to copy, so specs/ has no
+text, scripts/feature_catalog.py has no Schematron feature, and no
+conformance suite runs.  Nothing measures the claim.
+
+*Review — Open.* Schematron parsing and overlay code exist. I found no
+corresponding text in =specs/=, entry in the feature catalog or dedicated
+conformance run. The packaging and test gap is verifiable independently of
+any licensing claim.
+
+** Proposed Solutions
+
+*** Solution 1 Describe and test the supported subset (Codex review) (Accepted)
+
+Record a specification identifier and section references without copying
+the text. Catalog each supported construct and link it to independently
+authored fixtures that check both passing and failing assertions. Report
+unsupported expressions separately from evaluated assertions.
+
+* PLANNED 69 An element of type xs:anyType has no C++ type in the generated code
+:PROPERTIES:
+:CUSTOM_ID: issue-69
+:PLAN-REF: [[file:PLAN.org::#feature-read-and-write-complete-anytype-elements][Read and write complete anyType elements]]
+:END:
+** Description
+For an element without a type, or with =type="xs:anyType"=, the
+generated code uses the type name =any_type=, which no header declares.
+XSD 1.1 Part 1 section 3.3.2.1 gives such an element the type
+xs:anyType.  In the XSTS run of the generated code
+(test/xsts/expectations-codegen/), 2122 entries fail with "unknown type
+name 'any_type'" or "use of undeclared identifier 'any_type'".
+
+*Review — Open.* An explicit xs:anyType field generated an undeclared
+=any_type=. =xb::any_element= already supports names, attributes and
+ordered mixed children. It owns the outer element too, so a type-map entry
+alone would risk writing two tags.
+
+** Proposed Solutions
+
+*** Solution 1 Use a dedicated whole-element binding (Codex review) (Accepted)
+
+Route explicit and implicit anyType elements through a subtree reader and
+writer. Check the declared outer name and write it exactly once. Test
+empty, mixed and namespaced content, with a documented policy for
+namespace-sensitive values and dynamic types.
+
+* PLANNED 70 Generated code calls push_back on a member that is not a vector
+:PROPERTIES:
+:CUSTOM_ID: issue-70
+:PLAN-REF: [[file:PLAN.org::#feature-separate-choice-repetition-from-branch-repetition][Separate choice repetition from branch repetition]]
+:END:
+** Description
+In the XSTS run of the generated code, 158 entries fail with "no
+matching member function for call to 'push_back'" in the generated
+header, for example msMeta/Additional_w3c.xml#addB123 and
+msMeta/IdentityConstraint_w3c.xml#idI002.  The cause is not yet
+known.
+
+*Review — Partial.* I reproduced addB123 using
+=msData/additional/test79416.xsd=. The member is a vector. Its item is a
+variant holding a vector of products. The reader pushes one product
+directly. This is a type mismatch between two levels of repetition. The
+158 matching baseline rows need not all have that cause.
+
+** Proposed Solutions
+
+*** Solution 1 Derive storage and insertion from the same occurrence plan (Codex review) (Accepted)
+
+Track repetition of the choice separately from repetition within a branch.
+Build the selected branch collection before inserting its variant into the
+outer sequence. Test several consecutive products and a change of branch.
+Triage idI002 independently before applying the same repair.
+
+* PLANNED 71 Patterns with a Unicode block escape do not compile
+:PROPERTIES:
+:CUSTOM_ID: issue-71
+:PLAN-REF: [[file:PLAN.org::#feature-translate-unicode-block-escapes-from-versioned-ranges][Translate Unicode block escapes from versioned ranges]]
+:END:
+** Description
+XSD 1.1 Part 2 section G.4.2.3: "the set containing all characters
+defined in block B can be identified with the block escape \p{IsX}".
+The pattern translation of xb gives "invalid character class range" for
+\p{IsBasicLatin}, \p{IsPrivateUse}, \p{IsSpecials} and the other block
+names.  In the XSTS run of the generated code, 526 entries fail with
+"The pattern is not valid"; the validator run fails on the same
+schemas.
+
+*Review — Open.* A Basic Latin block pattern returned exit 3 with an
+invalid class range. There are 526 pattern-error entries in the
+generated-code expectations. That total includes unclassified errors and
+is not a count of distinct block defects.
+
+** Proposed Solutions
+
+*** Solution 1 Resolve blocks from versioned Unicode ranges (Codex review) (Accepted)
+
+Map supported block names to explicit ranges using a pinned data version.
+Handle complements and class context in the shared translator. Reject
+unsupported dialects explicitly. Test boundary code points, adjacent
+blocks and unknown names against the validator and generated code.
+
+* PLANNED 72 The generated writer of an xs:QName element does not compile
+:PROPERTIES:
+:CUSTOM_ID: issue-72
+:PLAN-REF: [[file:PLAN.org::#feature-bind-qname-values-before-closing-the-start-tag][Bind QName values before closing the start tag]]
+:END:
+** Description
+For an element of type xs:QName, the generated writer calls
+=xb::format= with an =xb::qname=, and the library has no such
+function.  In the XSTS run of the generated code, the NIST atomic QName
+tests give 96 such entries.  See also issue 51: the attribute writer
+writes only the local name.
+
+*Review — Open.* A QName element failed compilation on =xb::format(const
+xb::qname&)=. The attribute case in issue 51 also loses the namespace. A
+context-free formatter cannot choose a valid in-scope prefix.
+
+** Proposed Solutions
+
+*** Solution 1 Format qualified values while the start tag is open (Codex review) (Accepted)
+
+Have the writer find or declare a binding for the value namespace before
+emitting text or attributes. Handle empty namespaces and default-namespace
+conflicts explicitly. Test two prefixes for one URI, shadowing, and the
+same local name in different namespaces. Compare expanded values on
+reread.
+
+* PLANNED 73 A named type and an anonymous type with the same C++ name lose a read and a write function
+:PROPERTIES:
+:CUSTOM_ID: issue-73
+:PLAN-REF: [[file:PLAN.org::#feature-allocate-generated-names-by-schema-component-identity][Allocate generated names by schema component identity]]
+:END:
+** Description
+In msData/datatypes/Facets/IDREFS/IDREFS_enumeration001.xsd of the
+XSTS, the named complex type =fooType= and the anonymous type of the
+element =foo= both become =foo_type=; the generator renames the second
+one to =foo_type_2=.  The header has both structs, but only
+=read_foo_type_2= and =write_foo_type_2=: the read and write functions
+of =foo_type= are missing, so the reader of the element =test= does
+not compile.  The committed generator (b56826e) gives the same output.
+In the XSTS run of the generated code, 151 entries fail with "use of
+undeclared identifier 'read_..._type'; did you mean
+'read_..._type_2'?".
+
+*Review — Open.* The expected-failure test at =codegen_test.cpp:7609=
+reported both missing functions. Renaming the struct alone is
+insufficient. This is a C++ naming collision distinct from the
+schema-level collision in issue 31.
+
+** Proposed Solutions
+
+*** Solution 1 Allocate names once per component identity (Codex review) (Accepted)
+
+Assign a unique C++ name to every schema component before creating
+declarations. Derive reader, writer and binding names from that allocation
+and deduplicate by component identity. Compile a consumer of both types in
+both declaration orders.
+
+* PLANNED 74 A union alias in another namespace names a parse function that does not exist
+:PROPERTIES:
+:CUSTOM_ID: issue-74
+:PLAN-REF: [[file:PLAN.org::#feature-track-union-ownership-across-namespaces][Track union ownership across namespaces]]
+:END:
+** Description
+When a schema in a second namespace has a simple type with the same
+union member list as a union of a first schema, the generated header of
+the second schema has =using count = num;= but does not declare =num=
+in its namespace, and the read code calls =b::parse_num=, which does not
+exist.  The cause: =qualify_call("parse_" + union_name, type_name)=
+uses the namespace of the alias type, not the namespace of the union.
+The test with the tag =[!shouldfail]= in test/unit/codegen_test.cpp
+(about line 7453) shows the defect.
+
+A second cause: for a union with a member type of another namespace
+(=a:Color= and =xs:string=), =generate= makes different union keys in
+the two namespaces (=color= in =a=, =a::color= in =b=) and declares two
+unions, but =element_bindings= makes one key and names the first union.
+The read code of the element then calls =b::parse_mix=, which does not
+exist.  A second =[!shouldfail]= test in test/unit/codegen_test.cpp
+shows this case.
+
+*Review — Open.* Both expected-failure tests at
+=codegen_test.cpp:7454,7645= failed as described. I observed
+=b::parse_num= and =b::parse_mix= and two variant declarations in the
+second test.
+
+** Proposed Solutions
+
+*** Solution 1 Keep ownership in a shared union registry (Codex review) (Accepted)
+
+Key representations by ordered, fully resolved member identities
+independent of the current rendering namespace. Store the defining
+namespace, header and callable names. Render qualified references from
+that record in both APIs. Keep separate lexical parsers when two schema
+types share storage but have different constraints.
+
+* PLANNED 75 Two union types with the same member list redefine format
+:PROPERTIES:
+:CUSTOM_ID: issue-75
+:PLAN-REF: [[file:PLAN.org::#feature-emit-one-union-formatter-per-signature][Emit one union formatter per signature]]
+:END:
+** Description
+When two simple types in one namespace have the same union member list,
+the generated code has =format(const count&)= next to
+=format(const num&)=.  =count= is an alias of =num=, so the second
+function is a redefinition and the header does not compile.  No test
+shows this defect yet.
+
+*Review — Partial.* Two identical unions in one schema document compiled
+with one formatter. Splitting the declarations across two documents in the
+same namespace reproduced a formatter redefinition. =codegen.cpp:4679=
+creates the seen set per schema. The trigger is narrower than the title
+suggests.
+
+** Proposed Solutions
+
+*** Solution 1 Deduplicate overloads across the output namespace (Codex review) (Accepted)
+
+Use the registry in issue 74 to emit one formatter per actual C++
+signature in a namespace across all contributing files. Keep distinct
+named parse functions where necessary. Compile one-file and two-file cases
+in both orders and exercise both aliases.
+
+* PLANNED 77 The code generator builds type_resolver and include requests by hand at each call site
+:PROPERTIES:
+:CUSTOM_ID: issue-77
+:PLAN-REF: [[file:PLAN.org::#feature-centralize-resolver-construction-and-name-include-options][Centralize resolver construction and name include options]]
+:END:
+** Description
+=src/lib/codegen.cpp= builds a =type_resolver= with about ten
+designated initializers at three sites (lines 4494, 4659 and 5240).
+A new member of =type_resolver= needs an edit at each site, and a site
+that is not changed compiles with a default value (often a null
+pointer).  =compute_includes= (line 1638) has seven positional
+parameters, with a trailing =bool has_bindings= and three defaults
+before it, at eight call sites.  The NST review of the uncommitted
+conformance work found both points.  They are not defects now.
+
+*Review — Design.* I counted three resolver constructions and eight
+include requests in =codegen.cpp=. Both proposals are viable. Make the
+shared maps immutable and pass per-file namespace and dependency
+collection explicitly. Require the output mode in the request. Preserve
+output with representative comparisons across modes.
+
+** Proposed Solutions
+
+*** Solution 1 Build =type_resolver= through a shared factory
+
+Give the factory a context with read-only access to the shared maps.
+Each call site supplies only the values that vary by file, including
+the namespace and the dependency collection.
+
+*** Solution 2 Pass an =include_request= to =compute_includes=
+
+Replace the positional parameters with an =include_request= struct.
+Use designated initializers at each call site and require callers to
+specify the output mode explicitly.
+
+*** Solution 3 Combine the resolver factory with named include requests (Accepted)
+
+Construct =type_resolver= through one factory with read-only access to
+the shared maps. Pass the namespace and dependency collection for each
+file explicitly. Give =compute_includes= an =include_request= with
+designated initializers and a required output mode. Compare generated
+output before and after both changes across all modes.
+
+* PLANNED 76 The binding of a nillable global element of a simple type cannot read xsi:nil
+:PROPERTIES:
+:CUSTOM_ID: issue-76
+:PLAN-REF: [[file:PLAN.org::#feature-preserve-nil-in-generated-global-element-bindings][Preserve nil in generated global element bindings]]
+:END:
+** Description
+XSD 1.1 Part 1 §3.3.4.3 clause 3.2.3: "E has xsi:nil = true (that is,
+E is ·nilled·)", with no character or element children, is valid when
+the declaration is nillable.  For =<xs:element name="n" type="xs:int"
+nillable="true"/>=, the program of the binding aborts on
+=<n xsi:nil="true"/>= with "invalid integer value: " (exit 134): the
+value type is =int32_t=, with no nil state.  For a nillable element of
+a complex type the round trip passes, but the binding also has no nil
+state, so it drops xsi:nil; no test detects that.  The cause:
+=codegen::element_bindings()= (src/lib/codegen.cpp, near line 5259)
+uses only =element.type_name()= and ignores =element.nillable()=.  A
+test with the tag =[!shouldfail]= in test/feature/codegen_compile_test.cpp
+shows the defect.
+
+*Review — Open.* The expected-failure test at
+=codegen_compile_test.cpp:2503= still failed parsing an empty integer.
+=codegen.cpp:5250= selects the binding from the type alone. The simple
+case reproduced directly. Complex nil preservation needs an independent
+output check as in issue 66.
+
+** Proposed Solutions
+
+*** Solution 1 Generate bindings from the element declaration (Codex review) (Accepted)
+
+Represent nil separately from an ordinary value. For complex elements
+retain attributes allowed on a nilled element. Inspect nil before value
+conversion and emit the namespace-qualified nil attribute on write. Test
+true, 1, false, 0 and absence. Coordinate defaults and fixed values with
+issues 78 and 79.
+
+* PLANNED 78 The binding of a global element with a default value does not give the default
+:PROPERTIES:
+:CUSTOM_ID: issue-78
+:PLAN-REF: [[file:PLAN.org::#feature-apply-schema-defaults-in-generated-global-element-readers][Apply schema defaults in generated global element readers]]
+:END:
+** Description
+XSD 1.1 Part 1 §3.3.4.3 clause 5.1: when D has a {value constraint} and
+E has neither element nor character children and is not nilled, "the
+element information item with D.{value constraint}.{lexical form} used
+as its ·normalized value· is locally ·valid·".  For
+=<xs:element name="d" type="xs:int" default="5"/>=, the program of the
+binding aborts on =<d/>= with "invalid integer value: " (exit 134): the
+reader parses the empty text.  The cause: =element_bindings()= ignores
+=default_value()=.  A test with the tag =[!shouldfail]= in
+test/feature/codegen_compile_test.cpp shows the defect.
+
+*Review — Open.* The expected-failure case at
+=codegen_compile_test.cpp:2539= still reported an invalid empty integer.
+=element_bindings= ignores the declaration default.
+
+** Proposed Solutions
+
+*** Solution 1 Apply the declared value before ordinary conversion (Codex review) (Accepted)
+
+Share the declaration-aware reader of issue 76. When a present, non-nilled
+element has neither character nor element children, parse the schema
+default using its declaration context. Test an explicit value, an empty
+tag, whitespace-only content and nil independently.
+
+* PLANNED 79 The binding of a global element with a fixed value does not give the fixed value
+:PROPERTIES:
+:CUSTOM_ID: issue-79
+:PLAN-REF: [[file:PLAN.org::#feature-apply-and-validate-fixed-values-in-generated-global-element-readers][Apply and validate fixed values in generated global element readers]]
+:END:
+** Description
+Part 1 §3.3.4.3 clause 5.1 and §3.3.5.5 apply to =fixed= as to
+=default=.  For an element of an enumeration type with
+=fixed="green"=, the program of the binding aborts on =<f/>= with
+"invalid color value: " (exit 134).  The cause: =element_bindings()=
+ignores =fixed_value()=.  A test with the tag =[!shouldfail]= in
+test/feature/codegen_compile_test.cpp shows the defect.
+
+*Review — Open.* The expected-failure case at
+=codegen_compile_test.cpp:2554= still reported an invalid empty color. The
+same binding path ignores the fixed value.
+
+** Proposed Solutions
+
+*** Solution 1 Use one value-constraint operation for defaults and fixed values (Codex review) (Accepted)
+
+Supply the fixed value under the empty-content rule of issue 78. For
+explicit content compare typed values in validation mode. Test an empty
+enumeration, matching and conflicting values, and equivalent numeric
+spellings. Keep conversion and enforcement responsibilities explicit.
+
+* PLANNED 80 The code for a restriction of a union with a pattern does not compile
+:PROPERTIES:
+:CUSTOM_ID: issue-80
+:PLAN-REF: [[file:PLAN.org::#feature-check-union-patterns-before-selecting-a-member][Check union patterns before selecting a member]]
+:END:
+** Description
+XSD 1.1 Part 2 §2.4.1.3 defines a union that restricts another union,
+and §4.3.4 allows the pattern facet on it.  For a restriction of a
+union of =xs:int= and an enumeration with a pattern, the generated
+header does not compile: "no matching function for call to
+'format(const std::variant<int, {anonymous}::tag>&)'".  The pattern
+check (=engine_pattern_check=, src/lib/codegen.cpp near line 4094)
+calls =xb::format= on the variant.  The subagent that found the defect
+also suspects that the anchors of the =std::regex= form bind only to
+the first and last alternative of a pattern with =|=; this is not
+checked, because the code does not compile.  A test with the tag
+=[!shouldfail]= in test/feature/codegen_compile_test.cpp shows the
+defect.
+
+*Review — Open.* The expected-failure case at
+=codegen_compile_test.cpp:2604= failed on formatting the variant. The
+alternation suspicion is unconfirmed. =codegen.cpp:4101= uses
+=std::regex_match=, which already requires a whole-string match.
+
+** Proposed Solutions
+
+*** Solution 1 Check lexical patterns before union conversion (Codex review) (Accepted)
+
+Apply the pattern to whitespace-normalized source text before selecting a
+member. Use the generated union formatter for checks on serialized values.
+A value-only check cannot reconstruct an original spelling such as 01.
+Test alternative branches and two spellings that parse to the same number.
+
+* PLANNED 81 No property test over generated schemas checks generate and element_bindings
+:PROPERTIES:
+:CUSTOM_ID: issue-81
+:PLAN-REF: [[file:PLAN.org::#feature-check-generator-and-binding-properties-across-generated-schemas][Check generator and binding properties across generated schemas]]
+:END:
+** Description
+All tests of =codegen::element_bindings()= and of the union variant map
+are examples.  Two laws have no property:
+- Determinism: for any schema set, two runs of =generate= give the same
+  files, and =element_bindings()= gives the same list in the same order.
+  For two unions with the same member list in one namespace, the second
+  is an alias of the first, and the read code names the parse function
+  of the first.
+- Each name that a binding uses (=read_=, =write_=, =parse_= functions
+  and types) is declared in the header of the binding or in a header
+  that it includes, and the number of bindings equals the number of
+  global elements that are not abstract.
+
+*Review — Open.* The binding examples cover specific cases but no
+generated schema family exercises both APIs. The proposed RapidCheck
+generator is viable. Repeated-run determinism alone misses input-order
+defects. Compare equivalent permutations separately and compile a consumer
+to check visibility.
+
+** Proposed Solutions
+
+*** Solution 1 Generate small schema sets with RapidCheck
+
+- A RapidCheck generator of 1 to 4 schemas in 1 or 2 namespaces, with
+  unions, anonymous types, imported types, abstract elements and names
+  that collide after the naming style, in the single-file and
+  file-per-type modes.  Known collisions keep their =[!shouldfail]=
+  example tests (issues 73 and 74).
+
+*** Solution 2 Separate fast structural laws from compiled cases (Codex review) (Accepted)
+
+Generate and shrink schema graphs with valid references. Check counts,
+names and determinism for every sample. Compile a bounded, diverse subset
+in each mode and run several witnesses per artifact. Retain minimized
+counterexamples as ordinary tests. Reuse the generator from issue 50.
+
+* PLANNED 82 The union key rule exists twice, and the binding writer depends on a literal variable name
+:PROPERTIES:
+:CUSTOM_ID: issue-82
+:PLAN-REF: [[file:PLAN.org::#feature-reuse-the-union-registry-and-pass-writer-names-explicitly][Reuse the union registry and pass writer names explicitly]]
+:END:
+** Description
+In src/lib/codegen.cpp, =translate_simple_type= builds the variant key
+of a union and tests the "declares its own variant" condition by hand,
+while =union_variant_key=, =collect_union_variants= and
+=restricts_union= hold the same rules for the pre-pass.  If one copy
+changes, the alias of a shared union and the =parse_= calls name the
+wrong union, with no compile error.  Also, =emit_simple_element_write=
+writes the literal text =writer.=; only a =static_assert= ties it to
+=element_binding::writer_variable=.  The read side takes the variable
+as a parameter (=read_simple_expr=).  The NST review of the code
+generator commit found both points.
+
+*Review — Open.* The key is rebuilt at =codegen.cpp:1308,1362,1429,3056=
+in addition to the pre-pass. The writer assertion remains at line 4434.
+Passing the writer variable is viable. Calling the collection pass again
+during emission would still allow namespace-sensitive keys to drift.
+
+** Proposed Solutions
+
+*** Solution 1 Reuse union helpers and pass the writer variable
+
+- =translate_simple_type= calls =union_variant_key= and
+  =collect_union_variants=.
+- =emit_simple_element_write= takes the writer variable as a parameter.
+
+*** Solution 2 Consume the completed registry without rebuilding keys (Codex review) (Accepted)
+
+Build the registry from issue 74 once and look up each resolved type by
+identity. Use those entries for aliases, formatting, parsing and element
+bindings. Pass the writer variable explicitly through every emitter and
+test a nondefault variable name.
+
+* PLANNED 83 No binding test for a recursive type or for the head of a substitution group
+:PROPERTIES:
+:CUSTOM_ID: issue-83
+:PLAN-REF: [[file:PLAN.org::#feature-test-global-bindings-for-recursive-types-and-substitution-groups][Test global bindings for recursive types and substitution groups]]
+:END:
+** Description
+=codegen::element_bindings()= passes =.cycle_types = nullptr= to its
+type resolver, while =generate()= passes the real set of cyclic types.
+No test binds a global element of a recursive complex type, so a
+difference between the binding and the generated read and write
+functions for such a type would not show.  No test binds a global
+element that is the head of a substitution group (XSD 1.1 Part 1
+§3.3.6.2).  The TDD review of the code generator commit found both
+gaps.
+
+*Review — Open.* =codegen.cpp:4666,5247= uses different cycle contexts.
+Existing recursion and substitution tests do not exercise both through
+global bindings. This confirms a coverage gap. It does not establish that
+the null cycle set gives incorrect code.
+
+** Proposed Solutions
+
+*** Solution 1 Exercise recursive roots and substitution members as consumers (Codex review) (Accepted)
+
+Compile and run a finite recursive tree with at least two levels. Test a
+concrete head and member independently. For an abstract head require no
+direct binding and a usable concrete member binding. Check expanded output
+names as well as value equality in both output modes.
+
+
+
+# Local Variables:
+# eval: (setq-local org-todo-keyword-faces '(("TRIAGE" . "red") ("PLANNED" . "yellow") ("RESOLVED" . "green") ("CANCELED" . "gray")))
+# evla: (org-mode-restart)
+# End:
