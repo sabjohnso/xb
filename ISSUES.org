@@ -671,7 +671,7 @@ The template parameter already lets each program select the level.  If
 a default from the command line is not necessary, remove the option
 from =xb.json=, so that the command refuses it.
 
-* PLANNED 14 Ignored XSD wildcard exclusions
+* RESOLVED 14 Ignored XSD wildcard exclusions
   :PROPERTIES:
   :CUSTOM_ID: issue-14
   :PLAN-REF: [[file:PLAN.org::#task-parse-namespace-and-name-exclusions-on-xsd-wildcards][Parse namespace and name exclusions on XSD wildcards]]
@@ -1010,7 +1010,7 @@ pattern, an explicit compact start, an XML inline start and a reference
 to a named definition. All four must accept the same list document and
 reject a nested =n= as the document root.
 
-* PLANNED 25 Lexical comparison of QName and NOTATION
+* RESOLVED 25 Lexical comparison of QName and NOTATION
   :PROPERTIES:
   :CUSTOM_ID: issue-25
   :PLAN-REF: [[file:PLAN.org::#feature-compare-qname-and-notation-values-by-expanded-name][Compare QName and NOTATION values by expanded name]]
@@ -1151,7 +1151,7 @@ declarations in the document has no effect.  Until this fix, a clear error
 message and a prefix option are a workaround
 ([[file:PLAN.org::#feature-workaround-for-name-collisions-of-anonymous-types][workaround]]).
 
-* PLANNED 32 Repeated scans for expected element names
+* RESOLVED 32 Repeated scans for expected element names
   :PROPERTIES:
   :CUSTOM_ID: issue-32
   :PLAN-REF: [[file:PLAN.org::#feature-list-expected-elements-in-one-content-model-traversal][List expected elements in one content model traversal]]
@@ -1277,7 +1277,7 @@ Return the XML namespace for the prefix =xml= in
 =namespace_uri_for_prefix=, and refuse a declaration that binds =xml=
 to another namespace.  First write a failing reader test.
 
-* PLANNED 36 Empirical counter-state bound
+* RESOLVED 36 Empirical counter-state bound
   :PROPERTIES:
   :CUSTOM_ID: issue-36
   :PLAN-REF: [[file:PLAN.org::#feature-use-the-derived-node-bound-for-nested-repetitions][Use the derived node bound for nested repetitions]]
@@ -1308,7 +1308,7 @@ Use the derived upper bound of 7 nodes per counter state for the
 correctness test. Keep 3 as an empirical observation. Tighten the bound
 only if a proof justifies it.
 
-* PLANNED 37 Ambiguous grammar compilation errors
+* RESOLVED 37 Ambiguous grammar compilation errors
   :PROPERTIES:
   :CUSTOM_ID: issue-37
   :PLAN-REF: [[file:PLAN.org::#task-report-unsupported-schemas-separately-in-xsts][Report unsupported schemas separately in XSTS]]
@@ -1504,7 +1504,7 @@ If the measurement supports it, add =validator::reset()=, which starts a
 new document and keeps the buffers.  Write a test first that a
 validator after =reset()= gives the same errors as a new validator.
 
-* PLANNED 44 Hardcoded content model state limit
+* RESOLVED 44 Hardcoded content model state limit
   :PROPERTIES:
   :CUSTOM_ID: issue-44
   :PLAN-REF: [[file:PLAN.org::#feature-make-the-content-model-state-limit-configurable][Make the content model state limit configurable]]
@@ -2264,7 +2264,7 @@ Build the selected branch collection before inserting its variant into the
 outer sequence. Test several consecutive products and a change of branch.
 Triage idI002 independently before applying the same repair.
 
-* PLANNED 71 Unicode block escapes fail to compile
+* RESOLVED 71 Unicode block escapes fail to compile
 :PROPERTIES:
 :CUSTOM_ID: issue-71
 :PLAN-REF: [[file:PLAN.org::#feature-translate-unicode-block-escapes-from-versioned-ranges][Translate Unicode block escapes from versioned ranges]]

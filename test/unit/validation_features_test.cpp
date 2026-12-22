@@ -634,9 +634,9 @@ TEST_CASE("xsi:nil: it works together with xsi:type",
 TEST_CASE("substitution: an abstract head is replaced by a member",
           "[validation][features][substitution]") {
   const std::string body = R"(
-    <xs:element name="head" type="xs:string" abstract="true"/>
+    <xs:element name="head" type="xs:decimal" abstract="true"/>
     <xs:element name="m1" type="xs:int" substitutionGroup="head"/>
-    <xs:element name="m2" type="xs:string" substitutionGroup="m1"/>
+    <xs:element name="m2" type="xs:short" substitutionGroup="m1"/>
     <xs:element name="a">
       <xs:complexType><xs:sequence>
         <xs:element ref="head"/>
@@ -645,8 +645,8 @@ TEST_CASE("substitution: an abstract head is replaced by a member",
   CHECK(first_error(check(body, "<a><head>x</head></a>"), "Unexpected"));
   CHECK(check(body, "<a><m1>1</m1></a>").empty());
   CHECK(one_error(check(body, "<a><m1>x</m1></a>"), "Invalid value"));
-  // m2 is a member of m1 and so of head.  Its own type is xs:string.
-  CHECK(check(body, "<a><m2>x</m2></a>").empty());
+  // m2 is a member of m1 and so of head.  Its own type is xs:short.
+  CHECK(check(body, "<a><m2>2</m2></a>").empty());
 }
 
 TEST_CASE("substitution: an abstract member is not accepted, its members "
@@ -1404,10 +1404,8 @@ TEST_CASE("type alternatives: xsi:type must derive from the selected type",
 TEST_CASE("type alternatives: a test outside the subset is a compile error "
           "with a clear message",
           "[validation][features][cta]") {
-  for (const std::string test :
-       {"@kind = 1", "count(*) = 0", "@kind eq 'a'", "@a = 'x' and @b = 'y'",
-        "@a = 'x' or @b = 'y'", "@kind", "kind = 'a'", "@k:a = 'x'",
-        "@kind = 'a", "@kind < 'a'", "@kind = 'a' + 'b'"}) {
+  for (const std::string test : {"@k:a = 'x'", "@kind = 'a",
+                                 "@kind = 'a' + 'b'", "matches(@kind,'a')"}) {
     const std::string element =
         "<xs:element name=\"e\" type=\"D\"><xs:alternative test=\"" +
         in_attribute(test) + "\" type=\"A\"/></xs:element>";
@@ -1415,7 +1413,6 @@ TEST_CASE("type alternatives: a test outside the subset is a compile error "
     INFO(test << " -> " << message);
     CHECK(contains(message, "not supported"));
     CHECK(contains(message, test));
-    CHECK(contains(message, "@name = 'value'"));
   }
 }
 
@@ -1970,4 +1967,200 @@ TEST_CASE("fixed value: an element with mixed content keeps its fixed text",
   CHECK(one_error(check(body, "<m> hi</m>"), "fixed value"));
   CHECK(one_error(check(body, "<m>hi<x/></m>"), "fixed value"));
   CHECK(one_error(check(body, "<m><x/></m>"), "fixed value"));
+}
+
+TEST_CASE(
+    "XSD default attributes apply after explicit uses and survive inheritance",
+    "[validation][features]") {
+  const auto g = compile_body(R"(
+    <xs:attributeGroup name="defaults"><xs:attribute name="a" type="xs:int" use="required"/></xs:attributeGroup>
+    <xs:complexType name="Base"/>
+    <xs:complexType name="Derived" defaultAttributesApply="false">
+      <xs:complexContent><xs:extension base="Base"/></xs:complexContent>
+    </xs:complexType>
+    <xs:element name="r" type="Derived"/>
+    <xs:element name="off"><xs:complexType defaultAttributesApply="false"/></xs:element>
+    <xs:element name="own"><xs:complexType><xs:attribute name="a" type="xs:string"/></xs:complexType></xs:element>)",
+                              "defaultAttributes='defaults'");
+  CHECK(errors_with(g, "<r a='2'/>").empty());
+  CHECK_FALSE(errors_with(g, "<r/>").empty());
+  CHECK_FALSE(errors_with(g, "<r a='x'/>").empty());
+  CHECK(errors_with(g, "<off/>").empty());
+  CHECK_FALSE(errors_with(g, "<off a='2'/>").empty());
+  CHECK(errors_with(g, "<own a='x'/>").empty());
+}
+
+TEST_CASE("XSD derivation controls use schema defaults and local overrides",
+          "[validation][features]") {
+  const std::string base = R"(<xs:complexType name="B" block=""/>
+    <xs:complexType name="E"><xs:complexContent><xs:extension base="B"/></xs:complexContent></xs:complexType>
+    <xs:element name="r" type="B" )";
+  const auto xml = "<r" + xsi_decl + " xsi:type='E'/>";
+  for (const std::string setting : {"block='extension'", "block='#all'", ""}) {
+    const auto g =
+        compile_body(base + setting + "/>", "blockDefault='extension'");
+    CHECK_FALSE(errors_with(g, xml).empty());
+    CHECK(errors_with(g, "<r/>").empty());
+  }
+  CHECK(
+      errors_with(compile_body(base + "block=''/>", "blockDefault='#all'"), xml)
+          .empty());
+  CHECK_THROWS_AS(compile_body(base + "/>", "finalDefault='extension'"),
+                  std::invalid_argument);
+  CHECK_THROWS_AS(
+      compile_body(
+          "<xs:simpleType name='B' final='restriction'><xs:restriction "
+          "base='xs:int'/></xs:simpleType><xs:simpleType "
+          "name='D'><xs:restriction base='B'/></xs:simpleType>"),
+      std::invalid_argument);
+}
+
+TEST_CASE("XSD substitution blocking and multiple heads across schemas",
+          "[validation][features]") {
+  const auto base = schema_text(R"(
+    <xs:element name="h" type="xs:int" block="substitution"/>
+    <xs:element name="other" type="xs:int"/>
+    <xs:element name="third" type="xs:int"/>
+    <xs:element name="r"><xs:complexType><xs:sequence>
+      <xs:element ref="t:other"/><xs:element ref="t:third"/><xs:element ref="t:h"/>
+    </xs:sequence></xs:complexType></xs:element>)",
+                                "targetNamespace='urn:t' xmlns:t='urn:t'");
+  auto set = parse_unresolved_set(base);
+  const auto member = schema_text(
+      "<xs:element name='m' substitutionGroup='t:h t:other t:third'/>",
+      "targetNamespace='urn:m' xmlns:t='urn:t'");
+  xb::expat_reader reader(member);
+  set.add(xb::schema_parser().parse(reader));
+  set.resolve();
+  const auto g = grammar::compile(set);
+  const std::string open = "<r xmlns='urn:t' xmlns:p='urn:m'><p:m>1</p:m>";
+  CHECK(errors_with(g, open + "<p:m>2</p:m><h>3</h></r>").empty());
+  CHECK_FALSE(errors_with(g, open + "<p:m>x</p:m><h>3</h></r>").empty());
+  CHECK_FALSE(errors_with(g, open + "<p:m>2</p:m><p:m>3</p:m></r>").empty());
+}
+
+TEST_CASE("XSD QName and NOTATION use the namespaces of each value",
+          "[validation][features]") {
+  for (const std::string type : {"QName", "NOTATION"}) {
+    const auto g = compile_body(
+        R"(<xs:simpleType name="T"><xs:restriction base="xs:)" + type + R"(">
+      <xs:enumeration xmlns:a="urn:x" value="a:name"/>
+    </xs:restriction></xs:simpleType>
+    <xs:element name="r" type="T" default="s:name"/>
+    <xs:element name="f" type="xs:)" +
+            type + R"(" fixed="s:name"/>
+    <xs:element name="attr"><xs:complexType><xs:attribute name="v" type="xs:)" +
+            type + R"(" fixed="s:name"/></xs:complexType></xs:element>)",
+        "xmlns:s='urn:x'");
+    CHECK(errors_with(g, "<r xmlns:b='urn:x'>b:name</r>").empty());
+    CHECK_FALSE(errors_with(g, "<r xmlns:a='urn:y'>a:name</r>").empty());
+    CHECK(errors_with(g, "<r xmlns:s='urn:y'/>").empty());
+    CHECK(errors_with(g, "<f xmlns:b='urn:x'>b:name</f>").empty());
+    CHECK_FALSE(errors_with(g, "<f xmlns:s='urn:y'>s:name</f>").empty());
+    CHECK(errors_with(g, "<attr xmlns:b='urn:x' v='b:name'/>").empty());
+    CHECK_FALSE(errors_with(g, "<attr xmlns:s='urn:y' v='s:name'/>").empty());
+  }
+}
+
+TEST_CASE("XSD extension preserves both open-content wildcards",
+          "[validation][features]") {
+  const auto g = compile_body(R"(
+    <xs:complexType name="B"><xs:openContent><xs:any namespace="urn:x" processContents="skip"/></xs:openContent></xs:complexType>
+    <xs:complexType name="E"><xs:complexContent><xs:extension base="B">
+      <xs:openContent><xs:any notNamespace="urn:x urn:y" processContents="skip"/></xs:openContent>
+    </xs:extension></xs:complexContent></xs:complexType>
+    <xs:element name="r" type="E"/>)");
+  CHECK(errors_with(g, "<r><a xmlns='urn:x'/><b/></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r><a xmlns='urn:y'/></r>").empty());
+}
+
+TEST_CASE("XSD identity constraints check tuples within their owner",
+          "[validation][features]") {
+  const std::string start =
+      R"(<xs:element name="r"><xs:complexType><xs:sequence>
+    <xs:element name="row" minOccurs="0" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="id" type="xs:int"/>
+    </xs:complexType></xs:element>
+    <xs:element name="ref" type="xs:int" minOccurs="0"/>
+    </xs:sequence></xs:complexType>)";
+  const std::string fields =
+      R"(<xs:selector xpath="row"/><xs:field xpath="@id"/>)";
+  const auto g =
+      compile_body(start + "<xs:key name='k'>" + fields + R"(</xs:key>
+    <xs:keyref name="fk" refer="k"><xs:selector xpath="ref"/><xs:field xpath="."/></xs:keyref>
+    </xs:element>)");
+  CHECK(errors_with(g, "<r><row id='01'/><ref>1</ref></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r><row id='1'/><ref>2</ref></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r><row/></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r><row id='1'/><row id='01'/></r>").empty());
+  const auto u = compile_body(start + "<xs:unique name='u'>" + fields +
+                              "</xs:unique></xs:element>");
+  CHECK(errors_with(u, "<r><row/><row/></r>").empty());
+  CHECK_FALSE(errors_with(u, "<r><row id='1'/><row id='1'/></r>").empty());
+}
+
+TEST_CASE("XSD assertions inspect simple values and element subtrees",
+          "[validation][features]") {
+  const auto g = compile_body(R"xml(
+    <xs:simpleType name="P"><xs:restriction base="xs:int"><xs:assertion test="$value gt 0"/></xs:restriction></xs:simpleType>
+    <xs:element name="r"><xs:complexType><xs:sequence><xs:element name="item" type="P" maxOccurs="unbounded"/></xs:sequence>
+      <xs:attribute name="n" type="xs:int"/><xs:assert test="count(item) eq @n"/>
+    </xs:complexType></xs:element>)xml");
+  CHECK(errors_with(g, "<r n='2'><item>2</item><item>1</item></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r n='1'><item>0</item></r>").empty());
+  CHECK_FALSE(errors_with(g, "<r n='2'><item>1</item></r>").empty());
+}
+
+TEST_CASE("XSD alternatives evaluate attribute expressions in document order",
+          "[validation][features]") {
+  const auto g = compile_body(cta_types + R"xml(<xs:element name="e" type="D">
+     <xs:alternative test="exists(@kind) and @kind > 1" type="A"/>
+     <xs:alternative test="@kind eq '1'" type="B"/>
+   </xs:element>)xml");
+  CHECK(errors_with(g, "<e kind='2'><x>1</x></e>").empty());
+  CHECK(errors_with(g, "<e kind='1'><y/></e>").empty());
+  CHECK(errors_with(g, "<e><z/></e>").empty());
+  CHECK_FALSE(errors_with(g, "<e kind='2'><y/></e>").empty());
+}
+
+TEST_CASE("compiled grammar tables reproduce validation errors",
+          "[validation][features]") {
+  const auto g = compile_body(R"xml(
+    <xs:simpleType name="N"><xs:restriction base="xs:int"><xs:minInclusive value="2"/><xs:pattern value="[0-9]+"/></xs:restriction></xs:simpleType>
+    <xs:element name="r"><xs:complexType><xs:sequence>
+      <xs:element name="x" type="N" maxOccurs="3"/>
+      <xs:any namespace="##other" minOccurs="0" processContents="skip"/>
+    </xs:sequence><xs:attribute name="a" type="xs:boolean" use="required"/>
+    <xs:assert test="count(x) gt 0"/></xs:complexType></xs:element>)xml");
+  const auto tables = g.tables();
+  const auto loaded = grammar::from_trusted_tables(tables);
+  CHECK(loaded.tables() == tables);
+  for (const auto xml : {"<r/>", "<r a='true'><x>2</x></r>",
+                         "<r a='bad'><x>1</x></r>", "<r a='1'><y/></r>"})
+    CHECK(errors_with(g, xml) == errors_with(loaded, xml));
+}
+
+TEST_CASE(
+    "XSD defaulted QName attributes retain schema bindings for assertions",
+    "[validation][features]") {
+  const auto g = compile_body(R"xml(
+    <xs:simpleType name="Q"><xs:restriction base="xs:QName">
+      <xs:enumeration xmlns:t="urn:t" value="t:x"/>
+    </xs:restriction></xs:simpleType>
+    <xs:element name="r"><xs:complexType>
+      <xs:attribute name="a" type="Q" xmlns:p="urn:t" default="p:x"/>
+      <xs:assert test="exists(@a)"/>
+    </xs:complexType></xs:element>)xml");
+  CHECK(errors_with(g, "<r xmlns:p='urn:other'/>").empty());
+  CHECK_FALSE(errors_with(g, "<r xmlns:p='urn:other' a='p:x'/>").empty());
+}
+
+TEST_CASE("XSD elements exclude substitution by a final derivation",
+          "[validation][features]") {
+  const std::string body =
+      R"(<xs:element name="m" type="xs:int" substitutionGroup="h"/>
+    <xs:element name="h" type="xs:decimal" )";
+  CHECK_NOTHROW(compile_body(body + "final='extension'/>"));
+  CHECK_THROWS_AS(compile_body(body + "final='restriction'/>"),
+                  std::invalid_argument);
 }

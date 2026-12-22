@@ -99,10 +99,13 @@ namespace xb::validation {
       compiler(const schema_set& schemas, const grammar_options& options)
           : schemas_(schemas), index_(schemas),
             checkers_(index_, options.simple_types),
-            attributes_(index_, checkers_), derivation_(index_) {}
+            attributes_(index_, checkers_), derivation_(index_) {
+        out_.options = options;
+      }
 
       grammar::impl
       build() {
+        derivation_.check_final();
         compile_simple_types();
         compile_complex_types();
         compile_built_in_types();
@@ -175,6 +178,8 @@ namespace xb::validation {
         rule.value = checkers_.value_of(
             typed ? decl.type_name() : qname(xs_namespace, "anySimpleType"));
         rule.fixed = decl.fixed_value();
+        rule.namespaces = decl.namespaces();
+        rule.default_value = decl.default_value();
         return rule;
       }
 
@@ -192,7 +197,14 @@ namespace xb::validation {
       void
       derive_ancestors() {
         for (const auto& entry : type_ids_) {
-          out_.types[entry.second].ancestors = ancestors_of(entry.first);
+          auto& rule = out_.types[entry.second];
+          rule.ancestors = ancestors_of(entry.first);
+          rule.by_extension = derivation_.extension(entry.first);
+          if (const auto* t = index_.complex(entry.first))
+            rule.block = t->block_controls();
+          const auto parents = derivation_.parents_of(entry.first);
+          if (!parents.empty() && type_ids_.contains(parents.front()))
+            rule.base = type_ids_.at(parents.front());
         }
       }
 
@@ -233,12 +245,15 @@ namespace xb::validation {
       make_rule(const element_decl& decl) {
         element_rule rule;
         rule.name = decl.name();
+        rule.identities = decl.identities();
         rule.type = fallback_type(decl);
         rule.alternatives = alternatives_of(decl);
         rule.name_id = name_id_of(decl.name());
+        rule.block = decl.block_controls();
         rule.nillable = decl.nillable();
         rule.is_abstract = decl.abstract();
         rule.fixed = decl.fixed_value();
+        rule.namespaces = decl.namespaces();
         rule.default_value = decl.default_value();
         return rule;
       }
@@ -278,8 +293,9 @@ namespace xb::validation {
         const auto fallback = std::find_if(
             all.begin(), all.end(),
             [](const type_alternative& alt) { return !alt.test.has_value(); });
-        return type_index(fallback != all.end() ? fallback->type_name
-                                                : decl.type_name());
+        return type_index(fallback != all.end()
+                              ? fallback->type_name
+                              : derivation_.element_type(decl));
       }
 
       std::vector<type_alternative_rule>
@@ -295,8 +311,20 @@ namespace xb::validation {
 
       type_alternative_rule
       alternative_rule(const element_decl& decl, const type_alternative& alt) {
-        auto test = require_cta_test(*alt.test, decl.name());
-        return type_alternative_rule{std::move(test),
+        auto test = parse_cta_test(*alt.test);
+        predicate expression;
+        if (!test) {
+          try {
+            expression = compile_predicate(*alt.test);
+          } catch (const unsupported_schema&) {
+            throw unsupported_schema("The type alternative test '" + *alt.test +
+                                     "' of the element " +
+                                     describe(decl.name()) +
+                                     " is not supported.");
+          }
+        }
+        return type_alternative_rule{*alt.test, std::move(test),
+                                     std::move(expression),
                                      type_index(alt.type_name)};
       }
 
@@ -332,6 +360,24 @@ namespace xb::validation {
 
       content_model
       group_model(const model_group& group, const std::string& home) {
+        // Element Declarations Consistent: a strict or lax wildcard can
+        // select a global declaration in place of a like-named particle.
+        for (const auto& particle : group.particles()) {
+          const auto* wc = std::get_if<wildcard>(&particle.term);
+          if (!wc || wc->process == process_contents::skip) continue;
+          const auto test = wildcard_name_test(*wc, home);
+          for (const auto& part : group.particles()) {
+            const auto* decl = std::get_if<element_decl>(&part.term);
+            if (decl && test.matches(decl->name())) {
+              const auto* global = index_.element(decl->name());
+              if (global &&
+                  global->type_alternatives() != decl->type_alternatives())
+                throw std::invalid_argument(
+                    "Inconsistent type alternatives for " +
+                    describe(decl->name()));
+            }
+          }
+        }
         std::vector<content_model> parts;
         for (const auto& p : group.particles()) {
           parts.push_back(particle_model(p, home));
@@ -410,7 +456,8 @@ namespace xb::validation {
         std::vector<content_model> choices;
         for (std::size_t i = 0; i < heads.size(); ++i) {
           const element_decl& one = *heads[i];
-          if (!one.abstract()) {
+          if (!one.abstract() &&
+              (&one == &head || derivation_.can_substitute(head, one))) {
             choices.push_back(element_leaf(one.name(), global_rule(one)));
           }
           for (const element_decl* member : index_.members_of(one.name())) {
@@ -533,12 +580,6 @@ namespace xb::validation {
         return group.has_value() && !group->particles().empty();
       }
 
-      // The open content that applies to a type, and the type that holds it.
-      struct open_content_source {
-        const open_content* content = nullptr;
-        const complex_type* owner = nullptr;
-      };
-
       // The base of an extension with complex content, or null.
       const complex_type*
       extended_base(const complex_type& type) const {
@@ -550,40 +591,32 @@ namespace xb::validation {
                    : nullptr;
       }
 
-      // The open content of the type itself, else the open content of the
-      // base of an extension, else the default open content of the schema.
-      // (When an extension and its base both have open content, the open
-      // content of the extension is the only one that applies.)
-      open_content_source
-      open_content_of(const complex_type& type) const {
-        const schema* owner = index_.schema_of(&type);
-        const complex_type* base = extended_base(type);
-        if (type.open_content_value()) {
-          return {&*type.open_content_value(), &type};
-        } else if (base != nullptr && open_content_of(*base).content) {
-          return open_content_of(*base);
-        } else if (owner != nullptr && owner->default_open_content() &&
-                   (type.content().kind != content_kind::empty ||
-                    owner->default_open_content_applies_to_empty())) {
-          return {&*owner->default_open_content(), &type};
-        } else {
-          return {};
-        }
-      }
-
+      // An extension combines its wildcard with the base type's. The
+      // namespace of each wildcard belongs to its own schema document.
       content_model
       with_open_content(const complex_type& type, content_model model) {
-        const open_content_source open = open_content_of(type);
-        if (open.content == nullptr ||
-            open.content->mode == open_content_mode::none) {
-          return model;
-        } else {
-          auto extra = any_number_of(wildcard_leaf(
-              open.content->wc, index_.home_namespace(open.owner)));
-          return open.content->mode == open_content_mode::suffix
-                     ? content_model::sequence(std::move(model), extra)
-                     : content_model::interleave(std::move(model), extra);
+        std::vector<content_model> choices;
+        bool interleave = false;
+        for (auto* t = &type; t; t = extended_base(*t)) {
+          const schema* owner = index_.schema_of(t);
+          const auto* open =
+              t->open_content_value() ? &*t->open_content_value() : nullptr;
+          if (!open && owner && owner->default_open_content() &&
+              (t->content().kind != content_kind::empty ||
+               owner->default_open_content_applies_to_empty())) {
+            open = &*owner->default_open_content();
+          }
+          if (open && open->mode != open_content_mode::none) {
+            interleave |= open->mode == open_content_mode::interleave;
+            choices.push_back(
+                wildcard_leaf(open->wc, index_.home_namespace(t)));
+          }
         }
+        if (choices.empty()) return model;
+        auto extra =
+            any_number_of(content_model::choice_of(std::move(choices)));
+        return interleave ? content_model::interleave(std::move(model), extra)
+                          : content_model::sequence(std::move(model), extra);
       }
 
       // A base type is a complex type, xs:anyType or a simple type.
@@ -611,6 +644,11 @@ namespace xb::validation {
               type.mixed() || type.content().kind == content_kind::mixed;
           auto model = content_of(type);
           rule.model = with_open_content(type, std::move(model));
+        }
+        for (auto* t = &type; t; t = index_.complex(base_name_of(*t))) {
+          for (const auto& a : t->assertions())
+            rule.assertions.push_back(
+                compile_predicate(a.test, a.default_namespace));
         }
         rule.attributes = attributes_.compile(type);
         return rule;

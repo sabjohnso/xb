@@ -33,8 +33,10 @@ namespace xb::validation::detail {
 
     bool
     holds(const type_alternative_rule& alternative, const xml_reader& event) {
-      return alternative.condition.holds(
-          find_attribute(event, alternative.condition.attribute()));
+      if (alternative.condition)
+        return alternative.condition->holds(
+            find_attribute(event, alternative.condition->attribute()));
+      return alternative.expression(subtree(event));
     }
 
   } // namespace

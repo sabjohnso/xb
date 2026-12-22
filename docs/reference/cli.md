@@ -28,6 +28,7 @@ xb generate [OPTIONS] SCHEMA...
 | `--type-style` | -- | `snake` | Naming style for types |
 | `--field-style` | -- | `snake` | Naming style for fields |
 | `--enum-style` | -- | `snake` | Naming style for enum values |
+| `--generate-grammar` | -- | -- | Emit compiled XML validation tables in `xb_grammar.hpp` |
 | `--generate-docs` | -- | -- | Emit `///` doxygen comments from XSD annotations |
 | `--separate-fwd-header` | -- | -- | Emit separate `_fwd` header files |
 | `--no-format` | -- | -- | Skip clang-format post-processing |

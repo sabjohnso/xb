@@ -1,5 +1,7 @@
 #pragma once
 
+#include <xb/derivation_controls.hpp>
+
 #include <xb/attribute_group_def.hpp>
 #include <xb/complex_type.hpp>
 #include <xb/element_decl.hpp>
@@ -42,7 +44,30 @@ namespace xb {
     std::optional<open_content> default_open_content_;
     bool default_open_content_applies_to_empty_ = false;
 
+    derivation_controls block_default_;
+    derivation_controls final_default_;
+
   public:
+    const derivation_controls&
+    block_default() const {
+      return block_default_;
+    }
+
+    void
+    set_block_default(derivation_controls value) {
+      block_default_ = value;
+    }
+
+    const derivation_controls&
+    final_default() const {
+      return final_default_;
+    }
+
+    void
+    set_final_default(derivation_controls value) {
+      final_default_ = value;
+    }
+
     schema() = default;
 
     void

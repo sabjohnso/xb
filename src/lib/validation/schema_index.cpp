@@ -92,6 +92,8 @@ namespace xb::validation::detail {
         add_to(elements_, owners_, part, s);
         if (part.substitution_group()) {
           members_[*part.substitution_group()].push_back(&part);
+          for (const auto& head : part.additional_heads())
+            members_[head].push_back(&part);
         }
       }
       for (const auto& part : s.attributes()) {

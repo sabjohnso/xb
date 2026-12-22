@@ -41,6 +41,15 @@ namespace xb::validation::detail {
   public:
     explicit type_derivation(const schema_index& index);
 
+    bool
+    extension(const qname& type) const;
+    void
+    check_final() const;
+    qname
+    element_type(const element_decl& decl) const;
+    bool
+    can_substitute(const element_decl& head, const element_decl& member) const;
+
     /// The direct parents of the type `name`.
     std::vector<qname>
     parents_of(const qname& name) const;

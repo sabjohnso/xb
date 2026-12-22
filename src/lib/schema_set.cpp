@@ -1,3 +1,4 @@
+#include <xb/schema_error.hpp>
 #include <xb/schema_set.hpp>
 
 #include "xsd_builtin_names.hpp"
@@ -27,7 +28,7 @@ namespace xb {
       if (type_name.local_name().empty()) return;
       if (is_builtin_type(type_name)) return;
       if (known_types.count(type_name) > 0) return;
-      throw std::runtime_error("schema_set: unresolved type reference '" +
+      throw schema_input_error("schema_set: unresolved type reference '" +
                                type_name.namespace_uri() + ":" +
                                type_name.local_name() + "'");
     }
@@ -37,7 +38,7 @@ namespace xb {
                       const std::unordered_map<qname, bool>& known_elements) {
       if (ref.local_name().empty()) return;
       if (known_elements.count(ref) > 0) return;
-      throw std::runtime_error("schema_set: unresolved element reference '" +
+      throw schema_input_error("schema_set: unresolved element reference '" +
                                ref.namespace_uri() + ":" + ref.local_name() +
                                "'");
     }
@@ -47,7 +48,7 @@ namespace xb {
                     const std::unordered_map<qname, bool>& known_groups) {
       if (ref.local_name().empty()) return;
       if (known_groups.count(ref) > 0) return;
-      throw std::runtime_error("schema_set: unresolved group reference '" +
+      throw schema_input_error("schema_set: unresolved group reference '" +
                                ref.namespace_uri() + ":" + ref.local_name() +
                                "'");
     }
@@ -58,7 +59,7 @@ namespace xb {
         const std::unordered_map<qname, bool>& known_attr_groups) {
       if (ref.local_name().empty()) return;
       if (known_attr_groups.count(ref) > 0) return;
-      throw std::runtime_error(
+      throw schema_input_error(
           "schema_set: unresolved attribute group reference '" +
           ref.namespace_uri() + ":" + ref.local_name() + "'");
     }
@@ -96,7 +97,7 @@ namespace xb {
     register_name(const qname& name, std::unordered_map<qname, bool>& map,
                   const char* kind) {
       if (map.count(name) > 0) {
-        throw std::runtime_error(std::string("schema_set: duplicate ") + kind +
+        throw schema_input_error(std::string("schema_set: duplicate ") + kind +
                                  " '" + name.namespace_uri() + ":" +
                                  name.local_name() + "'");
       }

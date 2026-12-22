@@ -32,6 +32,13 @@ namespace xb::xsts {
                        std::to_string(passed_count(report)) + " passed, " +
                        std::to_string(known_failures) + " known failures, " +
                        std::to_string(report.skipped.size()) + " skipped\n";
+    const auto unsupported = std::count_if(
+        report.results.begin(), report.results.end(), [](const test_result& r) {
+          return r.actual == verdict::not_checked &&
+                 r.detail.starts_with("unsupported schema: ");
+        });
+    if (unsupported)
+      text += "  unsupported schemas: " + std::to_string(unsupported) + "\n";
     for (const auto& [reason, count] : skips_by_reason(report))
       text += "  skipped, " + std::string(reason) + ": " +
               std::to_string(count) + "\n";

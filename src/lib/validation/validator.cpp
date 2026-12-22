@@ -12,11 +12,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -56,17 +56,6 @@ namespace xb::validation {
               local == "noNamespaceSchemaLocation");
     }
 
-    // The test for the prefix of a QName value: the prefix xml is always
-    // bound.  Another prefix is bound when the event has a namespace for it.
-    // The test is valid as long as `event` is.
-    prefix_check
-    prefix_test(const xml_reader& event) {
-      return [&event](std::string_view prefix) {
-        return prefix == "xml" ||
-               !event.namespace_uri_for_prefix(prefix).empty();
-      };
-    }
-
     std::string
     quoted(std::string_view text) {
       return '\'' + std::string(text) + '\'';
@@ -76,6 +65,7 @@ namespace xb::validation {
     // the strings and the vectors keep their memory between elements.  (The
     // name and the position of the element are in the path_builder.)
     struct frame {
+      subtree* node = nullptr;
       const element_rule* element = nullptr;
       const type_rule* type = nullptr;
       content_model state = content_model::epsilon();
@@ -154,55 +144,6 @@ namespace xb::validation {
 
     // -- The text of "Expected" -----------------------------------------------
 
-    // The distinct names of the elements that the model can take next, in the
-    // order of the leaves of the type.  The model decides: the leaf of an
-    // element is in the first position when it is in the list of the leaves
-    // that accept the name.  (A wildcard that accepts the name does not
-    // count: the text says it in another way.)  The model answers one time
-    // for each distinct name.
-    std::vector<std::string>
-    next_names(const type_rule& type, const content_model& model) const {
-      std::vector<std::string> names;
-      std::unordered_set<qname> listed;
-      std::unordered_map<qname, std::vector<content_model::leaf_id>> first;
-      for (const std::size_t id : type.leaves) {
-        const particle_entry& entry = impl_.particles[id];
-        if (!entry.is_wildcard) {
-          const qname& name = impl_.elements[entry.element].name;
-          const auto at = first.try_emplace(name);
-          if (at.second) at.first->second = first_matches(model, name);
-          const auto& ids = at.first->second;
-          if (std::find(ids.begin(), ids.end(), id) != ids.end() &&
-              listed.insert(name).second) {
-            names.push_back(describe(name));
-          }
-        }
-      }
-      return names;
-    }
-
-    // True when a wildcard of the type is in the first position of the model.
-    // The model answers for the witness of the wildcard: the leaf of the
-    // wildcard must be in the list of the leaves that accept the witness.
-    bool
-    wildcard_can_come_next(const type_rule& type,
-                           const content_model& model) const {
-      return std::any_of(
-          type.leaves.begin(), type.leaves.end(),
-          [&](std::size_t id) { return wildcard_is_first(id, model); });
-    }
-
-    bool
-    wildcard_is_first(std::size_t id, const content_model& model) const {
-      const particle_entry& entry = impl_.particles[id];
-      if (entry.is_wildcard && entry.witness.has_value()) {
-        const auto ids = first_matches(model, *entry.witness);
-        return std::find(ids.begin(), ids.end(), id) != ids.end();
-      } else {
-        return false;
-      }
-    }
-
     static std::string
     joined(const std::vector<std::string>& names) {
       std::string text;
@@ -215,8 +156,23 @@ namespace xb::validation {
     // What can come next, as text: the names, then the wildcard.
     std::string
     expected_text(const type_rule& type, const content_model& model) const {
-      const auto names = next_names(type, model);
-      const bool wildcard = wildcard_can_come_next(type, model);
+      // Derivatives can reorder alternatives. Report them in schema order.
+      const auto leaves = first_leaves(model);
+      const std::unordered_set<content_model::leaf_id> first(leaves.begin(),
+                                                             leaves.end());
+      std::vector<std::string> names;
+      std::unordered_set<qname> listed;
+      bool wildcard = false;
+      for (const auto id : type.leaves) {
+        if (!first.contains(id)) continue;
+        const auto& entry = impl_.particles[id];
+        if (entry.is_wildcard) {
+          wildcard |= entry.witness.has_value();
+        } else {
+          const auto& name = impl_.elements[entry.element].name;
+          if (listed.insert(name).second) names.push_back(describe(name));
+        }
+      }
       const std::string wildcard_text = "an element that the wildcard allows";
       if (!names.empty() && wildcard) {
         return "Expected: " + joined(names) + ", or " + wildcard_text + ".";
@@ -241,7 +197,7 @@ namespace xb::validation {
     use_type(frame& f, std::size_t type) {
       f.type = &impl_.types[type];
       f.state = f.type->model;
-      f.state_limit = state_size_limit(f.type->model);
+      f.state_limit = state_size_limit(size(f.type->model), impl_.options);
     }
 
     frame&
@@ -405,6 +361,13 @@ namespace xb::validation {
         const std::size_t selected = selected_type(element, event);
         frame& f = push_frame(event, element, position, selected);
         if (choose_type(event, f, selected)) {
+          f.node = nullptr;
+          if (!nodes_.empty() || !element.identities.empty() ||
+              !f.type->assertions.empty()) {
+            f.node = &nodes_.emplace_back(event);
+            if (used_ > 1 && frames_[used_ - 2].node)
+              frames_[used_ - 2].node->children.push_back(f.node);
+          }
           check_attributes(event);
         } else {
           pop_frame();
@@ -452,6 +415,11 @@ namespace xb::validation {
         report_type_problem(event,
                             "The type " + describe(name) + " is not defined.");
         return false;
+      } else if (derives_from(found->second, selected) &&
+                 blocked(found->second, selected, f.element->block)) {
+        report_type_problem(event, "The derivation of " + describe(name) +
+                                       " is blocked.");
+        return false;
       } else if (!derives_from(found->second, selected)) {
         report_type_problem(event, "The type " + describe(name) +
                                        " is not derived from the type " +
@@ -463,6 +431,23 @@ namespace xb::validation {
         report_abstract_type(event, f);
         return true;
       }
+    }
+
+    bool
+    blocked(std::size_t type, std::size_t base,
+            const derivation_controls& block) const {
+      auto forbidden = impl_.types[base].block;
+      forbidden.extension |= block.extension;
+      forbidden.restriction |= block.restriction;
+      for (std::size_t steps = 0;
+           type != base && type != none && steps < impl_.types.size();
+           ++steps) {
+        const auto& rule = impl_.types[type];
+        if (rule.by_extension ? forbidden.extension : forbidden.restriction)
+          return true;
+        type = rule.base;
+      }
+      return false;
     }
 
     bool
@@ -573,7 +558,7 @@ namespace xb::validation {
     check_attribute_value(const xml_reader& event, const qname& name,
                           const attribute_rule& rule, std::string_view value) {
       check_value(event, impl_.values[rule.value], value, rule.fixed,
-                  "attribute", &name);
+                  rule.namespaces, "attribute", &name);
     }
 
     // The checks of a value in this order: the type, then the fixed value.
@@ -583,11 +568,24 @@ namespace xb::validation {
     void
     check_value(const xml_reader& event, const value_rule& type,
                 std::string_view value, const std::optional<std::string>& fixed,
-                const char* what, const qname* attribute) {
-      const auto reason = type.checker.check(value, prefix_test(event));
+                const value_namespaces& ns, const char* what,
+                const qname* attribute, bool supplied = false) {
+      const namespace_resolver schema = std::cref(ns);
+      const namespace_resolver document = [&event](std::string_view prefix) {
+        return event.namespace_uri_for_prefix(prefix);
+      };
+      const auto& scope = supplied ? schema : document;
+      const auto reason = type.checker.check_resolved(value, scope);
       const bool differs =
-          !reason && fixed && !type.checker.same_value(value, *fixed);
+          !reason && fixed &&
+          !type.checker.same_value_resolved(value, scope, *fixed, schema);
       if (!reason && !differs) {
+        if (auto* node = top().node) {
+          typed_text& field = attribute ? node->attributes[*attribute]
+                                        : static_cast<typed_text&>(*node);
+          field.text = type.checker.normalize(value);
+          field.parsed = value_access::read(type.checker, value, scope);
+        }
         register_value(event, type, value, attribute);
       } else if (reason) {
         report(event, value_path(attribute), "Invalid value: " + *reason);
@@ -652,6 +650,12 @@ namespace xb::validation {
           report(event, current_path(),
                  "Missing required attribute " + describe(allowed[i].name) +
                      ".");
+        } else if (f.seen[i] == 0 &&
+                   (allowed[i].default_value || allowed[i].fixed)) {
+          const auto& rule = allowed[i];
+          const auto& value = rule.fixed ? *rule.fixed : *rule.default_value;
+          check_value(event, impl_.values[rule.value], value, rule.fixed,
+                      rule.namespaces, "attribute", &rule.name, true);
         }
       }
     }
@@ -740,6 +744,18 @@ namespace xb::validation {
         --skip_depth_;
       } else {
         finish(event, top());
+        if (auto* node = top().node) {
+          node->nil = top().nil;
+          if (!node->nil) {
+            for (const auto& test : top().type->assertions)
+              if (!test(*node))
+                report(event, current_path(), "Element assertion failed.");
+            if (auto problem =
+                    check_identities(*node, top().element->identities))
+              report(event, current_path(), *problem);
+          }
+          if (node == &nodes_.front()) nodes_.clear();
+        }
         pop_frame();
       }
     }
@@ -791,15 +807,19 @@ namespace xb::validation {
           f.text.empty() && (element.fixed || element.default_value);
       if (!supplied) {
         check_value(event, impl_.values[f.type->value], f.text, element.fixed,
-                    "element", nullptr);
+                    element.namespaces, "element", nullptr);
       } else {
-        // The default or the fixed value stands for the empty text.
+        const auto& value =
+            element.fixed ? *element.fixed : *element.default_value;
+        check_value(event, impl_.values[f.type->value], value, element.fixed,
+                    element.namespaces, "element", nullptr, true);
       }
     }
 
     grammar grammar_; // keeps the compiled data alive
     const grammar::impl& impl_;
     error_sink& errors_;
+    std::deque<subtree> nodes_;
     std::vector<frame> frames_;
     std::size_t used_ = 0;       // the frames in use
     std::size_t skip_depth_ = 0; // inside a skipped subtree when more than 0

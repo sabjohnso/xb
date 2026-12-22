@@ -69,6 +69,9 @@ add_library(xb_objects OBJECT
   code_formatter.cpp
   validation/content_model.cpp
   validation/simple_type_value.cpp
+  validation/grammar_tables.cpp
+  validation/subtree.cpp
+  validation/xpath.cpp
   xml_names.cpp
   validation/lexical_text.cpp
   validation/lexical_number.cpp

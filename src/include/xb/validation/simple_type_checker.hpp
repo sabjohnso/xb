@@ -50,8 +50,8 @@
 ///     less is not decidable, and the bounds then reject the value.
 ///   - The std_regex engine matches bytes, not code points, and does not
 ///     know the XSD classes \p{..} and the subtraction of character classes.
-///     The re2 engine matches code points.  Both read \i, \I, \c and \C as
-///     ASCII classes.
+///     The RE2 engine matches code points, including Unicode 15.0 block
+///     escapes. Character-class subtraction is unsupported by both engines.
 ///   - Bounds on a type without an order (string, boolean, binary types)
 ///     are ignored.  Length facets on a type without a length (the numbers
 ///     and the date and time types) are ignored.
@@ -90,10 +90,20 @@ namespace xb::validation {
 
   /// Tells whether a namespace prefix is bound in the scope of a value.  The
   /// checker calls it for the prefix of each QName and NOTATION value.
+  /// Empty URI means an unbound prefix or an absent default namespace.
+  using namespace_resolver = std::function<std::string_view(std::string_view)>;
   using prefix_check = std::function<bool(std::string_view prefix)>;
 
   /// The compiled form of one simple type.
+  namespace detail {
+    struct value_access;
+    class table_stream;
+  } // namespace detail
+
   class simple_type_checker {
+    friend struct detail::value_access;
+    friend class detail::table_stream;
+
   public:
     /// Returns std::nullopt when text is a valid lexical form of the type
     /// (after the whitespace rule).  Returns a short reason otherwise.
@@ -105,6 +115,14 @@ namespace xb::validation {
     /// prefix.
     std::optional<std::string>
     check(std::string_view text, const prefix_check& bound) const;
+
+    std::optional<std::string>
+    check_resolved(std::string_view text,
+                   const namespace_resolver& resolve) const;
+    bool
+    same_value_resolved(std::string_view a, const namespace_resolver& left,
+                        std::string_view b,
+                        const namespace_resolver& right) const;
 
     /// Returns the text after the whitespace rule of the type.
     std::string

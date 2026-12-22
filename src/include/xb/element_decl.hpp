@@ -1,4 +1,8 @@
 #pragma once
+#include <xb/identity_constraint.hpp>
+#include <xb/value_namespaces.hpp>
+
+#include <xb/derivation_controls.hpp>
 
 #include <xb/annotation.hpp>
 #include <xb/qname.hpp>
@@ -21,7 +25,75 @@ namespace xb {
     std::vector<type_alternative> type_alternatives_;
     std::optional<annotation> doc_annotation_;
 
+    derivation_controls block_controls_;
+    derivation_controls final_controls_;
+    std::vector<qname> additional_heads_;
+    bool inherit_type_ = false;
+
+    value_namespaces namespaces_;
+    std::vector<identity_constraint> identities_;
+
   public:
+    const auto&
+    identities() const {
+      return identities_;
+    }
+
+    void
+    set_identities(std::vector<identity_constraint> ids) {
+      identities_ = std::move(ids);
+    }
+
+    const value_namespaces&
+    namespaces() const {
+      return namespaces_;
+    }
+
+    void
+    set_namespaces(value_namespaces ns) {
+      namespaces_ = std::move(ns);
+    }
+
+    const derivation_controls&
+    block_controls() const {
+      return block_controls_;
+    }
+
+    void
+    set_block_controls(derivation_controls value) {
+      block_controls_ = value;
+    }
+
+    const derivation_controls&
+    final_controls() const {
+      return final_controls_;
+    }
+
+    void
+    set_final_controls(derivation_controls value) {
+      final_controls_ = value;
+    }
+
+    const std::vector<qname>&
+    additional_heads() const {
+      return additional_heads_;
+    }
+
+    void
+    set_additional_heads(std::vector<qname> heads) {
+      additional_heads_ = std::move(heads);
+    }
+
+    bool
+    inherits_head_type() const {
+      return inherit_type_;
+    }
+
+    void
+    inherit_head_type() {
+      inherit_type_ = true;
+    }
+
     element_decl() = default;
 
     element_decl(qname name, qname type_name, bool nillable = false,

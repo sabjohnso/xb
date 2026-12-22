@@ -726,7 +726,7 @@ checks. In a dedicated CI job, run [[file:PLAN.org::#task-c14n-differential-fuzz
 per-tool counts. Missing tools, empty suites and mismatches must fail
 the job. Keep [[file:PLAN.org::#task-vector-generation][reviewed vectors]] usable offline.
 
-* IN-PROGRESS XML document validation against a schema                       :Validation:
+* DONE XML document validation against a schema                       :Validation:
   :PROPERTIES:
   :CUSTOM_ID: epic-xml-document-validation
   :END:
@@ -803,7 +803,7 @@ the job. Keep [[file:PLAN.org::#task-vector-generation][reviewed vectors]] usabl
    and the test-vector generator.  The feature is complete when each
    sample passes and each mutated sample fails.
 
-** TODO Derivation controls: block and final                           :Validation:
+** DONE Derivation controls: block and final                           :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-validation-derivation-controls
    :END:
@@ -812,7 +812,7 @@ the job. Keep [[file:PLAN.org::#task-vector-generation][reviewed vectors]] usabl
    substitution groups.  The feature is complete when each control has
    a passing and a failing test.
 
-** TODO XSD 1.1 features beyond the first version                       :Validation:
+** DONE XSD 1.1 features beyond the first version                       :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-validation-xsd11-extras
    :END:
@@ -820,7 +820,7 @@ Support assertions, explicit timezones, default attributes, substitution
 group membership and wildcard exclusions. Each rule needs passing and
 failing cases using parsed schemas.
 
-*** TODO Parse namespace and name exclusions on XSD wildcards
+*** DONE Parse namespace and name exclusions on XSD wildcards
     :PROPERTIES:
     :CUSTOM_ID: task-parse-namespace-and-name-exclusions-on-xsd-wildcards
     :CLOSES: [[file:ISSUES.org::#issue-14][14 Ignored XSD wildcard exclusions]]
@@ -831,35 +831,35 @@ and =##local= and resolving QNames in scope. Reject incompatible
 attributes and explicitly diagnose =##defined= and =##definedSibling=
 until supported. Validate allowed and excluded names using parsed schemas.
 
-*** TODO Validate XSD assertions on elements and simple values
+*** DONE Validate XSD assertions on elements and simple values
 :PROPERTIES:
 :CUSTOM_ID: task-validate-xsd-assertions-on-elements-and-simple-values
 :END:
 Cover xs:assert on element subtrees and xs:assertion on simple values
 with XPath 2.0 expressions that pass and fail.
 
-*** TODO Check explicit timezone constraints
+*** DONE Check explicit timezone constraints
 :PROPERTIES:
 :CUSTOM_ID: task-check-explicit-timezone-constraints
 :END:
 Test required, prohibited and optional timezones with values that
 include or omit an offset.
 
-*** TODO Apply schema default attributes
+*** DONE Apply schema default attributes
 :PROPERTIES:
 :CUSTOM_ID: task-apply-schema-default-attributes
 :END:
 Test defaultAttributes and defaultAttributesApply with inherited,
 disabled and explicitly supplied attributes.
 
-*** TODO Validate multiple substitution heads across documents
+*** DONE Validate multiple substitution heads across documents
 :PROPERTIES:
 :CUSTOM_ID: task-validate-multiple-substitution-heads-across-documents
 :END:
 Cover multiple heads and member types from a different schema document.
 Test valid and invalid substitutions.
 
-** TODO Identity constraints                                            :Validation:
+** DONE Identity constraints                                            :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-validation-identity-constraints
    :END:
@@ -867,7 +867,7 @@ Test valid and invalid substitutions.
    =xs:unique=, and the validator checks them.  The feature is complete
    when each constraint kind has a passing and a failing test.
 
-** TODO Conditional type assignment beyond the attribute subset         :Validation:
+** DONE Conditional type assignment beyond the attribute subset         :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-validation-cta-xpath
    :END:
@@ -875,7 +875,7 @@ Test valid and invalid substitutions.
    subset that =parse_cta_test= supports.  The feature is complete when
    the validator agrees with the XSD 1.1 rules on a test corpus.
 
-** TODO Generated grammar tables                                        :Validation:
+** DONE Generated grammar tables                                        :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-generated-grammar
    :END:
@@ -883,7 +883,7 @@ Test valid and invalid substitutions.
    needs no XSD files at run time.  The feature is complete when a
    generated grammar and a compiled grammar give the same errors.
 
-** IN-PROGRESS W3C XML Schema Test Suite (XSTS) conformance run         :Validation:
+** DONE W3C XML Schema Test Suite (XSTS) conformance run         :Validation:
    :PROPERTIES:
    :CUSTOM_ID: feature-xsts-conformance-run
    :END:
@@ -893,7 +893,7 @@ Test valid and invalid substitutions.
    unexpected pass fail the test.  The feature is complete when the
    nightly workflow runs the module and the results match the file.
 
-*** TODO Report unsupported schemas separately in XSTS
+*** DONE Report unsupported schemas separately in XSTS
    :PROPERTIES:
    :CUSTOM_ID: task-report-unsupported-schemas-separately-in-xsts
    :CLOSES: [[file:ISSUES.org::#issue-37][37 Ambiguous grammar compilation errors]]
@@ -904,7 +904,7 @@ Test valid and invalid substitutions.
    failures. Verify that the same unsupported input cannot pass either a
    valid or an invalid expectation.
 
-** TODO Compare QName and NOTATION values by expanded name
+** DONE Compare QName and NOTATION values by expanded name
 :PROPERTIES:
 :CUSTOM_ID: feature-compare-qname-and-notation-values-by-expanded-name
 :CLOSES: [[file:ISSUES.org::#issue-25][25 Lexical comparison of QName and NOTATION]]
@@ -915,7 +915,7 @@ names while retaining lexical text for pattern checks. Test both types
 with different prefixes for the same URI and with a prefix rebound to a
 different URI.
 
-** TODO List expected elements in one content model traversal
+** DONE List expected elements in one content model traversal
 :PROPERTIES:
 :CUSTOM_ID: feature-list-expected-elements-in-one-content-model-traversal
 :CLOSES: [[file:ISSUES.org::#issue-32][32 Repeated scans for expected element names]]
@@ -926,7 +926,7 @@ with existing diagnostics for substitutions, wildcards and duplicate
 names. Verify that increasing the number of candidate names does not
 increase the number of traversals per error.
 
-** TODO Use the derived node bound for nested repetitions
+** DONE Use the derived node bound for nested repetitions
 :PROPERTIES:
 :CUSTOM_ID: feature-use-the-derived-node-bound-for-nested-repetitions
 :CLOSES: [[file:ISSUES.org::#issue-36][36 Empirical counter-state bound]]
@@ -936,7 +936,7 @@ state. Align the test and =content_model.hpp= comments with the derivation
 and label 3 as the observed maximum. Run the content model tests to verify
 the revised property.
 
-** TODO Translate Unicode block escapes from versioned ranges
+** DONE Translate Unicode block escapes from versioned ranges
 :PROPERTIES:
 :CUSTOM_ID: feature-translate-unicode-block-escapes-from-versioned-ranges
 :CLOSES: [[file:ISSUES.org::#issue-71][71 Unicode block escapes fail to compile]]
@@ -946,7 +946,7 @@ character classes. Check boundaries and adjacent blocks in both
 generated code and the validator. Diagnose unknown names and unsupported
 dialects.
 
-** TODO Make the content model state limit configurable
+** DONE Make the content model state limit configurable
 :PROPERTIES:
 :CUSTOM_ID: feature-make-the-content-model-state-limit-configurable
 :CLOSES: [[file:ISSUES.org::#issue-44][44 Hardcoded content model state limit]]

@@ -1,4 +1,5 @@
 #include "cta_test.hpp"
+#include <xb/schema_error.hpp>
 
 #include "validation/common_names.hpp"
 #include "xml_names.hpp"
@@ -142,7 +143,7 @@ namespace xb {
     if (test.has_value()) {
       return std::move(*test);
     } else {
-      throw std::invalid_argument(
+      throw unsupported_schema(
           "The type alternative test '" + xpath + "' of the element " +
           describe(element) +
           " is not supported.  Use @name = 'value' or @name != 'value'.");

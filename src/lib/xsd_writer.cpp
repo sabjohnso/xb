@@ -169,6 +169,21 @@ namespace xb {
         ctx.attr("value", std::to_string(*facets.max_length));
         ctx.end();
       }
+      if (facets.explicit_timezone) {
+        ctx.start_xs("explicitTimezone");
+        switch (*facets.explicit_timezone) {
+          case timezone_rule::required:
+            ctx.attr("value", "required");
+            break;
+          case timezone_rule::prohibited:
+            ctx.attr("value", "prohibited");
+            break;
+          case timezone_rule::optional:
+            ctx.attr("value", "optional");
+            break;
+        }
+        ctx.end();
+      }
       if (facets.total_digits) {
         ctx.start_xs("totalDigits");
         ctx.attr("value", std::to_string(*facets.total_digits));

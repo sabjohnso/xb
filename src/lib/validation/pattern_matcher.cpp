@@ -94,7 +94,7 @@ namespace xb::validation::detail {
       }
 #else
       (void)translated;
-      throw std::invalid_argument("The RE2 engine is not available.");
+      throw unsupported_schema("The RE2 engine is not available.");
 #endif
     }
 
@@ -116,7 +116,8 @@ namespace xb::validation::detail {
 
   pattern_matcher::pattern_matcher(std::string_view xsd_pattern,
                                    xb::validation_engine which)
-      : impl_(std::make_shared<const impl>(impl{compile(xsd_pattern, which)})) {
+      : source_(xsd_pattern), engine_(which),
+        impl_(std::make_shared<const impl>(impl{compile(xsd_pattern, which)})) {
   }
 
   bool

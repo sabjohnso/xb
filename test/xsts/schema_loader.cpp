@@ -22,10 +22,8 @@ namespace xb::xsts {
     return error.what();
   }
 
-  // The exception guard of the schema load: a failure is a verdict.  The
-  // parser, the resolver and the compiler of xb throw different exception
-  // types for a schema that is not valid.  Until issue 37 of ISSUES.org
-  // gives a type for an unsupported construct, each one gives invalid.
+  // Only known input failures establish invalidity. Unexpected exceptions
+  // must escape so a broken processor cannot pass an invalid-schema test.
   load_outcome
   guarded_load(const std::vector<std::filesystem::path>& documents,
                const std::function<load_outcome(compiled_documents&)>& build,
@@ -37,7 +35,13 @@ namespace xb::xsts {
       // The same detail as a file of the suite that the driver cannot read.
       return {{verdict::not_checked, suite::unreadable_message(e.path())},
               nullptr};
-    } catch (const std::exception& e) {
+    } catch (const unsupported_schema& e) {
+      return {{verdict::not_checked,
+               std::string("unsupported schema: ") + e.what()},
+              nullptr};
+    } catch (const schema_input_error& e) {
+      return {{verdict::invalid, describe_failure(e)}, nullptr};
+    } catch (const std::invalid_argument& e) {
       return {{verdict::invalid, describe_failure(e)}, nullptr};
     }
   }

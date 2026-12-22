@@ -14,7 +14,7 @@
 ///     has a reference that does not resolve, a facet value or a pattern
 ///     that is not valid, a cycle (a group, an attribute group or a base
 ///     type that contains itself), or a type alternative with a test
-///     outside the subset (@name = 'value' and @name != 'value').
+///     outside the supported XPath subset.
 ///     Otherwise it returns a grammar.
 ///   - A grammar is immutable.  A copy shares the compiled data with the
 ///     original.  The grammar does not refer to the schema_set after
@@ -44,20 +44,18 @@
 ///     it.
 ///   - An xs:all that extends an xs:all is one all group.  Another extension
 ///     is the sequence of the content of the base and the own content.
-///   - Conditional type assignment with the tests of the subset.  A test is
-///     false when the attribute is absent (cta_test.hpp in the library
-///     source defines this one meaning, and the readers that xb generates
-///     use it).
+///   - Derivation controls, multiple substitution heads, explicitTimezone,
+///     default attributes and wildcard namespace and name exclusions.
+///   - Keys, unique constraints and key references within an element scope.
+///   - Assertions and type alternatives support comparisons, boolean
+///     operators, exists(), empty(), not(), count(), unprefixed attributes,
+///     child names and $value. Alternatives use only the start tag.
 ///
 /// Limits:
-///   - xs:assert and xs:assertion are not evaluated by the streaming
-///     validator.  The generated validate_<Type>() functions evaluate the
-///     supported subset.
-///   - explicitTimezone is not checked.
-///   - defaultAttributes is not applied.
-///   - A substitution group has one head.  A member that has more than one
-///     head is not supported, and the type of a member whose head is in
-///     another schema document is not supported.
+///   - XPath syntax outside this subset raises unsupported_schema.
+///     Generated binding readers still use the narrower parse_cta_test syntax.
+///   - Identity paths support child and attribute steps, unions, wildcards
+///     and an initial .//. Constraint references using ref are unsupported.
 ///   - xsi:type can name an anonymous type, through the name that the schema
 ///     reader gives to it ({tns}<name>_type).  The schema model does not
 ///     mark a type as anonymous, so the validator cannot refuse this name.
@@ -69,20 +67,27 @@
 ///   - The list of the elements that can come next in an error message names
 ///     a wildcard only as "an element that the wildcard allows", not by its
 ///     namespace constraint.
-///   - The schema parser reads no notNamespace and no notQName.  A schema
-///     that is built with the classes of xb can use them (wildcard::
-///     except_namespaces and wildcard::except_names).
+///   - notQName tokens ##defined and ##definedSibling require declaration
+///     context and are diagnosed as unsupported by the schema parser.
 
+#include <xb/schema_error.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/validation/simple_type_checker.hpp>
 
+#include <cstddef>
 #include <memory>
+#include <string>
+#include <string_view>
 
 namespace xb::validation {
 
   /// Options of grammar::compile.
   struct grammar_options {
     simple_type_options simple_types;
+    /// Maximum derivative size is floor + factor * original node count.
+    /// A zero factor sets a fixed limit. Overflow saturates at SIZE_MAX.
+    std::size_t state_size_floor = 4096;
+    std::size_t state_size_factor = 16;
   };
 
   namespace detail {
@@ -100,6 +105,15 @@ namespace xb::validation {
     ///         (an unresolved reference, a bad facet, a bad pattern, a cycle).
     static grammar
     compile(const schema_set& schemas, const grammar_options& options = {});
+
+    /// Versioned, binary C++ generation data. The loader accepts only
+    /// trusted tables emitted by this library for the same target.
+    std::string
+    tables() const;
+    static grammar
+    from_trusted_tables(std::string_view data);
+    std::string
+    cpp_header() const;
 
   private:
     explicit grammar(std::shared_ptr<const impl> compiled);

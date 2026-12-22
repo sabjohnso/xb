@@ -1,4 +1,5 @@
 #include <xb/expat_reader.hpp>
+#include <xb/schema_error.hpp>
 
 #include "feature_log.hpp"
 
@@ -325,14 +326,14 @@ namespace xb {
           parse_error_message(parser, impl_->depth_exceeded, impl_->max_depth);
       XML_ParserFree(parser);
       impl_->parser = nullptr;
-      throw std::runtime_error(msg);
+      throw schema_input_error(msg);
     }
 
     XML_ParserFree(parser);
     impl_->parser = nullptr;
 
     if (impl_->events.empty()) {
-      throw std::runtime_error("XML parse error: no content");
+      throw schema_input_error("XML parse error: no content");
     }
 
     // The first event is the start of the root element.

@@ -433,7 +433,7 @@ TEST_CASE("validator: an element wildcard applies processContents",
 TEST_CASE("validator: a substitution group member replaces its head",
           "[validation][validator][model]") {
   const std::string xsd = R"(
-    <xs:element name="head" type="xs:string"/>
+    <xs:element name="head" type="xs:anyType"/>
     <xs:element name="member" type="xs:int" substitutionGroup="head"/>
     <xs:element name="a">
       <xs:complexType><xs:sequence>
@@ -442,6 +442,9 @@ TEST_CASE("validator: a substitution group member replaces its head",
     </xs:element>)";
   CHECK(check(xsd, "<a><head>x</head><member>1</member></a>").empty());
   CHECK(one_error(check(xsd, "<a><member>x</member></a>"), "Invalid value"));
+  auto incompatible = xsd;
+  incompatible.replace(incompatible.find("xs:anyType"), 10, "xs:string");
+  CHECK_FALSE(check(incompatible, "<a><member>1</member></a>").empty());
 }
 
 TEST_CASE("validator: a name in a namespace matches by namespace",
@@ -1957,7 +1960,7 @@ TEST_CASE("validator: the text of Expected names each kind of wildcard",
        {"", "namespace=\"##other\"", "namespace=\"##local\"",
         "namespace=\"urn:x urn:y\"", "namespace=\"##targetNamespace\"",
         "namespace=\"##any\" notQName=\"witness\"",
-        "namespace=\"##other\" notQName=\"##defined\""}) {
+        "namespace=\"##other\" notQName=\"xml:lang\""}) {
     INFO(any_attributes);
     const std::string body =
         "<xs:element name=\"r\"><xs:complexType><xs:sequence>"
@@ -2024,8 +2027,7 @@ TEST_CASE("validator: the text of Expected names a wildcard whose notQName "
   // exclude (see wildcard_witness.hpp).  This wildcard has no target
   // namespace.  notQName excludes the name "witness" in the no namespace
   // and in the namespace "urn:xb:witness".  The wildcard still accepts other
-  // names, so the text must name it.  (The schema reader reads no notQName,
-  // so the test builds the schema in code.)
+  // names, so the text must name it.
   xb::wildcard wc;
   wc.process = xb::process_contents::skip;
   wc.except_names = {xb::qname("", "witness"),
@@ -2701,7 +2703,22 @@ TEST_CASE("validator: a content model that grows too much is an error",
         <xs:element name="s" type="xs:int"/>
       </xs:sequence></xs:complexType>
     </xs:element>)";
-  const auto g = compile_body(xsd);
+  const auto schemas = parse_set(schema_text(xsd));
+  const auto g = grammar::compile(schemas);
+  const auto valid = "<w><r>" + repeated("<a/>", 5000) + "</r><s>1</s></w>";
+  const auto limited = errors_with(g, valid);
+  REQUIRE(limited.size() == 1);
+  CHECK(contains(limited.front().message, "too complex"));
+  xb::validation::grammar_options options;
+  options.state_size_floor = 50000;
+  const auto larger = grammar::compile(schemas, options);
+  options.state_size_floor = 0;
+  CHECK(errors_with(larger, valid).empty());
+  options.state_size_factor = 1;
+  const auto small = grammar::compile(schemas, options);
+  const auto short_xml = "<w><r>" + repeated("<a/>", 12) + "</r><s>1</s></w>";
+  CHECK(errors_with(g, short_xml).empty());
+  CHECK_FALSE(errors_with(small, short_xml).empty());
   const std::string xml =
       "<w><r>" + repeated("<a/>", 20000) + "</r><s>x</s></w>";
   const auto errors = errors_with(g, xml);
@@ -3084,4 +3101,34 @@ TEST_CASE("path_builder: the size of a path does not depend on the depth",
         reference_path(std::vector<path_step>(100000, path_step{"", "a", 1}))
             .size());
   CHECK(path.current().size() < 100);
+}
+
+TEST_CASE(
+    "validator: parsed wildcard exclusions constrain children and attributes",
+    "[validation][validator]") {
+  const auto g = compile_body(R"(<xs:element name="r" xmlns:p="urn:p">
+    <xs:complexType><xs:sequence>
+    <xs:any notNamespace="##local urn:no" notQName="p:no" processContents="skip"/>
+    </xs:sequence><xs:anyAttribute notQName="p:no" processContents="skip"/>
+    </xs:complexType></xs:element>)");
+  CHECK(errors_with(g, "<r xmlns:x='urn:p' x:ok='1'><x:ok/></r>").empty());
+  for (const auto* doc : {"<r><a/></r>", "<r><a xmlns='urn:no'/></r>",
+                          "<r xmlns:x='urn:p'><x:no/></r>",
+                          "<r xmlns:x='urn:p' x:no='1'><x:ok/></r>"})
+    CHECK_FALSE(errors_with(g, doc).empty());
+}
+
+TEST_CASE("validator: explicitTimezone distinguishes absent and zero offsets",
+          "[validation][validator]") {
+  for (const std::string rule : {"required", "prohibited", "optional"}) {
+    const auto g = compile_body(
+        "<xs:element name='d'><xs:simpleType><xs:restriction base='xs:date'>"
+        "<xs:explicitTimezone value='" +
+        rule + "'/></xs:restriction></xs:simpleType></xs:element>");
+    for (const std::string zone : {"", "Z", "+00:00", "-04:30"}) {
+      const auto xml = "<d>2000-01-01" + zone + "</d>";
+      CHECK(errors_with(g, xml).empty() ==
+            (rule == "optional" || (zone.empty() == (rule == "prohibited"))));
+    }
+  }
 }

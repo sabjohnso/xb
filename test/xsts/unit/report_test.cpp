@@ -103,3 +103,13 @@ TEST_CASE("A summary without skips is one line", "[xsts][report]") {
   CHECK(format_summary("x", run_report{}, 0) ==
         "x: 0 tests, 0 passed, 0 known failures, 0 skipped\n");
 }
+
+TEST_CASE("The summary counts unsupported schema tests separately", "[xsts]") {
+  run_report report;
+  report.results = {
+      {"u", verdict::invalid, verdict::not_checked,
+       "unsupported schema: wildcard"},
+      {"m", verdict::valid, verdict::not_checked, "missing file"}};
+  CHECK(format_summary("c", report, 2).find("unsupported schemas: 1") !=
+        std::string::npos);
+}

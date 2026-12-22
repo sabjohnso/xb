@@ -1247,6 +1247,8 @@ TEST_CASE("content_model: first_matches names the leaves in first position",
   const auto any = cm::leaf(name_test::any_namespace(), 3);
   const auto maybe_a = cm::repeat(a, occurrence{0, 1});
 
+  CHECK(first_leaves(cm::sequence(a, b)) == ids{1});
+  CHECK(first_leaves(cm::sequence(maybe_a, any)) == ids{1, 3});
   CHECK(first_matches(cm::sequence(a, b), name('a')) == ids{1});
   CHECK(first_matches(cm::sequence(a, b), name('b')).empty());
   // The first part can be empty, so the second part is also in first
@@ -1999,6 +2001,10 @@ TEST_CASE("content_model law: choice_of lists the leaves in the order of their "
     RC_CLASSIFY(shuffled != picks, "the shuffle changes the order");
     for (const auto* order : {&picks, &shuffled}) {
       const auto model = content_model::choice_of(leaves_of(*order));
+      std::vector<content_model::leaf_id> expected;
+      for (const auto& p : *order)
+        if (!contains_id(expected, p.id)) expected.push_back(p.id);
+      RC_ASSERT(first_leaves(model) == expected);
       RC_ASSERT(first_matches(model, name(x)) ==
                 reference_first_matches(*order, x));
     }
@@ -2825,14 +2831,9 @@ namespace {
     return states;
   }
 
-  // The nodes that one counter state needs at most.  The first bound was 7:
-  // an alternative is a sequence of the rest of the inner repeat (at most 2
-  // nodes) and the rest of the outer repeat (at most 3 nodes), and the choice
-  // of k alternatives has k - 1 more nodes.  A measurement of the largest
-  // derivative over 3 runs of 5000 random cases (inner and outer ranges, and
-  // lengths up to 40) gave at most 3 nodes for each state.  So the bound is
-  // 3, and the law fails when a derivative needs more nodes for a state.
-  constexpr std::size_t nodes_per_state = 3;
+  // The two repeat remainders need at most 2 and 3 nodes. The sequence
+  // and enclosing choice add at most one each. Trials observed only 3.
+  constexpr std::size_t nodes_per_state = 2 + 3 + 1 + 1;
 
 } // namespace
 

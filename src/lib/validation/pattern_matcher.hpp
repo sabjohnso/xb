@@ -58,6 +58,10 @@ namespace xb::validation::detail {
     matches(std::string_view text) const;
 
   private:
+    friend class table_stream;
+    pattern_matcher() = default;
+    std::string source_;
+    xb::validation_engine engine_{};
     std::shared_ptr<const impl> impl_;
   };
 

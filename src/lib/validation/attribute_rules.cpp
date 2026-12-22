@@ -110,6 +110,10 @@ namespace xb::validation::detail {
       rule.name = use.name;
       rule.value = checkers_.value_of(type);
       rule.required = use.required;
+      const bool inherited = global && !use.fixed_value && !use.default_value;
+      rule.namespaces = inherited ? global->namespaces() : use.namespaces;
+      rule.default_value =
+          inherited ? global->default_value() : use.default_value;
       rule.fixed = use.fixed_value;
       if (!rule.fixed && global != nullptr) rule.fixed = global->fixed_value();
       return rule;

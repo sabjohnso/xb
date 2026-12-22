@@ -5,9 +5,28 @@
 wgMeta/substitution-groups.testSet#sg-abstract-edc/schemaTest	valid	untriaged
 wgMeta/substitution-groups.testSet#sg-abstract-upa/schemaTest	valid	untriaged
 wgMeta/substitution-groups.testSet#sg-abstract-upa2/schemaTest	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/snn	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns1	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/nsn	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/s1sn	valid	untriaged
-wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/ssn	valid	untriaged
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/s1n	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sn1	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sne	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/snn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/snn1	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/snneg	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-1/sns1	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/esn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/n1sn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/negsn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/nsn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/s1sn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-2/ssn	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snbranch	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snea	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/sneb	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snec	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snn1a	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snn1b	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/snn1c	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/sns1a	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/sns1b	not_checked	unsupported schema: notQName ##definedSibling
+wgMeta/substitution-groups.testSet#sg-and-defined-Sibling-3/sns1c	not_checked	unsupported schema: notQName ##definedSibling

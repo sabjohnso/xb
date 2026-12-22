@@ -91,41 +91,64 @@ The parts of `xb::validation`:
 `check_document` collects 100 errors by default. Give `std::nullopt` as the
 limit only for a trusted document.
 
+## Generate a grammar
+
+Run `xb generate --generate-grammar -o generated order.xsd` to write
+`xb_grammar.hpp` alongside the bindings. Link the program with xb and
+include the generated header.
+
+```cpp
+#include "xb_grammar.hpp"
+#include <xb/validation/document_check.hpp>
+
+auto result = xb::validation::check_document(
+    xb_generated::document_grammar(), xml);
+```
+
+The header stores the compiled grammar tables. The first call restores
+the tables and prepares pattern matchers and predicates. Subsequent calls
+share that grammar. No XSD files are needed at run time. Regenerate the
+header when changing xb versions or target word size. Use only trusted
+generated tables. The table loader assumes all indices and records are valid.
+
 ## What the Validator Checks
 
-The validator checks these items:
-
-- The content models of complex types, with their occurrences, and the
-  attributes, with their types and their use.
-- Simple types: the lexical form, the whitespace rule, all facets of the
-  restriction chain, lists and unions.
-- `xsi:type`, `xsi:nil`, abstract components, substitution groups, element
-  and attribute wildcards, and open content.
-- `ID` and `IDREF`.
-- Conditional type assignment with tests of the form `@name = 'value'` and
-  `@name != 'value'`. A test is false when the attribute is absent.
+- Complex content models, occurrences, attributes and their declared types,
+  including `defaultAttributes` and `defaultAttributesApply`.
+- Simple types, whitespace, restriction facets including `explicitTimezone`,
+  lists and unions. QName and NOTATION comparisons resolve prefixes in the
+  scope of each value. Patterns still see normalized lexical text.
+- `xsi:type`, `xsi:nil`, abstract components, derivation controls and
+  substitution groups, including multiple heads in different documents.
+- Element and attribute wildcards, namespace and QName exclusions and open
+  content.
+- `ID`, `IDREF`, and scoped `xs:key`, `xs:unique` and `xs:keyref` tuples.
+- Assertions on simple values and subtrees and conditional type assignment.
+  Type alternatives see the start tag and are tested in declaration order.
 
 ## Limits
 
-The header `xb/validation/grammar.hpp` lists the limits of the validator.
-The main limits are:
-
-- The streaming validator does not evaluate `xs:assert` and `xs:assertion`.
-  The generated `validate_<Type>()` functions evaluate the supported subset.
-- It does not check `explicitTimezone` and does not apply
-  `defaultAttributes`.
-- It does not check identity constraints (`xs:key`, `xs:keyref` and
-  `xs:unique`), and does not apply `block` and `final`.
-- A type alternative with another test is an error of `grammar::compile`
-  (and of the code generator).
+- XPath support includes comparisons, boolean operators, `not()`,
+  `exists()`, `empty()`, child counts, unprefixed names and `$value`.
+  Examples include `$value gt 0` and `count(item) eq @n`. Generated binding
+  readers accept a narrower set of alternative tests than the validator.
+- Identity paths support child and attribute steps, wildcards, unions and
+  an initial `.//`. Keys and references are matched within the same owner.
+- Unimplemented expressions, identity constraint declarations using `ref`,
+  and `notQName` tokens `##defined` and `##definedSibling` raise
+  `xb::unsupported_schema`. This exception derives from `std::invalid_argument`.
+  Catch it first to distinguish unsupported schemas from invalid input.
+- RE2 supports Unicode 15.0 block escapes. Both pattern engines reject
+  character-class subtraction.
 
 ## Hostile Documents
 
-A document from an untrusted source cannot make the validator use much
-time or memory:
-
-- The state of a content model has a limit. A document that exceeds the
-  limit gets one error for the element.
+- The maximum content model state size is
+  `state_size_floor + state_size_factor * original_node_count` in
+  `grammar_options`. The defaults are 4096 and 16. A zero factor sets a
+  fixed limit. Exceeding the limit produces one error for the element.
+- Assertions and identity constraints retain the subtree of their owner
+  until its end tag. Limit input sizes when validating untrusted documents.
 - `expat_reader` refuses nesting deeper than 10 000 levels
   (`expat_reader_options::max_depth`).
 - RE2 is the default pattern engine. Use `std::regex` only for trusted

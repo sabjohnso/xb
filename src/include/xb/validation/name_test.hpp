@@ -43,7 +43,13 @@
 
 namespace xb::validation {
 
+  namespace detail {
+    class table_stream;
+  }
+
   class name_test {
+    friend class detail::table_stream;
+
   public:
     /// Matches the name `name` only.
     static name_test

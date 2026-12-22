@@ -705,10 +705,14 @@ TEST_CASE("integer: many divisions of a long value by 10 do one pass over the "
   CHECK(ratio < 22);
 }
 
+namespace {
+  __extension__ typedef unsigned __int128 uint128;
+} // namespace
+
 TEST_CASE("integer: the digit text reference agrees with 128-bit arithmetic",
           "[integer]") {
   // The reference of the laws must be right itself.
-  const auto text = [](unsigned __int128 value) {
+  const auto text = [](uint128 value) {
     std::string out;
     for (; value != 0; value /= 10) {
       out.insert(out.begin(),
@@ -734,9 +738,9 @@ TEST_CASE("integer: the digit text reference agrees with 128-bit arithmetic",
       const auto da = digit_text::make_number(false, text(a));
       const auto db = digit_text::make_number(false, text(b));
       CHECK(digit_text::add(da, db).digits ==
-            text(static_cast<unsigned __int128>(a) + b));
+            text(static_cast<uint128>(a) + b));
       CHECK(digit_text::multiply(da, db).digits ==
-            text(static_cast<unsigned __int128>(a) * b));
+            text(static_cast<uint128>(a) * b));
       const auto difference = digit_text::subtract(da, db);
       CHECK(difference.negative == (a < b));
       CHECK(difference.digits == text(a < b ? b - a : a - b));
@@ -781,7 +785,6 @@ TEST_CASE("integer: leading zeros do not count against the digit cap",
 namespace {
 
   __extension__ typedef __int128 int128;
-  __extension__ typedef unsigned __int128 uint128;
 
   std::string
   int128_text(int128 value) {

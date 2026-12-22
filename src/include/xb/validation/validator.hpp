@@ -52,20 +52,16 @@
 /// open elements) between events.  A content-model step may allocate.
 ///   - A child costs O(1) for the count among its siblings (a hash table for
 ///     an element with many different child names).
-///   - The size of the content-model state of one element has a limit (16
+///   - The size of the content-model state of one element has a limit (by
+///   default 16
 ///     times the size of the model of its type, and 4096 more).  A document
 ///     that makes the state larger gets one error ("The content model of this
 ///     element is too complex."), and the validator skips the children of
 ///     the element and does not check its content.  The work for each child
 ///     is then at most the size of this limit.
 ///
-/// Limits (the validator does not check these, and does not report them):
-///   - xs:assert and xs:assertion.  The generated validate_<Type>()
-///     functions evaluate the supported subset.
-///   - explicitTimezone.
-///   - defaultAttributes.
-///   - A substitution group with more than one head, and the type of a member
-///     whose head is in another schema document.
+/// Assertions and identity constraints retain the selected element subtree
+/// until its end tag. See grammar.hpp for the supported XPath expressions.
 ///
 /// A validator is for one document, and it is not thread-safe.  It keeps a
 /// copy of the grammar, so the grammar can go out of scope first.

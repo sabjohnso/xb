@@ -3,7 +3,7 @@
 // The translation of XSD patterns for the regular-expression engines
 // (internal header).  The code generator and the validator share it.
 //
-// An XSD pattern has the meaning of a whole-text match.  Four points of its
+// An XSD pattern has the meaning of a whole-text match.  Several points of its
 // syntax differ from the syntax of the engines, and the translation changes
 // them:
 //   - The dot matches each character except the line feed and the
@@ -31,9 +31,8 @@
 //     alternative, because RE2 has no class for the unassigned code points.
 //     The translation throws std::invalid_argument for a negated class that
 //     has \W and other items.
-//   - A construct outside the supported subset stays as it is: the names of
-//     Unicode blocks ("\p{IsBasicLatin}") make the engine report a compile
-//     error.  The subtraction of a character class ("[a-z-[aeiou]]") is not
+//   - Unicode block escapes expand to ranges for RE2.
+//   - The subtraction of a character class ("[a-z-[aeiou]]") is not
 //     refused by the engines, so uses_class_subtraction() finds it, and the
 //     validator refuses the pattern with a message.
 //
@@ -52,7 +51,10 @@
 
 #include <xb/naming.hpp>
 
+#include "unicode_blocks.hpp"
 #include "xml_name_ranges.hpp"
+#include <algorithm>
+#include <xb/schema_error.hpp>
 
 #include <array>
 #include <cstddef>
@@ -338,9 +340,31 @@ namespace xb {
       }
 
       void
+      take_block(bool inverse) {
+        const auto start = at_ + 5; // after the opening escape and Is
+        const auto end = in_.find('}', start);
+        const auto name = in_.substr(start, end - start);
+        const auto* entry =
+            std::ranges::lower_bound(blocks, name, {}, &unicode_block::name);
+        if (end == in_.npos || entry == std::end(blocks) || entry->name != name)
+          throw std::invalid_argument("Unknown Unicode block: " +
+                                      std::string(name));
+        if (dialect_ != pattern_dialect::re2)
+          throw unsupported_schema("Unicode block escapes require RE2.");
+        if (!in_class_) out_ += '[';
+        out_ += ranges_content(std::span(&entry->range, 1), inverse, dialect_);
+        if (!in_class_) out_ += ']';
+        at_ = end + 1;
+      }
+
+      void
       take_escape_pair() {
         const char next = in_[at_ + 1];
-        if (holds_back_until_class_end(next)) {
+        if ((next == 'p' || next == 'P') &&
+            in_.substr(at_ + 2).starts_with("{Is")) {
+          take_block(next == 'P');
+          return;
+        } else if (holds_back_until_class_end(next)) {
           class_has_word_complement_ = true;
         } else if (is_class_letter(next)) {
           out_ += class_escape(next, in_class_, dialect_);
@@ -393,7 +417,7 @@ namespace xb {
           out_.resize(class_start_);
           out_ += "[" + word + "]";
         } else {
-          throw std::invalid_argument(
+          throw unsupported_schema(
               "The pattern is not valid: a negated character class with \\W "
               "and other items is not supported.");
         }
@@ -481,7 +505,7 @@ namespace xb {
     if (!uses_class_subtraction(xsd_pattern)) {
       return translate_xsd_pattern(xsd_pattern, dialect);
     } else {
-      throw std::invalid_argument(
+      throw unsupported_schema(
           "The pattern '" + std::string(xsd_pattern) +
           "' is not valid: the subtraction of a character class is not "
           "supported.");

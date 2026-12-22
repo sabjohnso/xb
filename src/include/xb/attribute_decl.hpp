@@ -1,4 +1,5 @@
 #pragma once
+#include <xb/value_namespaces.hpp>
 
 #include <xb/qname.hpp>
 
@@ -13,7 +14,19 @@ namespace xb {
     std::optional<std::string> default_value_;
     std::optional<std::string> fixed_value_;
 
+    value_namespaces namespaces_;
+
   public:
+    const value_namespaces&
+    namespaces() const {
+      return namespaces_;
+    }
+
+    void
+    set_namespaces(value_namespaces ns) {
+      namespaces_ = std::move(ns);
+    }
+
     attribute_decl() = default;
 
     attribute_decl(qname name, qname type_name,
@@ -61,6 +74,7 @@ namespace xb {
     /// Then `name` is the name of the global attribute, and `type_name` is
     /// empty: the type is in the global declaration.
     bool is_reference = false;
+    value_namespaces namespaces = {};
 
     /// True when the use has no type name and is not required.  The code
     /// generator skips such a use.  The use can be a prohibited attribute,

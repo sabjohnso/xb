@@ -14,11 +14,8 @@
 ///     compiles.
 ///   - guarded_load gives not_checked, with suite::unreadable_message, when
 ///     a schema document cannot be read.
-///   - guarded_load gives invalid for each other std::exception of the read,
-///     the resolve, the compile and `build`.  The detail is
-///     `describe_failure` of the exception.  The default detail is what().
-///   - guarded_load gives no schema for a verdict that is not valid, and it
-///     does not throw a std::exception.
+///   - Unsupported constructs give not_checked. Known input errors give
+///     invalid with describe_failure(error). Unexpected failures propagate.
 
 #include "processor.hpp"
 

@@ -8,6 +8,7 @@
 
 #include "../cta_test.hpp"
 #include "type_checkers.hpp"
+#include "xpath.hpp"
 
 #include <xb/occurrence.hpp>
 #include <xb/qname.hpp>
@@ -35,7 +36,9 @@ namespace xb::validation {
       qname name;
       std::size_t value = none; ///< Index in grammar::impl::values.
       bool required = false;
+      std::optional<std::string> default_value;
       std::optional<std::string> fixed;
+      value_namespaces namespaces = {};
     };
 
     /// An attribute wildcard.  It matches a name when each test in `all_of`
@@ -63,6 +66,7 @@ namespace xb::validation {
 
     /// What a validator needs to know about a type.
     struct type_rule {
+      std::vector<predicate> assertions;
       qname name;
       /// An abstract complex type is valid only through xsi:type.
       bool is_abstract = false;
@@ -70,6 +74,9 @@ namespace xb::validation {
       /// extension, union membership), the type itself included, and
       /// xs:anyType.  Indices in types.  Sorted.
       std::vector<std::size_t> ancestors;
+      derivation_controls block;
+      bool by_extension = false;
+      std::size_t base = none;
       /// Text is allowed (mixed content, or xs:anyType).
       bool text_allowed = false;
       /// The text is the value of a simple type.  Index in values, or none.
@@ -89,7 +96,9 @@ namespace xb::validation {
     /// meaning of the test is cta_condition::holds().  The attribute is
     /// condition.attribute().
     struct type_alternative_rule {
-      cta_condition condition;
+      std::string source;
+      std::optional<cta_condition> condition;
+      predicate expression;
       std::size_t type = none; ///< Index in types.
     };
 
@@ -99,16 +108,18 @@ namespace xb::validation {
     /// beyond this limit is too complex, and the validator stops the work for
     /// the element (see validator.hpp).
     inline std::size_t
-    state_size_limit(const content_model& model) {
-      constexpr std::size_t floor = 4096;
-      constexpr std::size_t factor = 16;
-      constexpr std::size_t room =
-          (std::numeric_limits<std::size_t>::max() - floor) / factor;
-      return floor + factor * std::min(size(model), room);
+    state_size_limit(std::size_t nodes, const grammar_options& options) {
+      const auto floor = options.state_size_floor;
+      const auto factor = options.state_size_factor;
+      constexpr auto max = std::numeric_limits<std::size_t>::max();
+      if (factor == 0 || nodes <= (max - floor) / factor)
+        return floor + factor * nodes;
+      return max;
     }
 
     /// One element declaration.
     struct element_rule {
+      std::vector<identity_constraint> identities;
       qname name;
       /// Index in types.  The type of the element when no alternative
       /// applies: the default alternative, or the declared type.
@@ -116,9 +127,11 @@ namespace xb::validation {
       /// The alternatives with a test, in the order of the schema.
       std::vector<type_alternative_rule> alternatives;
       std::size_t name_id = none;
+      derivation_controls block;
       bool nillable = false;
       bool is_abstract = false;
       std::optional<std::string> fixed;
+      value_namespaces namespaces = {};
       std::optional<std::string> default_value;
     };
 
@@ -147,6 +160,7 @@ namespace xb::validation {
   } // namespace detail
 
   struct grammar::impl {
+    grammar_options options;
     std::vector<detail::value_rule> values;
     std::vector<detail::type_rule> types;
     std::vector<detail::element_rule> elements;

@@ -95,14 +95,16 @@ operator new(std::size_t size) {
   }
 }
 
-void
+// Keep the malloc/free pair behind the replacement operators. Inlining
+// delete alone makes GCC diagnose a mismatched new/free at the call site.
+[[gnu::noinline]] void
 operator delete(void* memory) noexcept {
   std::free(memory);
 }
 
 void
 operator delete(void* memory, std::size_t) noexcept {
-  std::free(memory);
+  ::operator delete(memory);
 }
 
 TEST_CASE("grammar: a schema with all kinds of content compiles",
@@ -635,4 +637,19 @@ TEST_CASE("grammar: the allocations of a document grow with the number of "
   const double small = double(document_allocations(small_grammar, 100));
   const double large = double(document_allocations(large_grammar, 400));
   CHECK(large / small < 6.0);
+}
+
+TEST_CASE("grammar: state limits preserve defaults and saturate safely",
+          "[validation][grammar]") {
+  grammar_options opts;
+  CHECK(opts.state_size_floor == 4096);
+  CHECK(opts.state_size_factor == 16);
+  const auto max = std::numeric_limits<std::size_t>::max();
+  CHECK(xb::validation::detail::state_size_limit(max, opts) == max);
+  opts.state_size_factor = 0;
+  CHECK(xb::validation::detail::state_size_limit(max, opts) == 4096);
+  opts.state_size_factor = 3;
+  opts.state_size_floor = max - 4;
+  CHECK(xb::validation::detail::state_size_limit(1, opts) == max - 1);
+  CHECK(xb::validation::detail::state_size_limit(2, opts) == max);
 }

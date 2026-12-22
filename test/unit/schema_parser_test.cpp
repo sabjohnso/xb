@@ -2824,3 +2824,41 @@ TEST_CASE("schema_parser: an assert in simpleContent is kept",
     CHECK(t->attributes().size() == 1);
   }
 }
+
+TEST_CASE("schema_parser: wildcard exclusions use the local namespace scope",
+          "[schema_parser]") {
+  const auto s = parse_xsd(R"(
+    <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+               targetNamespace="urn:t" xmlns:p="urn:outer">
+      <xs:complexType name="Open">
+        <xs:sequence><xs:any notNamespace="##targetNamespace ##local"
+           xmlns:p="urn:inner" notQName="p:x p:y"/></xs:sequence>
+        <xs:anyAttribute notNamespace="urn:other" notQName="p:z"/>
+      </xs:complexType>
+    </xs:schema>)");
+  const auto& type = s.complex_types().at(0);
+  const auto& group = std::get<complex_content>(type.content().detail);
+  const auto& w =
+      std::get<wildcard>(group.content_model->particles().at(0).term);
+  CHECK(w.except_namespaces == std::vector<std::string>{"urn:t", ""});
+  CHECK(w.except_names ==
+        std::vector<qname>{{"urn:inner", "x"}, {"urn:inner", "y"}});
+  REQUIRE(type.attribute_wildcard());
+  CHECK(type.attribute_wildcard()->except_names ==
+        std::vector<qname>{{"urn:outer", "z"}});
+  CHECK(type.attribute_wildcard()->except_namespaces ==
+        std::vector<std::string>{"urn:other"});
+}
+
+TEST_CASE("schema_parser: invalid or unsupported exclusions are diagnosed",
+          "[schema_parser]") {
+  for (const auto* attrs :
+       {R"(namespace="##any" notNamespace="urn:x")", R"(notQName="##defined")",
+        R"(notQName="##definedSibling")", R"(notQName="unbound:a")",
+        R"(notNamespace="##any")"}) {
+    const std::string head =
+        R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:sequence><xs:any )";
+    CHECK_THROWS(parse_xsd(head + attrs +
+                           "/></xs:sequence></xs:complexType></xs:schema>"));
+  }
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include <xb/value_namespaces.hpp>
 
 // The facets of one restriction step of a simple type.
 //
@@ -20,6 +21,8 @@
 
 namespace xb {
 
+  enum class timezone_rule { optional, required, prohibited };
+
   struct facet_set {
     std::vector<std::string> enumeration;
     std::vector<std::string> patterns;
@@ -33,6 +36,8 @@ namespace xb {
     std::optional<std::size_t> total_digits;
     std::optional<std::size_t> fraction_digits;
     std::optional<whitespace_mode> whitespace;
+    std::optional<timezone_rule> explicit_timezone;
+    std::vector<value_namespaces> enumeration_namespaces = {};
 
     bool
     operator==(const facet_set&) const = default;

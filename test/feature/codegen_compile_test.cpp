@@ -456,8 +456,12 @@ namespace {
   bool
   build_program(const std::vector<cpp_file>& files,
                 const std::string& main_body, const fs::path& tmp_dir,
-                const std::string& extra_link_flags = "") {
+                const std::string& extra_link_flags = "",
+                const std::string& grammar_header = "") {
     fs::create_directories(tmp_dir);
+    if (!grammar_header.empty()) {
+      std::ofstream(tmp_dir / "xb_grammar.hpp") << grammar_header;
+    }
     cpp_writer writer;
     for (const auto& file : files) {
       std::ofstream out(tmp_dir / file.filename);
@@ -465,6 +469,9 @@ namespace {
     }
     {
       std::ofstream out(tmp_dir / "main.cpp");
+      if (!grammar_header.empty())
+        out << "#include \"xb_grammar.hpp\"\n#include "
+               "<xb/validation/validator.hpp>\n";
       for (const auto& file : files) {
         if (file.kind == file_kind::header)
           out << "#include \"" << file.filename << "\"\n";
@@ -764,6 +771,41 @@ TEST_CASE("pattern facet: the generated check and the validator agree on \\i "
 // is -lre2).  The structural test in codegen_test.cpp stays for the other
 // builds.
 #ifdef XB_TEST_RE2_RUN
+TEST_CASE("generated grammar header works without the source schema",
+          "[codegen][compile][validation]") {
+  const auto g =
+      validation::grammar::compile(parse_text_schema(cta_agree_schema));
+  const auto dir = fs::temp_directory_path() / "xb_run_grammar_header";
+  const std::string body = R"cpp(
+    const auto& g = xb_generated::document_grammar();
+    for (std::string kind : {"car", "bike"}) {
+      std::string xml = "<garage xmlns='urn:c'><vehicle kind='" + kind + "'/></garage>";
+      xb::expat_reader reader(xml);
+      xb::validation::collect_errors errors;
+      xb::validation::validate(reader, g, errors);
+      if (errors.errors().empty() != (kind == "car")) return 1;
+    }
+    return 0;
+  )cpp";
+  REQUIRE(build_program({}, body, dir, "-lre2 -pthread", g.cpp_header()));
+  CHECK(std::system((dir / "test_exe").string().c_str()) == 0);
+  fs::remove_all(dir);
+}
+
+TEST_CASE("RE2 Unicode blocks agree at adjacent block boundaries",
+          "[codegen][compile][pattern][validation][re2]") {
+  const std::vector<pattern_example> examples = {
+      {"ÿ", "ÿ"}, {"Ā", "Ā"}, {"ſ", "ſ"}, {"ƀ", "ƀ"}};
+  const auto positive = run_pattern(R"(\p{IsLatinExtended-A})", examples,
+                                    "block", validation_engine::re2);
+  CHECK(positive.validator == 6);
+  CHECK(positive.generated == positive.validator);
+  const auto inverse = run_pattern(R"([\P{IsLatinExtended-A}])", examples,
+                                   "inverse_block", validation_engine::re2);
+  CHECK(inverse.validator == 9);
+  CHECK(inverse.generated == inverse.validator);
+}
+
 TEST_CASE("RE2 pattern facet: the generated check and the validator agree on "
           "the dot, \\d and $",
           "[codegen][compile][pattern][validation][re2]") {

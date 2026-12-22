@@ -4346,15 +4346,35 @@ TEST_CASE("pattern: the XSD classes work inside a character class (RE2)",
   expect_invalid(not_word, {"a"});
 }
 
-TEST_CASE("pattern: a character-class subtraction and a block name are "
+TEST_CASE("pattern: Unicode block boundaries and complements",
+          "[validation][pattern]") {
+  const auto re2 = xb::validation_engine::re2;
+  for (auto expr :
+       {R"(\p{IsLatin-1Supplement})", R"([\p{IsLatin-1Supplement}])"}) {
+    const auto checker = pattern_checker(re2, expr);
+    expect_valid(checker, {"\xc2\x80", "ÿ"});
+    expect_invalid(checker, {"\x7f", "Ā"});
+  }
+  for (auto expr :
+       {R"(\P{IsLatin-1Supplement})", R"([\P{IsLatin-1Supplement}])"}) {
+    const auto checker = pattern_checker(re2, expr);
+    expect_invalid(checker, {"\xc2\x80", "ÿ"});
+    expect_valid(checker, {"\x7f", "Ā", "😀"});
+  }
+  CHECK_THROWS_WITH(
+      pattern_checker(xb::validation_engine::std_regex, R"(\p{IsBasicLatin})"),
+      Catch::Matchers::ContainsSubstring("RE2"));
+}
+
+TEST_CASE("pattern: a character-class subtraction and an unknown block are "
           "compile errors with a message (RE2)",
           "[validation][simple_type][pattern]") {
   const auto re2 = xb::validation_engine::re2;
-  CHECK_THROWS_AS(pattern_checker(re2, "[a-z-[aeiou]]"), std::invalid_argument);
+  CHECK_THROWS_AS(pattern_checker(re2, "[a-z-[aeiou]]"),
+                  xb::unsupported_schema);
   CHECK_THROWS_AS(pattern_checker(re2, "[\\i-[:]][\\c-[:]]*"),
                   std::invalid_argument);
-  CHECK_THROWS_AS(pattern_checker(re2, "\\p{IsBasicLatin}+"),
-                  std::invalid_argument);
+  CHECK_THROWS_AS(pattern_checker(re2, "\\p{IsBogus}+"), std::invalid_argument);
   CHECK_THROWS_WITH(pattern_checker(re2, "[a-z-[aeiou]]"),
                     Catch::Matchers::ContainsSubstring("subtraction"));
 }

@@ -67,13 +67,10 @@
 /// So the number of states is the sum, for p from 0 to min(k, m1 - 1), of
 /// floor((k - p) / max(n1, 1)) + 1.  Two paths that reach one pair give one
 /// alternative, because the choice is a set.  An alternative has the rest of
-/// the inner repeat and the rest of the outer repeat.  The first bound for
-/// the size of an alternative was 7 nodes: at most 2 for the inner rest,
-/// at most 3 for the outer rest, one sequence node, and one choice node.  A
-/// measurement of the largest derivative of random models (see
-/// test/unit/validation_content_model_test.cpp in the xb source tree) gave
-/// at most 3 nodes for each state, and the test uses this value.  The test is
-/// the reference of the bound: it counts the pairs with a direct loop.
+/// the inner repeat and the rest of the outer repeat.  Each state contributes
+/// at most 7 nodes: 2 for the inner rest, 3 for the outer rest, one for the
+/// sequence and one for the choice. Random trials observed at most 3 nodes
+/// per state. The property uses the structural bound of 7.
 ///
 /// A repeat of a repeat.  (x{n1,m1}){n2,m2} is the sums of k counts of
 /// {n1,m1}, for k from n2 to m2.  When these sums are one interval, the
@@ -276,6 +273,10 @@ namespace xb::validation {
   /// derivative costs.  O(1).
   std::size_t
   size(const content_model& model);
+
+  /// Distinct first-position leaf IDs in model order, independent of name.
+  std::vector<content_model::leaf_id>
+  first_leaves(const content_model& model);
 
   /// The ids of the leaves in the first position of `model` whose test
   /// matches `name`, with no id two times.  The leaves with an exact test

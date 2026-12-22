@@ -124,6 +124,11 @@
         },
         {
           "kind": "flag",
+          "names": ["generate-grammar"],
+          "doc": ["Write compiled XML validation tables to xb_grammar.hpp."]
+        },
+        {
+          "kind": "flag",
           "names": ["generate-docs"],
           "doc": ["Emit /// doxygen comments from XSD annotations."]
         },

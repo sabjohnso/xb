@@ -872,3 +872,16 @@ TEST_CASE("generate --header-only works with .rnc", "[cli][generate][rng]") {
 
   cleanup_dir(out_dir);
 }
+
+TEST_CASE("generate lists and writes an opt-in compiled grammar",
+          "[cli][generate]") {
+  const auto dir = make_tmp_dir("gen_grammar");
+  const auto options = "generate --generate-grammar -o " + dir + " " +
+                       schema_dir + "/xb-typemap.xsd";
+  std::string outputs;
+  REQUIRE(run_cli_stdout(options + " --list-outputs", outputs) == 0);
+  CHECK(outputs.find("xb_grammar.hpp") != std::string::npos);
+  REQUIRE(run_cli(options) == 0);
+  CHECK(fs::exists(fs::path(dir) / "xb_grammar.hpp"));
+  cleanup_dir(dir);
+}

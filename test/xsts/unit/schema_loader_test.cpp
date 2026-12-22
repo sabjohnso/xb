@@ -103,16 +103,11 @@ TEST_CASE("The caller gives the detail of a failure", "[xsts][schema_loader]") {
   CHECK(outcome.outcome.detail == "our detail");
 }
 
-TEST_CASE("A failure of the build function is invalid too, and gives no "
-          "schema",
-          "[xsts][schema_loader]") {
-  const auto outcome =
-      guarded_load({data("root.xsd")}, [](compiled_documents&) -> load_outcome {
-        throw std::runtime_error("build failed");
-      });
-  CHECK(outcome.outcome.result == verdict::invalid);
-  CHECK(outcome.outcome.detail == "build failed");
-  CHECK(outcome.schema == nullptr);
+TEST_CASE("Unexpected build failures propagate", "[xsts][schema_loader]") {
+  const auto bug = [](compiled_documents&) -> load_outcome {
+    throw std::runtime_error("build failed");
+  };
+  CHECK_THROWS_AS(guarded_load({data("root.xsd")}, bug), std::runtime_error);
 }
 
 TEST_CASE("The guarded load follows its laws on random document lists",
@@ -140,7 +135,7 @@ TEST_CASE("The guarded load follows its laws on random document lists",
     bool build_ran = false;
     const auto build = [&](compiled_documents&) -> load_outcome {
       build_ran = true;
-      if (build_throws) throw std::runtime_error("build threw");
+      if (build_throws) throw std::invalid_argument("build threw");
       load_outcome outcome{{result, build_detail}, nullptr};
       if (result == verdict::valid)
         outcome.schema = std::make_unique<marker_schema>();
@@ -178,4 +173,17 @@ TEST_CASE("The detail of an unreadable file does not use the failure detail",
       {data("no-such-file.xsd")}, built,
       [](const std::exception&) { return std::string("not used"); });
   CHECK(outcome.outcome.detail != "not used");
+}
+
+TEST_CASE("Unsupported XSD never satisfies either validity expectation",
+          "[xsts][schema_loader]") {
+  const auto result = guarded_load({data("unsupported.xsd")}, built);
+  REQUIRE(result.outcome.result == verdict::not_checked);
+  CHECK(result.outcome.detail.starts_with("unsupported schema: "));
+  CHECK_FALSE(result.schema);
+  for (const auto expected : {verdict::valid, verdict::invalid}) {
+    const xb::suite::test_result row{
+        "unsupported", expected, result.outcome.result, result.outcome.detail};
+    CHECK_FALSE(row.passed());
+  }
 }

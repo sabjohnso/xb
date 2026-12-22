@@ -3413,21 +3413,25 @@ TEST_CASE("CTA all alternatives same type: read uses normal path",
   CHECK(fn->body.find("read_a_type") != std::string::npos);
 }
 
-// A test outside the subset (src/lib/cta_test.hpp) is an error in the
-// generator, as it is in the grammar of the validator.  The generator does
-// not drop the alternative, because the generated reader would then choose a
-// type that the validator does not choose.  Both give the same message.
-TEST_CASE("CTA unsupported XPath: the generator and the grammar refuse it with "
-          "one message",
+// A generated reader must report an unsupported alternative instead of
+// silently dropping it. The validator accepts additional XPath expressions.
+TEST_CASE("CTA reports unsupported XPath for each consumer",
           "[codegen][cta][deserialization]") {
+  std::string xpath;
+  SECTION("only the validator supports boolean conjunction") {
+    xpath = "@a and @b";
+  }
+  SECTION("neither consumer supports matches") {
+    xpath = "matches(@kind, 'truck')";
+  }
+
   schema s;
   s.set_target_namespace("http://example.com/test");
 
-  // One supported, one unsupported XPath expression
   std::vector<type_alternative> alts = {
       {std::string("@kind = 'car'"),
        qname{"http://example.com/test", "CarType"}},
-      {std::string("@a and @b"), qname{"http://example.com/test", "TruckType"}},
+      {xpath, qname{"http://example.com/test", "TruckType"}},
   };
 
   std::vector<particle> particles;
@@ -3455,25 +3459,18 @@ TEST_CASE("CTA unsupported XPath: the generator and the grammar refuse it with "
   auto ss = make_schema_set(std::move(s));
   auto types = default_types();
 
-  const auto message_of = [](auto&& work) {
-    try {
-      work();
-      return std::string();
-    } catch (const std::invalid_argument& error) {
-      return std::string(error.what());
-    }
-  };
-  const auto generator_message = message_of([&] {
-    codegen gen(ss, types);
-    (void)gen.generate();
-  });
-  const auto grammar_message =
-      message_of([&] { (void)validation::grammar::compile(ss); });
-
-  CHECK(generator_message.find("not supported") != std::string::npos);
-  CHECK(generator_message.find("@a and @b") != std::string::npos);
-  CHECK(generator_message.find("@name = 'value'") != std::string::npos);
-  CHECK(generator_message == grammar_message);
+  codegen gen(ss, types);
+  using Catch::Matchers::ContainsSubstring;
+  const auto unsupported = ContainsSubstring("not supported");
+  const auto expression = ContainsSubstring(xpath);
+  CHECK_THROWS_WITH(gen.generate(), unsupported && expression &&
+                                        ContainsSubstring("@name = 'value'"));
+  if (xpath == "@a and @b") {
+    CHECK_NOTHROW(validation::grammar::compile(ss));
+  } else {
+    CHECK_THROWS_WITH(validation::grammar::compile(ss),
+                      unsupported && expression);
+  }
 }
 
 TEST_CASE("CTA default-only alternative: unconditional read",

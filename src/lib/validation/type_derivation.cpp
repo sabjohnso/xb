@@ -2,8 +2,11 @@
 
 #include "common_names.hpp"
 
+#include <algorithm>
 #include <array>
+#include <stdexcept>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 
 namespace xb::validation::detail {
@@ -125,6 +128,112 @@ namespace xb::validation::detail {
         }
       }
     }
+  }
+
+  bool
+  type_derivation::extension(const qname& name) const {
+    if (const auto* type = index_.complex(name)) {
+      const auto& content = type->content().detail;
+      if (const auto* sc = std::get_if<simple_content>(&content))
+        return sc->derivation == derivation_method::extension;
+      if (const auto* cc = std::get_if<complex_content>(&content))
+        return cc->derivation == derivation_method::extension;
+    }
+    return false;
+  }
+
+  void
+  type_derivation::check_final() const {
+    for (const auto& s : index_.schemas().schemas()) {
+      for (const auto& member : s.elements()) {
+        auto check = [&](const qname& name) {
+          if (const auto* head = index_.element(name);
+              head && (head->final_controls().extension ||
+                       head->final_controls().restriction))
+            (void)can_substitute(*head, member);
+        };
+        if (member.substitution_group()) check(*member.substitution_group());
+        for (const auto& name : member.additional_heads())
+          check(name);
+      }
+      for (const auto& t : s.complex_types()) {
+        const auto name = base_name_of(t);
+        const auto* base = index_.complex(name);
+        const auto* simple = index_.simple(name);
+        const auto limits = base     ? base->final_controls()
+                            : simple ? simple->final_controls()
+                                     : derivation_controls{};
+        if (extension(t.name()) ? limits.extension : limits.restriction)
+          throw std::invalid_argument("Derivation prohibited by final on " +
+                                      describe(name));
+      }
+      for (const auto& t : s.simple_types()) {
+        if (const auto* base = index_.simple(t.base_type_name());
+            base && base->final_controls().restriction)
+          throw std::invalid_argument("Restriction prohibited by final on " +
+                                      describe(base->name()));
+        if (t.item_type_name()) {
+          const auto* item = index_.simple(*t.item_type_name());
+          if (item && item->final_controls().list)
+            throw std::invalid_argument("List prohibited by final on " +
+                                        describe(item->name()));
+        }
+        for (const auto& name : t.member_type_names()) {
+          if (const auto* member = index_.simple(name);
+              member && member->final_controls().union_type)
+            throw std::invalid_argument("Union prohibited by final on " +
+                                        describe(name));
+        }
+      }
+    }
+  }
+
+  qname
+  type_derivation::element_type(const element_decl& decl) const {
+    const element_decl* current = &decl;
+    std::unordered_set<const element_decl*> visited;
+    while (current->inherits_head_type() && current->substitution_group()) {
+      if (!visited.insert(current).second)
+        throw std::invalid_argument("Cyclic substitution group for " +
+                                    describe(decl.name()));
+      const auto& name = *current->substitution_group();
+      current = index_.element(name);
+      if (!current)
+        throw std::invalid_argument("Unknown substitution head " +
+                                    describe(name));
+    }
+    return current->type_name();
+  }
+
+  bool
+  type_derivation::can_substitute(const element_decl& head,
+                                  const element_decl& member) const {
+    const auto& block = head.block_controls();
+    const auto& final = head.final_controls();
+    bool prohibited = block.substitution;
+    const auto base = element_type(head);
+    auto current = element_type(member);
+    std::unordered_set<qname> seen;
+    while (current != base && seen.insert(current).second) {
+      const auto parents = parents_of(current);
+      if (parents.empty()) break;
+      const auto next =
+          std::find(parents.begin(), parents.end(), base) != parents.end()
+              ? base
+              : parents.front();
+      const auto* parent = index_.complex(next);
+      const auto excluded =
+          parent ? parent->block_controls() : derivation_controls{};
+      const bool ext = extension(current);
+      if (ext ? final.extension : final.restriction)
+        throw std::invalid_argument("Substitution prohibited by final on " +
+                                    describe(head.name()));
+      if (ext ? (block.extension || excluded.extension)
+              : (block.restriction || excluded.restriction))
+        prohibited = true;
+      current = next;
+    }
+    return !prohibited && current == base;
   }
 
   std::vector<qname>

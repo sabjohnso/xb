@@ -1,5 +1,7 @@
 #pragma once
 
+#include <xb/derivation_controls.hpp>
+
 #include <xb/annotation.hpp>
 #include <xb/assertion.hpp>
 #include <xb/attribute_decl.hpp>
@@ -25,7 +27,30 @@ namespace xb {
     std::vector<assertion> assertions_;
     std::optional<annotation> doc_annotation_;
 
+    derivation_controls block_controls_;
+    derivation_controls final_controls_;
+
   public:
+    const derivation_controls&
+    block_controls() const {
+      return block_controls_;
+    }
+
+    void
+    set_block_controls(derivation_controls value) {
+      block_controls_ = value;
+    }
+
+    const derivation_controls&
+    final_controls() const {
+      return final_controls_;
+    }
+
+    void
+    set_final_controls(derivation_controls value) {
+      final_controls_ = value;
+    }
+
     complex_type() = default;
 
     complex_type(qname name, bool abstract, bool mixed, content_type content,
@@ -117,7 +142,9 @@ namespace xb {
     /// possible difference.
     bool
     same_definition(const complex_type& other) const {
-      return abstract_ == other.abstract_ && mixed_ == other.mixed_ &&
+      return final_controls_ == other.final_controls_ &&
+             block_controls_ == other.block_controls_ &&
+             abstract_ == other.abstract_ && mixed_ == other.mixed_ &&
              content_ == other.content_ && attributes_ == other.attributes_ &&
              attribute_group_refs_ == other.attribute_group_refs_ &&
              attribute_wildcard_ == other.attribute_wildcard_ &&

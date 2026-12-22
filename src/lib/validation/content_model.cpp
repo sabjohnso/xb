@@ -1,3 +1,4 @@
+#include "table_stream.hpp"
 #include <xb/validation/content_model.hpp>
 
 #include <algorithm>
@@ -915,17 +916,18 @@ namespace xb::validation {
 
     struct first_position {
       // Calls `on_leaf(leaf_node)` for each leaf of a first position whose
-      // test matches `name`, in the order of the model.  The walk stops
+      // test matches the optional name, in model order.  The walk stops
       // when `on_leaf` returns true.
       template <class OnLeaf>
       static void
-      walk(const node& root, const qname& name, OnLeaf on_leaf) {
+      walk(const node& root, const qname* name, OnLeaf on_leaf) {
         std::vector<const node*> pending{&root};
         while (!pending.empty()) {
           const node& n = *pending.back();
           pending.pop_back();
           if (n.shape == kind::leaf) {
-            if (n.leaf_info->test.matches(name) && on_leaf(n)) return;
+            if ((!name || n.leaf_info->test.matches(*name)) && on_leaf(n))
+              return;
           } else {
             push_children(n, pending);
           }
@@ -1112,11 +1114,24 @@ namespace xb::validation {
   }
 
   std::vector<content_model::leaf_id>
+  first_leaves(const content_model& model) {
+    std::vector<leaf_id> ids;
+    std::unordered_set<leaf_id> seen;
+    first_position::walk(*detail::model_access::root(model), nullptr,
+                         [&](const node& leaf) {
+                           const auto id = leaf.leaf_info->id;
+                           if (seen.insert(id).second) ids.push_back(id);
+                           return false;
+                         });
+    return ids;
+  }
+
+  std::vector<content_model::leaf_id>
   first_matches(const content_model& model, const qname& name) {
     std::vector<leaf_id> exact;
     std::vector<leaf_id> wildcard;
     first_position::walk(
-        *detail::model_access::root(model), name, [&](const node& leaf_node) {
+        *detail::model_access::root(model), &name, [&](const node& leaf_node) {
           const auto id = leaf_node.leaf_info->id;
           (leaf_node.leaf_info->test.is_exact() ? exact : wildcard)
               .push_back(id);
@@ -1131,7 +1146,7 @@ namespace xb::validation {
   first_match(const content_model& model, const qname& name) {
     std::optional<leaf_id> exact;
     std::optional<leaf_id> wildcard;
-    first_position::walk(*detail::model_access::root(model), name,
+    first_position::walk(*detail::model_access::root(model), &name,
                          [&](const node& leaf_node) {
                            const auto id = leaf_node.leaf_info->id;
                            if (leaf_node.leaf_info->test.is_exact()) {
@@ -1154,3 +1169,88 @@ namespace xb::validation {
   }
 
 } // namespace xb::validation
+
+namespace xb::validation::detail {
+  // Postorder keeps the table flat even for very deep content models.
+  void
+  table_stream::field(content_model& model) {
+    using access = model_access;
+    using shape = access::kind;
+    using cm = content_model;
+    std::vector<std::pair<access::pointer, bool>> pending;
+    std::vector<cm> stack;
+    if (!reading_) pending.emplace_back(access::root(model), false);
+    auto pop = [&]() {
+      if (stack.empty()) throw std::invalid_argument("Invalid grammar model");
+      auto item = std::move(stack.back());
+      stack.pop_back();
+      return item;
+    };
+    for (;;) {
+      access::pointer n;
+      unsigned code = 0;
+      if (!reading_ && !pending.empty()) {
+        const auto [node, done] = pending.back();
+        pending.pop_back();
+        if (!done) {
+          pending.emplace_back(node, true);
+          if (node->right) pending.emplace_back(node->right, false);
+          if (node->left) pending.emplace_back(node->left, false);
+          for (auto it = node->alts.rbegin(); it != node->alts.rend(); ++it)
+            pending.emplace_back(*it, false);
+          continue;
+        }
+        n = node;
+        code = static_cast<unsigned>(n->shape) + 1;
+      }
+      field(code);
+      if (code == 0) break;
+      switch (static_cast<shape>(code - 1)) {
+        case shape::empty:
+          if (reading_) stack.push_back(cm::empty());
+          break;
+        case shape::epsilon:
+          if (reading_) stack.push_back(cm::epsilon());
+          break;
+        case shape::leaf: {
+          auto test = n ? n->leaf_info->test : name_test::any_namespace();
+          auto id = n ? n->leaf_info->id : 0;
+          (*this)(test, id);
+          if (reading_) stack.push_back(cm::leaf(std::move(test), id));
+          break;
+        }
+        case shape::repeat: {
+          auto r = n ? n->range : occurrence{};
+          (*this)(r.min_occurs, r.max_occurs);
+          if (reading_) stack.push_back(cm::repeat(pop(), r));
+          break;
+        }
+        case shape::sequence:
+        case shape::interleave:
+          if (reading_) {
+            auto b = pop();
+            auto a = pop();
+            stack.push_back(static_cast<shape>(code - 1) == shape::sequence
+                                ? cm::sequence(a, b)
+                                : cm::interleave(a, b));
+          }
+          break;
+        case shape::choice: {
+          auto count = n ? n->alts.size() : 0;
+          field(count);
+          if (reading_) {
+            std::vector<cm> parts;
+            while (count--)
+              parts.push_back(pop());
+            std::reverse(parts.begin(), parts.end());
+            stack.push_back(cm::choice_of(std::move(parts)));
+          }
+          break;
+        }
+        default:
+          throw std::invalid_argument("Unknown grammar model");
+      }
+    }
+    if (reading_) model = pop();
+  }
+} // namespace xb::validation::detail

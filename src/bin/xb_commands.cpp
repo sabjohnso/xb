@@ -727,10 +727,21 @@ namespace {
       }
     }
 
+    std::string grammar_header;
+    if (config.value("generate-grammar", false)) {
+      try {
+        grammar_header = xb::validation::grammar::compile(schemas).cpp_header();
+      } catch (const std::exception& e) {
+        std::cerr << "xb: grammar generation error: " << e.what() << "\n";
+        return exit_codegen;
+      }
+    }
+
     // --list-outputs: print filenames and exit
     if (list_outputs) {
       for (const auto& file : files)
         std::cout << file.filename << "\n";
+      if (!grammar_header.empty()) std::cout << "xb_grammar.hpp\n";
       if (!binary_header_text.empty()) std::cout << "wire_types.hpp\n";
       return exit_success;
     }
@@ -764,6 +775,14 @@ namespace {
       }
     }
 
+    if (!grammar_header.empty()) {
+      auto path = fs::path(output_dir) / "xb_grammar.hpp";
+      if (xb::write_text_file_no_follow(path, grammar_header) !=
+          xb::write_outcome::ok) {
+        std::cerr << "xb: cannot write file: " << path.string() << "\n";
+        return exit_io;
+      }
+    }
     // Write binary header directly (not through cpp_writer)
     if (!binary_header_text.empty()) {
       auto path = fs::path(output_dir) / "wire_types.hpp";

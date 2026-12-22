@@ -1,3 +1,5 @@
+#include "xml_names.hpp"
+#include <xb/schema_error.hpp>
 #include <xb/schema_parser.hpp>
 
 #include <xb/annotation.hpp>
@@ -57,7 +59,7 @@ namespace xb {
     req_attr(xml_reader& reader, const std::string& local) {
       auto val = opt_attr(reader, local);
       if (!val.has_value()) {
-        throw std::runtime_error("schema_parser: missing required attribute '" +
+        throw schema_input_error("schema_parser: missing required attribute '" +
                                  local + "' on <" + reader.name().local_name() +
                                  ">");
       }
@@ -80,7 +82,7 @@ namespace xb {
       } else if (value == "false" || value == "0") {
         return false;
       } else {
-        throw std::runtime_error("schema_parser: '" + std::string(text) +
+        throw schema_input_error("schema_parser: '" + std::string(text) +
                                  "' is not an xs:boolean value");
       }
     }
@@ -111,7 +113,7 @@ namespace xb {
         if (prefix == "xml") {
           uri = "http://www.w3.org/XML/1998/namespace";
         } else {
-          throw std::runtime_error("schema_parser: unknown namespace prefix '" +
+          throw schema_input_error("schema_parser: unknown namespace prefix '" +
                                    prefix + "'");
         }
       }
@@ -170,26 +172,74 @@ namespace xb {
       return annotation{std::move(doc)};
     }
 
+    std::size_t
+    schema_number(const std::string& text) {
+      try {
+        return std::stoull(text);
+      } catch (const std::out_of_range&) {
+        throw unsupported_schema("Schema number exceeds the supported range: " +
+                                 text);
+      }
+    }
+
     // Parse occurrence attributes from a particle-bearing element
     occurrence
     parse_occurrence(xml_reader& reader) {
       occurrence o;
       auto min_str = opt_attr(reader, "minOccurs");
-      if (min_str.has_value()) { o.min_occurs = std::stoull(min_str.value()); }
+      if (min_str.has_value()) {
+        o.min_occurs = schema_number(min_str.value());
+      }
       auto max_str = opt_attr(reader, "maxOccurs");
       if (max_str.has_value()) {
         if (max_str.value() == "unbounded") {
           o.max_occurs = unbounded;
         } else {
-          o.max_occurs = std::stoull(max_str.value());
+          o.max_occurs = schema_number(max_str.value());
         }
       }
       return o;
     }
 
+    void
+    parse_exclusions(xml_reader& reader, const std::string& home, wildcard& w) {
+      if (const auto excluded = opt_attr(reader, "notNamespace")) {
+        if (opt_attr(reader, "namespace"))
+          throw schema_input_error(
+              "namespace and notNamespace are mutually exclusive");
+        std::istringstream words(*excluded);
+        for (std::string token; words >> token;) {
+          if (token == "##local")
+            token.clear();
+          else if (token == "##targetNamespace")
+            token = home;
+          else if (token.starts_with("##"))
+            throw schema_input_error("Invalid notNamespace token " + token);
+          w.except_namespaces.push_back(token);
+        }
+        if (w.except_namespaces.empty())
+          throw schema_input_error("Empty notNamespace");
+      }
+      if (const auto excluded = opt_attr(reader, "notQName")) {
+        std::istringstream words(*excluded);
+        for (std::string token; words >> token;) {
+          if (token == "##definedSibling" &&
+              is_xs(reader.name(), "anyAttribute"))
+            throw schema_input_error(
+                "##definedSibling is invalid on anyAttribute");
+          if (token == "##defined" || token == "##definedSibling")
+            throw unsupported_schema("notQName " + token);
+          if (token.starts_with("##"))
+            throw schema_input_error("Invalid notQName token " + token);
+          w.except_names.push_back(resolve_qname(reader, token));
+        }
+      }
+    }
+
     wildcard
-    parse_wildcard_attrs(xml_reader& reader) {
+    parse_wildcard_attrs(xml_reader& reader, const std::string& home) {
       wildcard w;
+      parse_exclusions(reader, home, w);
       auto ns = opt_attr(reader, "namespace");
       if (ns.has_value()) {
         if (ns.value() == "##any") {
@@ -223,7 +273,7 @@ namespace xb {
     // is on the start tag of the parent, and it is on the end tag after the
     // call.
     wildcard
-    parse_wildcard_child(xml_reader& reader) {
+    parse_wildcard_child(xml_reader& reader, const std::string& home) {
       wildcard w;
       std::size_t depth = reader.depth();
       while (read_skip_ws(reader)) {
@@ -232,7 +282,9 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (is_xs(reader.name(), "any")) { w = parse_wildcard_attrs(reader); }
+        if (is_xs(reader.name(), "any")) {
+          w = parse_wildcard_attrs(reader, home);
+        }
         skip_element(reader);
       }
       return w;
@@ -240,7 +292,7 @@ namespace xb {
 
     // Parse xs:openContent.  The reader is on the start tag.
     open_content
-    parse_open_content(xml_reader& reader) {
+    parse_open_content(xml_reader& reader, const std::string& home) {
       auto mode_str = opt_attr(reader, "mode").value_or("interleave");
       open_content_mode mode = open_content_mode::interleave;
       if (mode_str == "suffix") {
@@ -248,7 +300,7 @@ namespace xb {
       } else if (mode_str == "none") {
         mode = open_content_mode::none;
       }
-      return open_content{mode, parse_wildcard_child(reader)};
+      return open_content{mode, parse_wildcard_child(reader, home)};
     }
 
     // The mode of an xs:whiteSpace facet.  A value that is not a mode is a
@@ -262,9 +314,27 @@ namespace xb {
       } else if (value == "collapse") {
         return whitespace_mode::collapse;
       } else {
-        throw std::runtime_error("schema_parser: '" + value +
+        throw schema_input_error("schema_parser: '" + value +
                                  "' is not a whiteSpace value");
       }
+    }
+
+    // The type can be defined later. Capture bindings for all possible
+    // QName tokens (also for a list or union) before leaving the start tag.
+    value_namespaces
+    bindings_of(xml_reader& reader, const std::optional<std::string>& value) {
+      value_namespaces ns;
+      if (value) {
+        std::istringstream input(*value);
+        for (std::string token; input >> token;) {
+          const auto colon = token.find(':');
+          auto prefix =
+              colon == token.npos ? std::string{} : token.substr(0, colon);
+          const auto uri = reader.namespace_uri_for_prefix(prefix);
+          if (!uri.empty()) ns.bindings.emplace(prefix, uri);
+        }
+      }
+      return ns;
     }
 
     // Parse a facet element inside xs:restriction
@@ -274,9 +344,19 @@ namespace xb {
       auto value = opt_attr(reader, "value");
 
       if (local == "enumeration") {
+        facets.enumeration_namespaces.push_back(bindings_of(reader, value));
         facets.enumeration.push_back(value.value_or(""));
       } else if (local == "pattern") {
         facets.patterns.push_back(req_attr(reader, "value"));
+      } else if (local == "explicitTimezone") {
+        if (value == "required")
+          facets.explicit_timezone = timezone_rule::required;
+        else if (value == "prohibited")
+          facets.explicit_timezone = timezone_rule::prohibited;
+        else if (value == "optional")
+          facets.explicit_timezone = timezone_rule::optional;
+        else
+          throw schema_input_error("Invalid explicitTimezone facet");
       } else if (local == "whiteSpace") {
         facets.whitespace = parse_whitespace_mode(req_attr(reader, "value"));
       } else if (local == "minInclusive") {
@@ -288,16 +368,44 @@ namespace xb {
       } else if (local == "maxExclusive") {
         facets.max_exclusive = value;
       } else if (local == "length") {
-        facets.length = std::stoull(value.value_or("0"));
+        facets.length = schema_number(value.value_or("0"));
       } else if (local == "minLength") {
-        facets.min_length = std::stoull(value.value_or("0"));
+        facets.min_length = schema_number(value.value_or("0"));
       } else if (local == "maxLength") {
-        facets.max_length = std::stoull(value.value_or("0"));
+        facets.max_length = schema_number(value.value_or("0"));
       } else if (local == "totalDigits") {
-        facets.total_digits = std::stoull(value.value_or("0"));
+        facets.total_digits = schema_number(value.value_or("0"));
       } else if (local == "fractionDigits") {
-        facets.fraction_digits = std::stoull(value.value_or("0"));
+        facets.fraction_digits = schema_number(value.value_or("0"));
       }
+    }
+
+    derivation_controls
+    controls(xml_reader& reader, const std::string& attr,
+             derivation_controls fallback = {}) {
+      const auto text = opt_attr(reader, attr);
+      if (!text) return fallback;
+      derivation_controls result;
+      std::istringstream words(*text);
+      for (std::string token; words >> token;) {
+        if (token == "#all") {
+          if (result != derivation_controls{} || words >> token)
+            throw schema_input_error("#all must occur alone in " + attr);
+          return {true, true, true, true, true};
+        } else if (token == "extension")
+          result.extension = true;
+        else if (token == "restriction")
+          result.restriction = true;
+        else if (token == "substitution" && attr.starts_with("block"))
+          result.substitution = true;
+        else if (token == "list" && attr.starts_with("final"))
+          result.list = true;
+        else if (token == "union" && attr.starts_with("final"))
+          result.union_type = true;
+        else
+          throw schema_input_error("Invalid " + attr + " token " + token);
+      }
+      return result;
     }
 
     // The namespace context of one xs:schema element.  It is a value that
@@ -314,6 +422,8 @@ namespace xb {
       bool elements_qualified = false;
       bool attributes_qualified = false;
       const schema* declared = nullptr;
+      std::optional<qname> default_attributes = std::nullopt;
+      std::string xpath_default = {};
 
       // Name of a local element declaration with the given form attribute.
       qname
@@ -474,7 +584,7 @@ namespace xb {
       if (clash == types.end()) {
         return;
       } else {
-        throw std::runtime_error("schema_parser: the anonymous type '" +
+        throw schema_input_error("schema_parser: the anonymous type '" +
                                  clash->name().local_name() +
                                  "' has the name of a named type");
       }
@@ -576,6 +686,8 @@ namespace xb {
                       const std::vector<complex_type>& anon_complex_types) {
       std::size_t depth = reader.depth();
 
+      const auto final =
+          controls(reader, "final", scope.declared->final_default());
       simple_type_variety variety = simple_type_variety::atomic;
       qname base_type;
       facet_set facets;
@@ -674,6 +786,7 @@ namespace xb {
                             std::move(base_type), std::move(facets),
                             std::move(item_type), std::move(member_types),
                             std::move(assertions));
+      st.set_final_controls(final);
       if (ann) st.set_doc_annotation(std::move(*ann));
       return st;
     }
@@ -689,8 +802,8 @@ namespace xb {
 
     // An element with a substitution group and no type has the type of the
     // head of the group (XSD 1.1, 3.3.2.3).  The head can have a head too.
-    // A head from another schema document is not known here, and the
-    // element keeps xs:anyType.
+    // The grammar compiler resolves heads from other schema documents
+    // once the complete set of declarations is available.
     void
     inherit_substitution_group_types(std::vector<element_decl>& elements,
                                      const std::vector<bool>& has_no_type) {
@@ -728,10 +841,12 @@ namespace xb {
         bool req = use.has_value() && use.value() == "required";
         auto def = opt_attr(reader, "default");
         auto fix = opt_attr(reader, "fixed");
+        auto ns = bindings_of(reader, fix ? fix : def);
         skip_element(reader);
-        return attribute_use{
-            ref_name, qname{}, req, def, fix, use.value_or("") == "prohibited",
-            true};
+        return attribute_use{ref_name, qname{},
+                             req,      def,
+                             fix,      use.value_or("") == "prohibited",
+                             true,     std::move(ns)};
       }
 
       auto aname = req_attr(reader, "name");
@@ -745,6 +860,7 @@ namespace xb {
       bool req = use.has_value() && use.value() == "required";
       auto def = opt_attr(reader, "default");
       auto fix = opt_attr(reader, "fixed");
+      auto ns = bindings_of(reader, fix ? fix : def);
 
       if (!atype_str.has_value()) {
         // Bug 5: look for inline <xs:simpleType> child
@@ -769,9 +885,14 @@ namespace xb {
         skip_element(reader);
       }
 
-      return attribute_use{
-          scope.local_attribute_name(aname, form), atype, req, def, fix,
-          use.value_or("") == "prohibited",        false};
+      return attribute_use{scope.local_attribute_name(aname, form),
+                           atype,
+                           req,
+                           def,
+                           fix,
+                           use.value_or("") == "prohibited",
+                           false,
+                           std::move(ns)};
     }
 
     // Forward declarations for parse_complex_type_body (needed by
@@ -794,6 +915,10 @@ namespace xb {
         xml_reader& reader, const schema_scope& scope,
         std::vector<simple_type>& anon_simple_types,
         std::vector<complex_type>& anon_complex_types) {
+      const auto block =
+          controls(reader, "block", scope.declared->block_default());
+      const auto final =
+          controls(reader, "final", scope.declared->final_default());
       bool mixed = bool_attr(reader, "mixed");
       content_type content;
       std::vector<attribute_use> attributes;
@@ -805,10 +930,13 @@ namespace xb {
                               attribute_group_refs, attribute_wildcard, mixed,
                               anon_simple_types, anon_complex_types, oc,
                               assertions);
-      return complex_type(
+      auto ct = complex_type(
           qname(), false, mixed, std::move(content), std::move(attributes),
           std::move(attribute_group_refs), std::move(attribute_wildcard),
           std::move(oc), std::move(assertions));
+      ct.set_block_controls(block);
+      ct.set_final_controls(final);
+      return ct;
     }
 
     // Parse one xs:alternative.  The reader is on the start tag.  The type
@@ -861,6 +989,98 @@ namespace xb {
       return result;
     }
 
+    std::string
+    xpath_namespace(xml_reader& reader, const schema_scope& scope) {
+      auto uri = opt_attr(reader, "xpathDefaultNamespace")
+                     .value_or(scope.xpath_default);
+      if (uri == "##local") uri.clear();
+      if (uri == "##targetNamespace") uri = scope.target_namespace;
+      if (uri == "##defaultNamespace")
+        uri = reader.namespace_uri_for_prefix("");
+      return uri;
+    }
+
+    identity_query
+    parse_query(xml_reader& reader, bool field, const schema_scope& scope) {
+      identity_query result;
+      std::istringstream branches(req_attr(reader, "xpath"));
+      const auto uri = xpath_namespace(reader, scope);
+      for (std::string branch; std::getline(branches, branch, '|');) {
+        auto& path = result.emplace_back();
+        branch.erase(std::remove_if(branch.begin(), branch.end(),
+                                    [](char c) {
+                                      return c == ' ' || c == '\t' ||
+                                             c == '\n' || c == '\r';
+                                    }),
+                     branch.end());
+        if (branch.starts_with(".//")) {
+          path.descendants = true;
+          branch.erase(0, 3);
+        }
+        if (branch.empty() || branch.ends_with('/'))
+          throw schema_input_error("Empty XPath step");
+        std::istringstream steps(branch);
+        for (std::string name; std::getline(steps, name, '/');) {
+          if (path.attribute)
+            throw schema_input_error(
+                "An attribute must be the last field step");
+          if (name.starts_with("child::")) name.erase(0, 7);
+          if (name.starts_with("attribute::")) name = "@" + name.substr(11);
+          if (name == ".") continue;
+          if (field && name.starts_with('@')) {
+            path.attribute = true;
+            name.erase(0, 1);
+          }
+          const auto colon = name.find(':');
+          const auto local = name.substr(colon == name.npos ? 0 : colon + 1);
+          if (local != "*" && !is_ncname(local))
+            throw schema_input_error("Invalid identity XPath step " + name);
+          if (colon != name.npos) {
+            path.steps.push_back(resolve_qname(reader, name));
+          } else {
+            path.steps.emplace_back(path.attribute || name == "*" ? "" : uri,
+                                    name);
+          }
+        }
+      }
+      skip_element(reader);
+      return result;
+    }
+
+    bool
+    read_identity(xml_reader& reader, const schema_scope& scope,
+                  std::vector<identity_constraint>& rules) {
+      const auto& tag = reader.name().local_name();
+      if (tag != "key" && tag != "unique" && tag != "keyref") return false;
+      if (opt_attr(reader, "ref"))
+        throw unsupported_schema(
+            "Identity constraint references are unsupported");
+      auto& rule = rules.emplace_back();
+      rule.kind = tag == "key"      ? identity_kind::key
+                  : tag == "unique" ? identity_kind::unique
+                                    : identity_kind::keyref;
+      rule.name = qname(scope.target_namespace, req_attr(reader, "name"));
+      if (rule.kind == identity_kind::keyref)
+        rule.refer = resolve_qname(reader, req_attr(reader, "refer"));
+      const auto depth = reader.depth();
+      while (read_skip_ws(reader)) {
+        if (reader.node_type() == xml_node_type::end_element &&
+            reader.depth() == depth)
+          break;
+        if (reader.node_type() != xml_node_type::start_element) continue;
+        if (reader.name() == qname(xs_ns, "selector"))
+          rule.selector = parse_query(reader, false, scope);
+        else if (reader.name() == qname(xs_ns, "field"))
+          rule.fields.push_back(parse_query(reader, true, scope));
+        else
+          skip_element(reader);
+      }
+      if (rule.selector.empty() || rule.fields.empty())
+        throw schema_input_error(
+            "Missing selector or field in identity constraint");
+      return true;
+    }
+
     // Parse xs:alternative children of an element declaration.
     // The reader must be positioned on the xs:element start tag.
     // Reads children and returns any xs:alternative elements found.
@@ -870,6 +1090,7 @@ namespace xb {
                        const schema_scope& scope, const std::string& elem_name,
                        std::vector<simple_type>& anon_simple_types,
                        std::vector<complex_type>& anon_complex_types,
+                       std::vector<identity_constraint>& ids,
                        std::optional<annotation>* out_annotation = nullptr) {
       std::vector<type_alternative> alts;
       unsigned alt_idx = 0;
@@ -892,7 +1113,7 @@ namespace xb {
                                 anon_simple_types, anon_complex_types);
           if (alternative) { alts.push_back(std::move(*alternative)); }
           ++alt_idx;
-        } else {
+        } else if (!read_identity(reader, scope, ids)) {
           skip_element(reader);
         }
       }
@@ -904,6 +1125,7 @@ namespace xb {
       qname type_name; // xs:anyType when the schema gives no type
       bool typed = false;
       std::vector<type_alternative> alternatives;
+      std::vector<identity_constraint> ids;
       std::optional<annotation> doc;
     };
 
@@ -924,7 +1146,7 @@ namespace xb {
         content.typed = true;
         content.alternatives = parse_alternatives(
             reader, reader.depth(), scope, name, anon_simple_types,
-            anon_complex_types, &content.doc);
+            anon_complex_types, content.ids, &content.doc);
       } else {
         const std::string base = name + "_type";
         unsigned alt_idx = 0;
@@ -965,7 +1187,7 @@ namespace xb {
             if (alternative) {
               content.alternatives.push_back(std::move(*alternative));
             }
-          } else {
+          } else if (!read_identity(reader, scope, content.ids)) {
             skip_element(reader);
           }
         }
@@ -1025,6 +1247,9 @@ namespace xb {
       auto form = opt_attr(reader, "form");
       auto default_value = opt_attr(reader, "default");
       auto fixed_value = opt_attr(reader, "fixed");
+      auto ns = bindings_of(reader, fixed_value ? fixed_value : default_value);
+      const auto block =
+          controls(reader, "block", scope.declared->block_default());
       const bool nillable = bool_attr(reader, "nillable");
       const bool abstract = bool_attr(reader, "abstract");
       std::optional<qname> declared_type;
@@ -1035,10 +1260,14 @@ namespace xb {
       auto content =
           parse_element_content(reader, scope, name, declared_type,
                                 anon_simple_types, anon_complex_types);
-      return element_decl(scope.local_element_name(name, form),
-                          content.type_name, nillable, abstract, default_value,
-                          fixed_value, std::nullopt,
-                          std::move(content.alternatives));
+      auto decl =
+          element_decl(scope.local_element_name(name, form), content.type_name,
+                       nillable, abstract, default_value, fixed_value,
+                       std::nullopt, std::move(content.alternatives));
+      decl.set_namespaces(std::move(ns));
+      decl.set_identities(std::move(content.ids));
+      decl.set_block_controls(block);
+      return decl;
     }
 
     // Parse a top compositor of a complex type (the reader is on the
@@ -1091,7 +1320,7 @@ namespace xb {
       }
 
       if (local == "any") {
-        auto w = parse_wildcard_attrs(reader);
+        auto w = parse_wildcard_attrs(reader, scope.target_namespace);
         skip_element(reader);
         return particle(std::move(w), occurs);
       }
@@ -1171,7 +1400,8 @@ namespace xb {
         skip_element(reader);
         return true;
       } else if (local == "anyAttribute") {
-        parts.attribute_wildcard = parse_wildcard_attrs(reader);
+        parts.attribute_wildcard =
+            parse_wildcard_attrs(reader, scope.target_namespace);
         skip_element(reader);
         return true;
       } else {
@@ -1222,7 +1452,8 @@ namespace xb {
                                   anon_complex_types, parts)) {
           // The attribute children are in `parts` already.
         } else if (reader.name().local_name() == "assert") {
-          parts.assertions.push_back({req_attr(reader, "test")});
+          parts.assertions.push_back(
+              {req_attr(reader, "test"), xpath_namespace(reader, scope)});
           skip_element(reader);
         } else {
           // Facets inside simpleContent/restriction
@@ -1269,9 +1500,10 @@ namespace xb {
           // a sequence model group.
           mg = parse_group_reference_content(reader);
         } else if (local == "openContent") {
-          parts.oc = parse_open_content(reader);
+          parts.oc = parse_open_content(reader, scope.target_namespace);
         } else if (local == "assert") {
-          parts.assertions.push_back({req_attr(reader, "test")});
+          parts.assertions.push_back(
+              {req_attr(reader, "test"), xpath_namespace(reader, scope)});
           skip_element(reader);
         } else if (!parse_attribute_child(reader, scope, anon_simple_types,
                                           anon_complex_types, parts)) {
@@ -1319,6 +1551,10 @@ namespace xb {
                             std::optional<open_content>& oc,
                             std::vector<assertion>& assertions,
                             std::optional<annotation>* out_annotation) {
+      const bool apply_defaults =
+          scope.default_attributes &&
+          parse_boolean(
+              opt_attr(reader, "defaultAttributesApply").value_or("true"));
       complex_type_parts parts{content,       attributes, attr_group_refs,
                                attr_wildcard, is_mixed,   oc,
                                assertions};
@@ -1372,15 +1608,19 @@ namespace xb {
                                              anon_complex_types, parts);
           });
         } else if (local == "assert") {
-          assertions.push_back({req_attr(reader, "test")});
+          assertions.push_back(
+              {req_attr(reader, "test"), xpath_namespace(reader, scope)});
           skip_element(reader);
         } else if (local == "openContent") {
-          oc = parse_open_content(reader);
+          oc = parse_open_content(reader, scope.target_namespace);
         } else if (!parse_attribute_child(reader, scope, anon_simple_types,
                                           anon_complex_types, parts)) {
           skip_element(reader);
         }
       }
+      if (apply_defaults)
+        attr_group_refs.push_back(
+            attribute_group_ref{*scope.default_attributes});
     }
 
     // A global xs:element declaration.  `typed` is true when the schema
@@ -1400,14 +1640,27 @@ namespace xb {
       // the attributes of the open element only).
       auto name = req_attr(reader, "name");
       auto type_str = opt_attr(reader, "type");
+      const auto block =
+          controls(reader, "block", scope.declared->block_default());
       const bool nillable = bool_attr(reader, "nillable");
       const bool abstract = bool_attr(reader, "abstract");
       auto default_val = opt_attr(reader, "default");
       auto fixed_val = opt_attr(reader, "fixed");
+      auto ns = bindings_of(reader, fixed_val ? fixed_val : default_val);
+      const auto final =
+          controls(reader, "final", scope.declared->final_default());
+      std::vector<qname> other_heads;
       auto subst_str = opt_attr(reader, "substitutionGroup");
       std::optional<qname> subst_group;
       if (subst_str.has_value()) {
-        subst_group = resolve_qname(reader, subst_str.value());
+        std::istringstream names(*subst_str);
+        for (std::string name; names >> name;) {
+          auto head = resolve_qname(reader, name);
+          if (subst_group)
+            other_heads.push_back(std::move(head));
+          else
+            subst_group = std::move(head);
+        }
       }
       std::optional<qname> declared_type;
       if (type_str.has_value()) {
@@ -1421,6 +1674,12 @@ namespace xb {
           element_decl(qname(scope.target_namespace, name), content.type_name,
                        nillable, abstract, default_val, fixed_val, subst_group,
                        std::move(content.alternatives));
+      declaration.set_namespaces(std::move(ns));
+      declaration.set_identities(std::move(content.ids));
+      declaration.set_block_controls(block);
+      declaration.set_final_controls(final);
+      declaration.set_additional_heads(std::move(other_heads));
+      if (!content.typed && subst_group) declaration.inherit_head_type();
       if (content.doc) {
         declaration.set_doc_annotation(std::move(*content.doc));
       }
@@ -1435,7 +1694,7 @@ namespace xb {
     if (!read_skip_ws(reader) ||
         reader.node_type() != xml_node_type::start_element ||
         !is_xs(reader.name(), "schema")) {
-      throw std::runtime_error(
+      throw schema_input_error(
           "schema_parser: expected <xs:schema> root element");
     }
     return parse_at_element(reader);
@@ -1448,10 +1707,16 @@ namespace xb {
     // Read targetNamespace
     auto tns = opt_attr(reader, "targetNamespace");
     if (tns.has_value()) { result.set_target_namespace(tns.value()); }
+    result.set_block_default(controls(reader, "blockDefault"));
+    result.set_final_default(controls(reader, "finalDefault"));
     schema_scope scope{result.target_namespace(),
                        opt_attr(reader, "elementFormDefault") == "qualified",
                        opt_attr(reader, "attributeFormDefault") == "qualified",
                        &result};
+    scope.xpath_default =
+        opt_attr(reader, "xpathDefaultNamespace").value_or("");
+    if (auto group = opt_attr(reader, "defaultAttributes"))
+      scope.default_attributes = resolve_qname(reader, *group);
     std::string target_ns = scope.target_namespace;
 
     // Build namespace context from the schema element
@@ -1489,6 +1754,7 @@ namespace xb {
         auto type_str = opt_attr(reader, "type");
         auto default_val = opt_attr(reader, "default");
         auto fixed_val = opt_attr(reader, "fixed");
+        auto ns = bindings_of(reader, fixed_val ? fixed_val : default_val);
         qname type_name;
         if (type_str.has_value()) {
           type_name = resolve_qname(reader, type_str.value());
@@ -1513,8 +1779,10 @@ namespace xb {
             }
           }
         }
-        result.add_attribute(attribute_decl(qname(target_ns, name), type_name,
-                                            default_val, fixed_val));
+        auto decl = attribute_decl(qname(target_ns, name), type_name,
+                                   default_val, fixed_val);
+        decl.set_namespaces(std::move(ns));
+        result.add_attribute(std::move(decl));
       } else if (local == "simpleType") {
         auto name = req_attr(reader, "name");
         auto st = parse_simple_type(reader, scope, name, anon_simple_types,
@@ -1523,6 +1791,10 @@ namespace xb {
       } else if (local == "complexType") {
         auto name = req_attr(reader, "name");
         bool abstract = bool_attr(reader, "abstract");
+        const auto block =
+            controls(reader, "block", scope.declared->block_default());
+        const auto final =
+            controls(reader, "final", scope.declared->final_default());
         bool mixed = bool_attr(reader, "mixed");
 
         content_type ct_content;
@@ -1541,6 +1813,8 @@ namespace xb {
                                std::move(ct_content), std::move(ct_attrs),
                                std::move(ct_agrefs), std::move(ct_awild),
                                std::move(ct_oc), std::move(ct_asserts));
+        ct.set_block_controls(block);
+        ct.set_final_controls(final);
         if (ct_ann) ct.set_doc_annotation(std::move(*ct_ann));
         result.add_complex_type(std::move(ct));
       } else if (local == "group") {
@@ -1598,7 +1872,7 @@ namespace xb {
                 attribute_group_ref{resolve_qname(reader, ref_str)});
             skip_element(reader);
           } else if (reader.name().local_name() == "anyAttribute") {
-            awild = parse_wildcard_attrs(reader);
+            awild = parse_wildcard_attrs(reader, scope.target_namespace);
             skip_element(reader);
           } else {
             skip_element(reader);
@@ -1624,7 +1898,8 @@ namespace xb {
 
         const bool applies_to_empty = bool_attr(reader, "appliesToEmpty");
         result.set_default_open_content(
-            open_content{mode, parse_wildcard_child(reader)}, applies_to_empty);
+            open_content{mode, parse_wildcard_child(reader, target_ns)},
+            applies_to_empty);
       } else {
         // Skip annotation, notation, redefine, etc.
         skip_element(reader);

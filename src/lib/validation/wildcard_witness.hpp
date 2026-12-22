@@ -2,12 +2,8 @@
 
 // A name that a wildcard accepts (internal header).
 //
-// The validator makes the text of "Expected: ..." for an error.  It must say
-// when a wildcard can come next, and the content model answers only for a
-// name: first_matches(model, name) lists the leaves of the first position
-// that accept `name`.  A witness of a wildcard is such a name.  So the
-// validator asks the model for the witness, and it sees whether the leaf of
-// the wildcard is in the first position.
+// The validator lists a first-position wildcard in a diagnostic only
+// when it has a witness, so an empty wildcard contributes no suggestion.
 //
 // Meaning.  witness_of(test, wc, home) is a name that `test` matches, or no
 // value when no candidate matches.  The candidates have one local name, and

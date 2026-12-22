@@ -1,8 +1,10 @@
+#include "table_stream.hpp"
 #include <xb/validation/simple_type_checker.hpp>
 
 #include "lexical_rules.hpp"
 #include "pattern_matcher.hpp"
 #include "simple_type_value.hpp"
+#include "xpath.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -32,6 +34,8 @@ namespace xb::validation {
     // match at least one of them.  A step without a pattern has an empty
     // list.
     struct compiled_step {
+      std::vector<d::predicate> assertions;
+      timezone_rule timezone = timezone_rule::optional;
       std::vector<d::value> enumeration;
       std::vector<d::pattern_matcher> patterns;
       std::optional<d::value> min_inclusive;
@@ -63,7 +67,7 @@ namespace xb::validation {
 
     d::parse_outcome
     parse(const type_node& node, std::string_view text, bool apply_steps,
-          const prefix_check* bound = nullptr);
+          const namespace_resolver* bound = nullptr);
 
     // The whitespace mode that a node applies to a text.  A union does not
     // change the text: its members do.
@@ -151,8 +155,6 @@ namespace xb::validation {
           return std::get<std::string>(v.data).size();
         case d::primitive::string:
         case d::primitive::any_uri:
-        case d::primitive::qname:
-        case d::primitive::notation:
           return d::code_point_count(std::get<std::string>(v.data));
         default:
           return std::nullopt;
@@ -215,6 +217,19 @@ namespace xb::validation {
     std::optional<std::string>
     step_failure(const compiled_step& step, const d::value& v,
                  std::string_view text) {
+      if (!step.assertions.empty()) {
+        d::subtree context;
+        context.text = text;
+        context.parsed = v;
+        for (const auto& test : step.assertions)
+          if (!test(context)) return "Simple type assertion failed.";
+      }
+      if (const auto* time = std::get_if<d::temporal>(&v.data)) {
+        if (step.timezone == timezone_rule::required && !time->zone_minutes)
+          return "A timezone is required.";
+        if (step.timezone == timezone_rule::prohibited && time->zone_minutes)
+          return "A timezone is prohibited.";
+      }
       if (!step.enumeration.empty() && !in_enumeration(step, v)) {
         return "The value is not one of the listed values.";
       } else if (!pattern_holds(step, text)) {
@@ -254,27 +269,31 @@ namespace xb::validation {
       return items;
     }
 
-    // A QName or NOTATION value is valid when its prefix is bound.  Without
-    // a test for the prefixes only the form of the value is checked.
     bool
-    prefix_is_bound(const d::value& v, const prefix_check* bound) {
-      const bool names =
-          v.kind == d::primitive::qname || v.kind == d::primitive::notation;
-      if (bound != nullptr && names) {
-        const auto& text = std::get<std::string>(v.data);
-        const auto colon = text.find(':');
-        return colon == std::string::npos ||
-               (*bound)(std::string_view(text).substr(0, colon));
-      } else {
-        return true;
+    resolve_name(d::value& v, const namespace_resolver* resolve) {
+      if (resolve &&
+          (v.kind == d::primitive::qname || v.kind == d::primitive::notation)) {
+        auto& name = std::get<std::string>(v.data);
+        const auto colon = name.find(':');
+        const auto prefix =
+            std::string_view(name).substr(0, colon == name.npos ? 0 : colon);
+        const auto uri =
+            prefix == "xml"
+                ? std::string_view("http://www.w3.org/XML/1998/namespace")
+                : (*resolve)(prefix);
+        if (!prefix.empty() && uri.empty()) return false;
+        // A local NCName cannot contain '}', so the last delimiter is unique.
+        name = "{" + std::string(uri) + "}" +
+               name.substr(colon == name.npos ? 0 : colon + 1);
       }
+      return true;
     }
 
     d::parse_outcome
     parse_atomic(const type_node& node, std::string_view text,
-                 const prefix_check* bound) {
+                 const namespace_resolver* bound) {
       auto outcome = d::parse_lexical(node.lexical, text);
-      if (outcome.parsed && !prefix_is_bound(*outcome.parsed, bound)) {
+      if (outcome.parsed && !resolve_name(*outcome.parsed, bound)) {
         return d::rejected("The prefix of the qualified name is not bound.");
       } else {
         return outcome;
@@ -283,7 +302,7 @@ namespace xb::validation {
 
     d::parse_outcome
     parse_list(const type_node& node, std::string_view text,
-               const prefix_check* bound) {
+               const namespace_resolver* bound) {
       d::value list;
       list.kind = d::primitive::list;
       const auto texts = split_on_spaces(text);
@@ -300,7 +319,7 @@ namespace xb::validation {
 
     d::parse_outcome
     parse_union(const type_node& node, std::string_view text,
-                const prefix_check* bound) {
+                const namespace_resolver* bound) {
       for (const auto& member : node.members) {
         auto outcome = parse(*member, text, true, bound);
         if (outcome.parsed) { return outcome; }
@@ -310,7 +329,7 @@ namespace xb::validation {
 
     d::parse_outcome
     parse_core(const type_node& node, std::string_view text,
-               const prefix_check* bound) {
+               const namespace_resolver* bound) {
       switch (node.shape) {
         case node_shape::list:
           return parse_list(node, text, bound);
@@ -323,7 +342,7 @@ namespace xb::validation {
 
     d::parse_outcome
     parse(const type_node& node, std::string_view text, bool apply_steps,
-          const prefix_check* bound) {
+          const namespace_resolver* bound) {
       const normal_text normal(text, mode_of(node));
       auto outcome = parse_core(node, normal.view(), bound);
       if (outcome.parsed && apply_steps) {
@@ -340,8 +359,8 @@ namespace xb::validation {
     // the steps of the base do not apply to it.
     d::value
     facet_value(const type_node& base, const std::string& text,
-                const char* facet) {
-      auto outcome = parse(base, text, false);
+                const char* facet, const namespace_resolver* ns = nullptr) {
+      auto outcome = parse(base, text, false, ns);
       if (outcome.parsed) {
         return std::move(*outcome.parsed);
       } else {
@@ -372,8 +391,33 @@ namespace xb::validation {
     compile_step(const type_node& base, const facet_set& facets,
                  const simple_type_options& options) {
       compiled_step step;
+      if (facets.explicit_timezone) {
+        if (base.shape != node_shape::atomic ||
+            base.lexical < d::rule::date_time ||
+            base.lexical > d::rule::g_month)
+          throw std::invalid_argument(
+              "explicitTimezone requires a date or time type.");
+        step.timezone = *facets.explicit_timezone;
+        auto inherited = base.lexical == d::rule::date_time_stamp
+                             ? timezone_rule::required
+                             : timezone_rule::optional;
+        for (const auto& prior : base.steps)
+          if (prior.timezone != timezone_rule::optional)
+            inherited = prior.timezone;
+        if (inherited != timezone_rule::optional && step.timezone != inherited)
+          throw std::invalid_argument(
+              "Incompatible explicitTimezone restriction.");
+      }
       for (const auto& text : facets.enumeration) {
-        step.enumeration.push_back(facet_value(base, text, "enumeration"));
+        const auto index = step.enumeration.size();
+        if (index < facets.enumeration_namespaces.size()) {
+          const namespace_resolver ns =
+              std::cref(facets.enumeration_namespaces[index]);
+          step.enumeration.push_back(
+              facet_value(base, text, "enumeration", &ns));
+        } else {
+          step.enumeration.push_back(facet_value(base, text, "enumeration"));
+        }
       }
       for (const auto& pattern : facets.patterns) {
         step.patterns.emplace_back(pattern, options.pattern_engine);
@@ -406,9 +450,13 @@ namespace xb::validation {
     // The restriction of `base` with the facets of one more step.
     node_ptr
     restrict_node(const type_node& base, const facet_set& facets,
-                  const simple_type_options& options) {
+                  const simple_type_options& options,
+                  const std::vector<assertion>& assertions) {
       auto restricted = std::make_shared<type_node>(base);
       restricted->steps.push_back(compile_step(base, facets, options));
+      for (const auto& a : assertions)
+        restricted->steps.back().assertions.push_back(
+            d::compile_predicate(a.test));
       restricted->whitespace =
           restricted_whitespace(base.whitespace, facets.whitespace);
       return restricted;
@@ -457,7 +505,8 @@ namespace xb::validation {
       compile_restriction(const simple_type& type) {
         if (!type.base_type_name().local_name().empty()) {
           const node_ptr base = compile_named(type.base_type_name());
-          return restrict_node(*base, type.facets(), options_);
+          return restrict_node(*base, type.facets(), options_,
+                               type.assertions());
         } else {
           throw std::invalid_argument("The simple type " +
                                       type.name().local_name() +
@@ -470,7 +519,7 @@ namespace xb::validation {
         auto list = std::make_shared<type_node>();
         list->shape = node_shape::list;
         list->item = compile_named(*type.item_type_name());
-        return restrict_node(*list, type.facets(), options_);
+        return restrict_node(*list, type.facets(), options_, type.assertions());
       }
 
       node_ptr
@@ -480,7 +529,8 @@ namespace xb::validation {
         for (const auto& member : type.member_type_names()) {
           united->members.push_back(compile_named(member));
         }
-        return restrict_node(*united, type.facets(), options_);
+        return restrict_node(*united, type.facets(), options_,
+                             type.assertions());
       }
 
       node_ptr
@@ -540,6 +590,13 @@ namespace xb::validation {
     node_ptr root;
   };
 
+  std::optional<detail::value>
+  detail::value_access::read(const simple_type_checker& checker,
+                             std::string_view text,
+                             const namespace_resolver& resolve) {
+    return parse(*checker.impl_->root, text, true, &resolve).parsed;
+  }
+
   simple_type_checker::simple_type_checker(std::shared_ptr<const impl> compiled)
       : impl_(std::move(compiled)) {}
 
@@ -551,6 +608,17 @@ namespace xb::validation {
   std::optional<std::string>
   simple_type_checker::check(std::string_view text,
                              const prefix_check& bound) const {
+    if (bound) {
+      return check_resolved(text, [&bound](std::string_view prefix) {
+        return prefix.empty() || bound(prefix) ? prefix : std::string_view{};
+      });
+    }
+    return check_resolved(text, {});
+  }
+
+  std::optional<std::string>
+  simple_type_checker::check_resolved(std::string_view text,
+                                      const namespace_resolver& bound) const {
     auto outcome = parse(*impl_->root, text, true, bound ? &bound : nullptr);
     if (outcome.parsed) {
       return std::nullopt;
@@ -567,8 +635,15 @@ namespace xb::validation {
   bool
   simple_type_checker::same_value(std::string_view a,
                                   std::string_view b) const {
-    const auto first = parse(*impl_->root, a, true);
-    const auto second = parse(*impl_->root, b, true);
+    return same_value_resolved(a, {}, b, {});
+  }
+
+  bool
+  simple_type_checker::same_value_resolved(
+      std::string_view a, const namespace_resolver& left, std::string_view b,
+      const namespace_resolver& right) const {
+    const auto first = parse(*impl_->root, a, true, left ? &left : nullptr);
+    const auto second = parse(*impl_->root, b, true, right ? &right : nullptr);
     return first.parsed && second.parsed &&
            d::compare(*first.parsed, *second.parsed) ==
                std::partial_ordering::equivalent;
@@ -599,3 +674,35 @@ namespace xb::validation {
   }
 
 } // namespace xb::validation
+
+namespace xb::validation::detail {
+  void
+  table_stream::field(simple_type_checker& checker) {
+    auto visit = [&](auto&& self, node_ptr& ptr) -> void {
+      auto node = reading_ ? std::make_shared<type_node>()
+                           : std::make_shared<type_node>(*ptr);
+      (*this)(node->shape, node->whitespace, node->lexical);
+      if (node->shape == node_shape::list) self(self, node->item);
+      auto members = node->members.size();
+      field(members);
+      if (reading_) node->members.resize(members);
+      for (auto& member : node->members)
+        self(self, member);
+      auto steps = node->steps.size();
+      field(steps);
+      if (reading_) node->steps.resize(steps);
+      for (auto& s : node->steps) {
+        (*this)(s.assertions, s.timezone, s.enumeration, s.patterns,
+                s.min_inclusive, s.max_inclusive, s.min_exclusive,
+                s.max_exclusive, s.length, s.min_length, s.max_length,
+                s.total_digits, s.fraction_digits);
+      }
+      if (reading_) ptr = std::move(node);
+    };
+    node_ptr root = reading_ ? nullptr : checker.impl_->root;
+    visit(visit, root);
+    if (reading_)
+      checker.impl_ = std::make_shared<const simple_type_checker::impl>(
+          simple_type_checker::impl{std::move(root)});
+  }
+} // namespace xb::validation::detail

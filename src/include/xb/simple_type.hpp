@@ -1,5 +1,7 @@
 #pragma once
 
+#include <xb/derivation_controls.hpp>
+
 #include <xb/annotation.hpp>
 #include <xb/assertion.hpp>
 #include <xb/facet_set.hpp>
@@ -21,7 +23,19 @@ namespace xb {
     std::vector<assertion> assertions_;
     std::optional<annotation> doc_annotation_;
 
+    derivation_controls final_controls_;
+
   public:
+    const derivation_controls&
+    final_controls() const {
+      return final_controls_;
+    }
+
+    void
+    set_final_controls(derivation_controls value) {
+      final_controls_ = value;
+    }
+
     simple_type() = default;
 
     simple_type(qname name, simple_type_variety variety, qname base_type_name,
@@ -90,7 +104,8 @@ namespace xb {
     /// documentation) is the only possible difference.
     bool
     same_definition(const simple_type& other) const {
-      return variety_ == other.variety_ &&
+      return final_controls_ == other.final_controls_ &&
+             variety_ == other.variety_ &&
              base_type_name_ == other.base_type_name_ &&
              facets_ == other.facets_ &&
              item_type_name_ == other.item_type_name_ &&
