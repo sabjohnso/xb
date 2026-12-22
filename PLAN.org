@@ -127,7 +127,7 @@
 *** TODO Enforce constant-time authentication digest comparison in CI
     :PROPERTIES:
     :CUSTOM_ID: task-enforce-constant-time-authentication-digest-comparison-in-ci
-    :CLOSES: [[file:ISSUES.org::#issue-3][3 Constant-time comparison is enforced only by a comment]]
+    :CLOSES: [[file:ISSUES.org::#issue-3][3 Untested constant-time comparison]]
     :END:
 OpenSSL-enabled CI must check the comparison wrapper's return expression
 and the UsernameToken verification decision with =clang-query=. Fail if
@@ -138,7 +138,7 @@ guarantee and scope of the checks in =SECURITY.md=.
 *** TODO Unify hash identifiers and SHA-1 policy
     :PROPERTIES:
     :CUSTOM_ID: task-unify-hash-identifiers-and-sha-1-policy
-    :CLOSES: [[file:ISSUES.org::#issue-5][5 One hash vocabulary is enumerated twice in one namespace]]
+    :CLOSES: [[file:ISSUES.org::#issue-5][5 Duplicate XML signature hash enums]]
     :END:
 Use one hash enumeration for XML Signature and WS-Security UsernameToken
 digests. Remove redundant conversions and apply one shared SHA-1 policy.
@@ -148,7 +148,7 @@ prohibition takes precedence over a protocol's legacy opt-in.
 *** TODO Remove vacuous checks and verify digest URI coverage
     :PROPERTIES:
     :CUSTOM_ID: task-remove-vacuous-checks-and-verify-digest-uri-coverage
-    :CLOSES: [[file:ISSUES.org::#issue-8][8 Three tests assert properties they cannot fail on]]
+    :CLOSES: [[file:ISSUES.org::#issue-8][8 Three tests that cannot fail]]
     :END:
 In the tree containing the digest registry, remove any remaining
 self-comparisons and tautological hash and transport checks. Enumerate
@@ -603,7 +603,7 @@ mapping must fail the test.
 *** TODO Track the signature corpus and guard against accidental regeneration
     :PROPERTIES:
     :CUSTOM_ID: task-track-the-signature-corpus-and-guard-against-accidental-regeneration
-    :CLOSES: [[file:ISSUES.org::#issue-10][10 The signature corpus is untracked, so it has no restore point]]
+    :CLOSES: [[file:ISSUES.org::#issue-10][10 Untracked signature corpus]]
     :END:
 Track reviewed fixtures and their provenance in Git. Verify that a clean
 checkout restores the corpus. Test in a temporary directory that
@@ -631,7 +631,7 @@ without =--regenerate= and leaves all files unchanged on refusal.
 *** TODO Require independent XML comparisons in dedicated CI
     :PROPERTIES:
     :CUSTOM_ID: task-require-independent-xml-comparisons-in-dedicated-ci
-    :CLOSES: [[file:ISSUES.org::#issue-9][9 No external canonicalisation oracle exists on this machine]]
+    :CLOSES: [[file:ISSUES.org::#issue-9][9 Missing local canonicalisation oracle]]
     :END:
 Verify that local builds work without either tool and report skipped
 checks. In a dedicated CI job, run [[file:PLAN.org::#task-c14n-differential-fuzz][canonicalisation comparisons]] with
@@ -739,7 +739,7 @@ the job. Keep [[file:PLAN.org::#task-vector-generation][reviewed vectors]] usabl
 *** TODO Parse namespace and name exclusions on XSD wildcards
     :PROPERTIES:
     :CUSTOM_ID: task-parse-namespace-and-name-exclusions-on-xsd-wildcards
-    :CLOSES: [[file:ISSUES.org::#issue-14][14 The schema parser does not read =notNamespace= and =notQName= on wildcards]]
+    :CLOSES: [[file:ISSUES.org::#issue-14][14 Ignored XSD wildcard exclusions]]
     :END:
 Start with parser tests for =xs:any= and =xs:anyAttribute=. Populate
 =except_namespaces= and =except_names=, expanding =##targetNamespace=
@@ -784,7 +784,7 @@ until supported. Validate allowed and excluded names using parsed schemas.
 *** TODO Report unsupported schemas separately in XSTS
    :PROPERTIES:
    :CUSTOM_ID: task-report-unsupported-schemas-separately-in-xsts
-   :CLOSES: [[file:ISSUES.org::#issue-37][37 =grammar::compile= gives one exception for a bad schema and for an unsupported construct]]
+   :CLOSES: [[file:ISSUES.org::#issue-37][37 Ambiguous grammar compilation errors]]
    :END:
    Give unsupported constructs a distinct error type. Catch it first in
    the runner and report =not_checked= with a stable reason and separate
@@ -795,7 +795,7 @@ until supported. Validate allowed and excluded names using parsed schemas.
 ** TODO Compare QName and NOTATION values by expanded name
 :PROPERTIES:
 :CUSTOM_ID: feature-compare-qname-and-notation-values-by-expanded-name
-:CLOSES: [[file:ISSUES.org::#issue-25][25 QName and NOTATION enumerations and fixed values compare the text, not the value]]
+:CLOSES: [[file:ISSUES.org::#issue-25][25 Lexical comparison of QName and NOTATION]]
 :END:
 Resolve enumeration, fixed and default values in their schema scope and
 instance values in their element scope. Compare namespace URIs and local
@@ -806,7 +806,7 @@ different URI.
 ** TODO List expected elements in one content model traversal
 :PROPERTIES:
 :CUSTOM_ID: feature-list-expected-elements-in-one-content-model-traversal
-:CLOSES: [[file:ISSUES.org::#issue-32][32 The "Expected" text of an error walks the content model once for each name]]
+:CLOSES: [[file:ISSUES.org::#issue-32][32 Repeated scans for expected element names]]
 :END:
 Use =first_leaves= to collect distinct leaf IDs in first-occurrence order
 and build =expected_text= from that list. Compare the resulting messages
@@ -817,7 +817,7 @@ increase the number of traversals per error.
 ** TODO Use the derived node bound for nested repetitions
 :PROPERTIES:
 :CUSTOM_ID: feature-use-the-derived-node-bound-for-nested-repetitions
-:CLOSES: [[file:ISSUES.org::#issue-36][36 The bound of the counter-state law is an empirical value]]
+:CLOSES: [[file:ISSUES.org::#issue-36][36 Empirical counter-state bound]]
 :END:
 Update the nested-repeat property to enforce at most 7 nodes per counter
 state. Align the test and =content_model.hpp= comments with the derivation
@@ -827,7 +827,7 @@ the revised property.
 ** TODO Translate Unicode block escapes from versioned ranges
 :PROPERTIES:
 :CUSTOM_ID: feature-translate-unicode-block-escapes-from-versioned-ranges
-:CLOSES: [[file:ISSUES.org::#issue-71][71 Patterns with a Unicode block escape do not compile]]
+:CLOSES: [[file:ISSUES.org::#issue-71][71 Unicode block escapes fail to compile]]
 :END:
 Use pinned Unicode data for blocks and complements inside and outside
 character classes. Check boundaries and adjacent blocks in both
@@ -994,7 +994,7 @@ generated code passes in that mode.
 ** TODO Preserve repeated groups in generated types, readers and writers
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-repeated-groups-in-generated-types-readers-and-writers
-:CLOSES: [[file:ISSUES.org::#issue-39][39 Some content of a repeated group keeps the old flattened code]]
+:CLOSES: [[file:ISSUES.org::#issue-39][39 Flattened content in repeated groups]]
 :END:
 First add compiled round-trip tests for nested and referenced groups,
 substitutions, conditional types, named choices and multiple wildcards.
@@ -1005,7 +1005,7 @@ inside named choices and serialization of group alternatives.
 ** TODO Separate choice repetition from branch repetition
 :PROPERTIES:
 :CUSTOM_ID: feature-separate-choice-repetition-from-branch-repetition
-:CLOSES: [[file:ISSUES.org::#issue-70][70 Generated code calls push_back on a member that is not a vector]]
+:CLOSES: [[file:ISSUES.org::#issue-70][70 Invalid generated =push_back= calls]]
 :END:
 Use one occurrence model for storage and insertion. Collect repeated
 products before appending the selected variant. Compile and run a case
@@ -1061,13 +1061,13 @@ The parser gives no name to an anonymous type. Each consumer of the model
 *** TODO Only named types in the xsi:type table
 :PROPERTIES:
 :CUSTOM_ID: task-only-named-types-in-the-xsi-type-table
-:CLOSES: [[file:ISSUES.org::#issue-30][30 =xsi:type= can name an anonymous type through its generated name]]
+:CLOSES: [[file:ISSUES.org::#issue-30][30 Anonymous types exposed through =xsi:type=]]
 :END:
 
 *** TODO C++ names for anonymous types in one pass
 :PROPERTIES:
 :CUSTOM_ID: task-c-names-for-anonymous-types-in-one-pass
-:CLOSES: [[file:ISSUES.org::#issue-31][31 A named type declared after an anonymous type with the same generated name collides]]
+:CLOSES: [[file:ISSUES.org::#issue-31][31 Order-dependent anonymous type collisions]]
 :END:
 The code generator gives the C++ names of all types with knowledge of all
 names. A named type after an anonymous type with the same base name
@@ -1076,7 +1076,7 @@ generates code that compiles.
 ** TODO Allocate generated names by schema component identity
 :PROPERTIES:
 :CUSTOM_ID: feature-allocate-generated-names-by-schema-component-identity
-:CLOSES: [[file:ISSUES.org::#issue-73][73 A named type and an anonymous type with the same C++ name lose a read and a write function]]
+:CLOSES: [[file:ISSUES.org::#issue-73][73 Name collisions suppress readers and writers]]
 :END:
 Assign unique names before emitting declarations and reuse them for
 readers, writers and bindings. Deduplicate only by identity. Compile a
@@ -1093,7 +1093,7 @@ and reports which limit stopped a parse.
 ** TODO Enforce a per-document budget in expat_reader
 :PROPERTIES:
 :CUSTOM_ID: feature-enforce-a-per-document-budget-in-expatreader
-:CLOSES: [[file:ISSUES.org::#issue-1][1 =expat_reader= has no depth, size, or event bound]]
+:CLOSES: [[file:ISSUES.org::#issue-1][1 Missing =expat_reader= resource limits]]
 :END:
 Each document starts with fresh counters. A document within all limits
 produces the same events at every supported chunk size. Crossing a limit
@@ -1125,7 +1125,7 @@ both the events at the limit and the error immediately above it.
 ** TODO Verify the Expat chunk size cap at compile time
 :PROPERTIES:
 :CUSTOM_ID: feature-verify-the-expat-chunk-size-cap-at-compile-time
-:CLOSES: [[file:ISSUES.org::#issue-33][33 No test observes the cap on the chunk size of =expat_reader=]]
+:CLOSES: [[file:ISSUES.org::#issue-33][33 Untested Expat chunk size cap]]
 :END:
 Use the reader's private =constexpr= calculation in =static_assert=
 checks one byte below, at and one byte above 256 MiB, and at the maximum
@@ -1143,7 +1143,7 @@ data contains text resembling a delimiter.
 ** TODO Recognize complete MIME delimiters and match ASCII headers
 :PROPERTIES:
 :CUSTOM_ID: feature-recognize-complete-mime-delimiters-and-match-ascii-headers
-:CLOSES: [[file:ISSUES.org::#issue-2][2 =parse_multipart= boundary search is unanchored]]
+:CLOSES: [[file:ISSUES.org::#issue-2][2 Unanchored boundaries in =parse_multipart=]]
 :END:
 The parser splits parts only at complete delimiter lines and matches
 header names consistently across locales. Tests cover opening, intermediate
@@ -1181,7 +1181,7 @@ request while preserving its protocol behavior.
 ** TODO Share curl request setup across protocol adapters
 :PROPERTIES:
 :CUSTOM_ID: feature-share-curl-request-setup-across-protocol-adapters
-:CLOSES: [[file:ISSUES.org::#issue-4][4 =xb fetch= bypasses the HTTP fetch security policy]]
+:CLOSES: [[file:ISSUES.org::#issue-4][4 HTTP policy bypass in =xb fetch=]]
 :END:
 The CLI, HTTP and MTOM adapters use a common library helper. The work
 is complete when all three apply the configured redirect, TLS,
@@ -1212,7 +1212,7 @@ its method, headers and body and that schema GETs carry no SOAP headers.
 ** TODO Authorize schema fetches in the context of the referring document
 :PROPERTIES:
 :CUSTOM_ID: feature-authorize-schema-fetches-in-the-context-of-the-referring-document
-:CLOSES: [[file:ISSUES.org::#issue-7][7 =xb fetch= reads arbitrary local files named by a fetched document]]
+:CLOSES: [[file:ISSUES.org::#issue-7][7 Local file reads through =xb fetch=]]
 :END:
 The crawler preserves permitted local imports while keeping every network
 branch isolated from the filesystem. Tests must show that denied requests
@@ -1260,7 +1260,7 @@ code and tests verify that the emitted XML preserves the expected URIs.
 ** TODO Centralize namespace URIs and enforce their use
 :PROPERTIES:
 :CUSTOM_ID: feature-centralize-namespace-uris-and-enforce-their-use
-:CLOSES: [[file:ISSUES.org::#issue-6][6 The XSD namespace URI has 26 copies and no home]]
+:CLOSES: [[file:ISSUES.org::#issue-6][6 Duplicated XSD namespace URI]]
 :END:
 Define the XML, XML Schema, XSD datatypes and RELAX NG structure URIs
 in one header. Complete the migration when production callers use those
@@ -1285,7 +1285,7 @@ and allows generated output and independent test expectations.
 ** TODO Bind the xml prefix in every Expat reader scope
 :PROPERTIES:
 :CUSTOM_ID: feature-bind-the-xml-prefix-in-every-expat-reader-scope
-:CLOSES: [[file:ISSUES.org::#issue-35][35 =expat_reader= does not bind the prefix =xml=]]
+:CLOSES: [[file:ISSUES.org::#issue-35][35 Missing =xml= binding in =expat_reader=]]
 :END:
 First update the reader test and namespace property to require the XML
 namespace URI for =xml= at the root and in nested scopes, even without
@@ -1303,7 +1303,7 @@ existing buffers, new messages and subsequent edits.
 ** TODO Enforce XSD facets throughout the binary message lifecycle
 :PROPERTIES:
 :CUSTOM_ID: feature-enforce-xsd-facets-throughout-the-binary-message-lifecycle
-:CLOSES: [[file:ISSUES.org::#issue-11][11 Binary views at =validation_level::full= do not check XSD facets]]
+:CLOSES: [[file:ISSUES.org::#issue-11][11 Missing XSD facet checks in binary views]]
 :END:
 Full validation rejects invalid messages on open and finalization and
 preserves validity across setter calls. Generated XML and binary checks
@@ -1351,7 +1351,7 @@ revalidate after another buffer owner modifies the underlying bytes.
 ** TODO Select the default binary validation level from the command line
 :PROPERTIES:
 :CUSTOM_ID: feature-select-the-default-binary-validation-level-from-the-command-line
-:CLOSES: [[file:ISSUES.org::#issue-12][12 The =--validation-level= option of =xb generate= has no effect]]
+:CLOSES: [[file:ISSUES.org::#issue-12][12 Ignored =--validation-level= in =xb generate=]]
 :END:
 Pass the level selected by =xb generate --validation-level= to the binary
 generator. First add a failing feature test for =structural=. Verify all
@@ -1370,7 +1370,7 @@ XML emitted for each covered case.
 ** TODO Preserve empty optional string attributes
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-empty-optional-string-attributes
-:CLOSES: [[file:ISSUES.org::#issue-16][16 The generated reader takes an empty optional string attribute as absent]]
+:CLOSES: [[file:ISSUES.org::#issue-16][16 Empty optional string attributes lost]]
 :END:
 An omitted attribute yields =std::nullopt=. A present empty attribute
 yields an engaged optional containing an empty string. Both cases and
@@ -1394,7 +1394,7 @@ whenever the returned optional is engaged.
 ** TODO Preserve element names in choices with shared value types
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-element-names-in-choices-with-shared-value-types
-:CLOSES: [[file:ISSUES.org::#issue-17][17 A choice of two elements with the same C++ type loses the element name]]
+:CLOSES: [[file:ISSUES.org::#issue-17][17 Lost element names in same-type choices]]
 :END:
 Each schema alternative has a distinct variant alternative even when
 the C++ value types coincide. Reading and writing a choice must preserve
@@ -1419,7 +1419,7 @@ active alternative even when several alternatives share a value type.
 ** TODO Generate item conversions for XSD lists in elements, attributes and unions
 :PROPERTIES:
 :CUSTOM_ID: feature-generate-item-conversions-for-xsd-lists-in-elements-attributes-and-unions
-:CLOSES: [[file:ISSUES.org::#issue-47][47 The generated code of an element with a list type does not compile]]
+:CLOSES: [[file:ISSUES.org::#issue-47][47 Compilation failures for list elements]]
 :END:
 Use the item type's parser for each token separated by XML whitespace.
 Join formatted items with one space. Compile and run generated readers
@@ -1430,7 +1430,7 @@ tokens by the list parser.
 ** TODO Preserve elements from referenced groups in choices
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-elements-from-referenced-groups-in-choices
-:CLOSES: [[file:ISSUES.org::#issue-48][48 The generated writer drops an element of a group in a choice]]
+:CLOSES: [[file:ISSUES.org::#issue-48][48 Lost group elements in choice writers]]
 :END:
 Expand group references once in the [[file:ISSUES.org::#issue-39][shared particle plan]] and preserve
 [[file:ISSUES.org::#issue-17][each alternative's identity]] across the variant, reader and writer.
@@ -1441,7 +1441,7 @@ and verify that the direct =f= branch still round-trips.
 ** TODO Run generated readers and writers in each output mode
 :PROPERTIES:
 :CUSTOM_ID: feature-run-generated-readers-and-writers-in-each-output-mode
-:CLOSES: [[file:ISSUES.org::#issue-49][49 The generator tests check the text and the compilation of the generated code, not its behavior]]
+:CLOSES: [[file:ISSUES.org::#issue-49][49 Missing runtime checks in generator tests]]
 :END:
 Compile, link and run consumers that check parsed values and emitted XML
 for representative schemas, including FIXML, UBL and DocBook. In split
@@ -1452,7 +1452,7 @@ and diagnostics.
 ** TODO Test XML round trips across generated schemas and values
 :PROPERTIES:
 :CUSTOM_ID: feature-test-xml-round-trips-across-generated-schemas-and-values
-:CLOSES: [[file:ISSUES.org::#issue-50][50 The round trip of the generated code is not a property over schemas and values]]
+:CLOSES: [[file:ISSUES.org::#issue-50][50 Missing round-trip property across schemas]]
 :END:
 Generate small supported schemas and valid values together using generators
 shared with [[file:ISSUES.org::#issue-81][issue 81]]. Compile each schema once and round-trip several values.
@@ -1463,7 +1463,7 @@ and retain the seeds for replay.
 ** TODO Detect content lost by generated readers
 :PROPERTIES:
 :CUSTOM_ID: feature-detect-content-lost-by-generated-readers
-:CLOSES: [[file:ISSUES.org::#issue-66][66 The round trip of the generated code cannot find content that the reader drops]]
+:CLOSES: [[file:ISSUES.org::#issue-66][66 Round-trip tests miss reader data loss]]
 :END:
 Compare input and output independently of bindings by expanded name,
 child order, attribute presence, nil and dynamic type. Allow only
@@ -1473,7 +1473,7 @@ missing versus empty attributes and nil versus empty values.
 ** TODO Read and write complete anyType elements
 :PROPERTIES:
 :CUSTOM_ID: feature-read-and-write-complete-anytype-elements
-:CLOSES: [[file:ISSUES.org::#issue-69][69 An element of type xs:anyType has no C++ type in the generated code]]
+:CLOSES: [[file:ISSUES.org::#issue-69][69 Missing C++ mapping for =xs:anyType=]]
 :END:
 Handle explicit and implicit anyType as subtrees. Check the outer name
 and emit it once. Round-trip empty, mixed and namespaced content under a
@@ -1482,7 +1482,7 @@ documented policy for dynamic types and namespace-sensitive values.
 ** TODO Bind QName values before closing the start tag
 :PROPERTIES:
 :CUSTOM_ID: feature-bind-qname-values-before-closing-the-start-tag
-:CLOSES: [[file:ISSUES.org::#issue-72][72 The generated writer of an xs:QName element does not compile]]
+:CLOSES: [[file:ISSUES.org::#issue-72][72 Generated =xs:QName= writers fail to compile]]
 :END:
 Resolve or declare prefixes for text and attribute values while
 namespace declarations are possible. Compare expanded names after
@@ -1492,7 +1492,7 @@ prefixes and identical local names in different namespaces.
 ** TODO Preserve nil in generated global element bindings
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-nil-in-generated-global-element-bindings
-:CLOSES: [[file:ISSUES.org::#issue-76][76 The binding of a nillable global element of a simple type cannot read xsi:nil]]
+:CLOSES: [[file:ISSUES.org::#issue-76][76 Global bindings mishandle =xsi:nil=]]
 :END:
 Use the global element declaration to model nil before converting values.
 Verify simple and complex bindings with =xsi:nil= set to true, 1, false,
@@ -1503,7 +1503,7 @@ default and fixed values from issues 78 and 79.
 ** TODO Apply schema defaults in generated global element readers
 :PROPERTIES:
 :CUSTOM_ID: feature-apply-schema-defaults-in-generated-global-element-readers
-:CLOSES: [[file:ISSUES.org::#issue-78][78 The binding of a global element with a default value does not give the default]]
+:CLOSES: [[file:ISSUES.org::#issue-78][78 Ignored defaults in global element bindings]]
 :END:
 Extend the reader from issue 76 to convert the default in its schema
 declaration context only for a present, non-nilled element with no
@@ -1513,7 +1513,7 @@ default and that explicit values, whitespace and nil do not trigger it.
 ** TODO Apply and validate fixed values in generated global element readers
 :PROPERTIES:
 :CUSTOM_ID: feature-apply-and-validate-fixed-values-in-generated-global-element-readers
-:CLOSES: [[file:ISSUES.org::#issue-79][79 The binding of a global element with a fixed value does not give the fixed value]]
+:CLOSES: [[file:ISSUES.org::#issue-79][79 Ignored fixed values in global element bindings]]
 :END:
 Share the empty-content rule from issue 78 for defaults and fixed values.
 Verify that an empty enumeration element receives its fixed value.
@@ -1524,7 +1524,7 @@ reject conflicts during validation.
 ** TODO Test global bindings for recursive types and substitution groups
 :PROPERTIES:
 :CUSTOM_ID: feature-test-global-bindings-for-recursive-types-and-substitution-groups
-:CLOSES: [[file:ISSUES.org::#issue-83][83 No binding test for a recursive type or for the head of a substitution group]]
+:CLOSES: [[file:ISSUES.org::#issue-83][83 Binding test gaps for recursion and substitution]]
 :END:
 Compile and run consumers in both output modes. Round-trip a recursive
 tree at least two levels deep, then exercise a concrete substitution
@@ -1535,7 +1535,7 @@ and expanded element names in each round trip.
 ** TODO Check generator and binding properties across generated schemas
 :PROPERTIES:
 :CUSTOM_ID: feature-check-generator-and-binding-properties-across-generated-schemas
-:CLOSES: [[file:ISSUES.org::#issue-81][81 No property test over generated schemas checks generate and element_bindings]]
+:CLOSES: [[file:ISSUES.org::#issue-81][81 Missing generator and binding property tests]]
 :END:
 Reuse issue 50’s generator to create and shrink valid schema graphs.
 Check binding counts, names and deterministic output for every sample.
@@ -1554,7 +1554,7 @@ and validate them against the corresponding schemas.
 ** TODO Delegate namespace scope to the XML writer
 :PROPERTIES:
 :CUSTOM_ID: feature-delegate-namespace-scope-to-the-xml-writer
-:CLOSES: [[file:ISSUES.org::#issue-18][18 The sample document generators declare a namespace only once per document]]
+:CLOSES: [[file:ISSUES.org::#issue-18][18 Namespace scope errors in sample documents]]
 :END:
 The writer owns the lifetime of namespace bindings. Both generators
 preserve the expanded names of sibling elements across changes of
@@ -1578,7 +1578,7 @@ preferences separate from scope tracking if stable prefixes are required.
 ** TODO Generate inherited simple content and required attributes
 :PROPERTIES:
 :CUSTOM_ID: feature-generate-inherited-simple-content-and-required-attributes
-:CLOSES: [[file:ISSUES.org::#issue-19][19 The sample generators do not handle simple content that extends a complex type]]
+:CLOSES: [[file:ISSUES.org::#issue-19][19 Missing inherited simple content in samples]]
 :END:
 Resolve the value type and effective attribute uses across simple and
 complex base types. Respect overrides and prohibitions and detect cycles.
@@ -1589,7 +1589,7 @@ schemas.
 ** TODO Identify built-in XSD types by namespace and local name
 :PROPERTIES:
 :CUSTOM_ID: feature-identify-builtin-xsd-types-by-namespace-and-local-name
-:CLOSES: [[file:ISSUES.org::#issue-20][20 The sample generator treats every type in the XML Schema namespace as built-in]]
+:CLOSES: [[file:ISSUES.org::#issue-20][20 Misidentified XSD built-ins in samples]]
 :END:
 Use the shared built-in simple-type table for names in the XML Schema
 namespace and handle =xs:anyType= separately. Resolve other types through
@@ -1599,7 +1599,7 @@ the schema set. Verify that =sample-doc= follows the declaration of
 ** TODO Generate valid sample values for union attributes
 :PROPERTIES:
 :CUSTOM_ID: feature-generate-valid-sample-values-for-union-attributes
-:CLOSES: [[file:ISSUES.org::#issue-21][21 The sample generator writes "string" for an attribute of a union type]]
+:CLOSES: [[file:ISSUES.org::#issue-21][21 Invalid union attribute samples]]
 :END:
 Try named and anonymous union members in declaration order. Use the first
 generated value that satisfies both member and union constraints. Report
@@ -1609,7 +1609,7 @@ attribute and the FIXML =IOI= attribute =Qty= receive valid values.
 ** TODO Plan recursive sample content before writing XML
 :PROPERTIES:
 :CUSTOM_ID: feature-plan-recursive-sample-content-before-writing-xml
-:CLOSES: [[file:ISSUES.org::#issue-22][22 The sample generator cuts a recursive type and leaves out required content]]
+:CLOSES: [[file:ISSUES.org::#issue-22][22 Missing required content in recursive samples]]
 :END:
 Determine whether required content fits within the remaining depth before
 emitting XML. Omit optional recursion as needed and select a terminating
@@ -1627,7 +1627,7 @@ each syntax and check diagnostics for invalid schemas.
 ** TODO Resolve datatype prefixes in RELAX NG compact schemas
 :PROPERTIES:
 :CUSTOM_ID: feature-resolve-datatype-prefixes-in-relax-ng-compact-schemas
-:CLOSES: [[file:ISSUES.org::#issue-23][23 The RELAX NG compact parser silently treats unresolved datatypes as strings]]
+:CLOSES: [[file:ISSUES.org::#issue-23][23 RELAX NG datatype fallback to strings]]
 :END:
 Predeclare the standard =xsd= binding and accept its explicit equivalent.
 Report conflicting bindings and undeclared datatype prefixes during
@@ -1637,7 +1637,7 @@ parsing. With an explicit start, verify that both binding forms produce
 ** TODO Derive document roots from the RELAX NG start pattern
 :PROPERTIES:
 :CUSTOM_ID: feature-derive-document-roots-from-the-relax-ng-start-pattern
-:CLOSES: [[file:ISSUES.org::#issue-24][24 The RELAX NG translator does not declare the elements of an inline start pattern]]
+:CLOSES: [[file:ISSUES.org::#issue-24][24 Missing RELAX NG root declarations]]
 :END:
 Follow choices and references from the start pattern in the shared
 translator, stopping at the first element on each path. Declare only
@@ -1648,7 +1648,7 @@ compact start, an inline XML start and a named reference all accept
 *** TODO Verify equivalent inline and referenced RELAX NG start patterns
 :PROPERTIES:
 :CUSTOM_ID: task-verify-equivalent-inline-and-referenced-relax-ng-start-patterns
-:CLOSES: [[file:ISSUES.org::#issue-56][56 A RELAX NG start pattern that holds an element does not declare it]]
+:CLOSES: [[file:ISSUES.org::#issue-56][56 Undeclared inline RELAX NG start elements]]
 :END:
 Route both XML start forms through the same root translation logic.
 Test that both accept a list containing one required =n= and reject
@@ -1658,7 +1658,7 @@ because =n= is missing.
 ** TODO Normalize RELAX NG grammars before translation
 :PROPERTIES:
 :CUSTOM_ID: feature-normalize-relax-ng-grammars-before-translation
-:CLOSES: [[file:ISSUES.org::#issue-55][55 RELAX NG simplification does not make the top-level element a grammar]]
+:CLOSES: [[file:ISSUES.org::#issue-55][55 Missing RELAX NG grammar wrapper]]
 :END:
 Wrap a bare root pattern in a grammar with an explicit start. Resolve
 nested scopes and parent references before flattening to one grammar.
@@ -1669,7 +1669,7 @@ same document roots and validation results.
 ** TODO Resolve RELAX NG external references and includes
 :PROPERTIES:
 :CUSTOM_ID: feature-resolve-relax-ng-external-references-and-includes
-:CLOSES: [[file:ISSUES.org::#issue-57][57 RELAX NG externalRef and include do not read the referenced schema]]
+:CLOSES: [[file:ISSUES.org::#issue-57][57 Unresolved RELAX NG external schemas]]
 :END:
 Pass a resolver and base URI through parsing and simplification. Expand
 =externalRef= patterns, apply =include= overrides in grammar scope and
@@ -1680,7 +1680,7 @@ network access.
 ** TODO Reject invalid RELAX NG schemas at the appropriate processing phase
 :PROPERTIES:
 :CUSTOM_ID: feature-reject-invalid-relax-ng-schemas-at-the-appropriate-processing-phase
-:CLOSES: [[file:ISSUES.org::#issue-58][58 Incorrect RELAX NG schemas load without an error]]
+:CLOSES: [[file:ISSUES.org::#issue-58][58 Invalid RELAX NG schemas accepted]]
 :END:
 Group falsely accepted schemas by the rule they violate. Check local
 syntax before simplification and structural restrictions after resolving
@@ -1699,7 +1699,7 @@ created by another run.
 ** TODO Allocate a private temporary directory per test invocation
 :PROPERTIES:
 :CUSTOM_ID: feature-allocate-a-private-temporary-directory-per-test-invocation
-:CLOSES: [[file:ISSUES.org::#issue-29][29 The integration tests share fixed temporary directories]]
+:CLOSES: [[file:ISSUES.org::#issue-29][29 Shared integration test directories]]
 :END:
 Use a shared helper in FIXML, UBL and DocBook compilation and round-trip
 tests. Create each directory atomically under a configurable scratch root
@@ -1717,7 +1717,7 @@ produce a diagnostic identifying the type and schema component.
 ** TODO Map or explicitly reject the eight missing XSD built-in types
 :PROPERTIES:
 :CUSTOM_ID: feature-map-or-explicitly-reject-the-eight-missing-xsd-builtin-types
-:CLOSES: [[file:ISSUES.org::#issue-38][38 The default type map has no C++ type for eight built-in types]]
+:CLOSES: [[file:ISSUES.org::#issue-38][38 Eight missing XSD type mappings]]
 :END:
 First test generation and compilation for all eight types in issue 38.
 Derive =known_xsd_types= from the shared built-in table and preserve
@@ -1728,7 +1728,7 @@ Include the Gregorian cases in [[file:ISSUES.org::#issue-64][issue 64]].
 *** TODO Check all five Gregorian types in scalars and unions
 :PROPERTIES:
 :CUSTOM_ID: task-check-all-five-gregorian-types-in-scalars-and-unions
-:CLOSES: [[file:ISSUES.org::#issue-64][64 The default type map has no C++ type for gYear, gYearMonth, gMonth, gMonthDay and gDay]]
+:CLOSES: [[file:ISSUES.org::#issue-64][64 Missing Gregorian type mappings]]
 :END:
 Exercise gYear, gYearMonth, gMonth, gMonthDay and gDay in both contexts.
 Verify that supported mappings retain every component and timezone
@@ -1738,7 +1738,7 @@ mappings.
 ** TODO Check conversion support before writing generated files
 :PROPERTIES:
 :CUSTOM_ID: feature-check-conversion-support-before-writing-generated-files
-:CLOSES: [[file:ISSUES.org::#issue-51][51 The generator writes wrong code for a feature that it does not support]]
+:CLOSES: [[file:ISSUES.org::#issue-51][51 Incorrect code for unsupported features]]
 :END:
 Check the read, write and validation operations required at each use of
 a type. Report each unsupported operation and its schema component before
@@ -1749,7 +1749,7 @@ and supported uses still generate correctly.
 ** TODO Order generated declarations across schema documents
 :PROPERTIES:
 :CUSTOM_ID: feature-order-generated-declarations-across-schema-documents
-:CLOSES: [[file:ISSUES.org::#issue-52][52 The generated header depends on the order of the schema files on the command line]]
+:CLOSES: [[file:ISSUES.org::#issue-52][52 Generated headers depend on schema order]]
 :END:
 Plan declarations across all documents in each output namespace. Declare
 functions before use and order type definitions by dependencies that
@@ -1760,7 +1760,7 @@ orders produce the same values.
 ** TODO Share temporal range comparisons with generated code
 :PROPERTIES:
 :CUSTOM_ID: feature-share-temporal-range-comparisons-with-generated-code
-:CLOSES: [[file:ISSUES.org::#issue-65][65 A range facet of date, time, dateTime or duration generates code that does not compile]]
+:CLOSES: [[file:ISSUES.org::#issue-65][65 Temporal range checks fail to compile]]
 :END:
 Expose temporal comparisons in the runtime without a validator
 dependency. Verify that generated and runtime checks agree on equivalent
@@ -1770,7 +1770,7 @@ must reject unordered results.
 ** TODO Track union ownership across namespaces
 :PROPERTIES:
 :CUSTOM_ID: feature-track-union-ownership-across-namespaces
-:CLOSES: [[file:ISSUES.org::#issue-74][74 A union alias in another namespace names a parse function that does not exist]]
+:CLOSES: [[file:ISSUES.org::#issue-74][74 Wrong parser namespace for union aliases]]
 :END:
 Index union representations by ordered resolved member identities. Use
 the recorded namespace, header and callable names in both APIs. Compile
@@ -1780,7 +1780,7 @@ retain separate parsers.
 ** TODO Emit one union formatter per signature
 :PROPERTIES:
 :CUSTOM_ID: feature-emit-one-union-formatter-per-signature
-:CLOSES: [[file:ISSUES.org::#issue-75][75 Two union types with the same member list redefine format]]
+:CLOSES: [[file:ISSUES.org::#issue-75][75 Duplicate formatters for union aliases]]
 :END:
 Use the shared registry from issue 74 to emit each formatter once per
 namespace and C++ signature across files. Preserve required named
@@ -1790,7 +1790,7 @@ schemas in either order.
 ** TODO Check union patterns before selecting a member
 :PROPERTIES:
 :CUSTOM_ID: feature-check-union-patterns-before-selecting-a-member
-:CLOSES: [[file:ISSUES.org::#issue-80][80 The code for a restriction of a union with a pattern does not compile]]
+:CLOSES: [[file:ISSUES.org::#issue-80][80 Union pattern checks fail to compile]]
 :END:
 Generate pattern checks on input text after whitespace normalization
 and before union conversion. Check serialized text with the generated
@@ -1800,7 +1800,7 @@ alternatives and a pattern that distinguishes =01= from =1=.
 ** TODO Reuse the union registry and pass writer names explicitly
 :PROPERTIES:
 :CUSTOM_ID: feature-reuse-the-union-registry-and-pass-writer-names-explicitly
-:CLOSES: [[file:ISSUES.org::#issue-82][82 The union key rule exists twice, and the binding writer depends on a literal variable name]]
+:CLOSES: [[file:ISSUES.org::#issue-82][82 Duplicate union logic and hardcoded writer name]]
 :END:
 Build the registry from issue 74 once. Resolve aliases, formatters,
 parsers and element bindings by type identity without rebuilding keys.
@@ -1818,7 +1818,7 @@ unchanged builds skip it.
 ** TODO Track the generator executable in CMake generation rules
 :PROPERTIES:
 :CUSTOM_ID: feature-track-the-generator-executable-in-cmake-generation-rules
-:CLOSES: [[file:ISSUES.org::#issue-53][53 A build does not generate the code again when the generator changes]]
+:CLOSES: [[file:ISSUES.org::#issue-53][53 Stale output after generator changes]]
 :END:
 Add the executable for the active configuration as a file dependency in
 =xbGenerateCpp.cmake= and the XSD integration test, including the BES
@@ -1836,7 +1836,7 @@ validation failures. Cover each failure category with focused tests.
 ** TODO Report DTD load failures and isolate their causes
 :PROPERTIES:
 :CUSTOM_ID: feature-report-dtd-load-failures-and-isolate-their-causes
-:CLOSES: [[file:ISSUES.org::#issue-59][59 dtd_parser cannot read many DTDs of the XML Conformance Test Suite]]
+:CLOSES: [[file:ISSUES.org::#issue-59][59 XML suite failures in =dtd_parser=]]
 :END:
 Verify that the XML runner reports the DTD load result even when the
 well-formedness fallback succeeds. Group failures by grammar production
@@ -1846,7 +1846,7 @@ separately from declaration parsing and duplicate types during translation.
 ** TODO Enforce DTD validity constraints
 :PROPERTIES:
 :CUSTOM_ID: feature-enforce-dtd-validity-constraints
-:CLOSES: [[file:ISSUES.org::#issue-60][60 The validator accepts documents that break a DTD validity constraint]]
+:CLOSES: [[file:ISSUES.org::#issue-60][60 Missed DTD validity violations]]
 :END:
 Pair each incorrectly accepted invalid document with a valid control.
 Check declaration rules during DTD compilation and global constraints at
@@ -1856,7 +1856,7 @@ and XSD validation is unchanged.
 ** TODO Preserve valid DTD content models and attributes
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-valid-dtd-content-models-and-attributes
-:CLOSES: [[file:ISSUES.org::#issue-61][61 The validator refuses valid documents of the XML Conformance Test Suite]]
+:CLOSES: [[file:ISSUES.org::#issue-61][61 Valid XML conformance documents rejected]]
 :END:
 Check parsed declarations and translated models separately for each
 category of false rejection. Verify that mixed content and declared XML
@@ -1873,7 +1873,7 @@ each output mode produces the same files as before the refactoring.
 ** TODO Centralize resolver construction and name include options
 :PROPERTIES:
 :CUSTOM_ID: feature-centralize-resolver-construction-and-name-include-options
-:CLOSES: [[file:ISSUES.org::#issue-77][77 The code generator builds type_resolver and include requests by hand at each call site]]
+:CLOSES: [[file:ISSUES.org::#issue-77][77 Duplicated resolver and include setup]]
 :END:
 Migrate all three resolver construction sites to one factory and all
 eight include calls to named requests with a required output mode.
@@ -1891,7 +1891,7 @@ resources from evaluated results.
 ** TODO Check XML fifth edition name characters
 :PROPERTIES:
 :CUSTOM_ID: feature-check-xml-fifth-edition-name-characters
-:CLOSES: [[file:ISSUES.org::#issue-62][62 expat refuses the name characters of XML 1.0 fifth edition]]
+:CLOSES: [[file:ISSUES.org::#issue-62][62 Expat rejects valid XML name characters]]
 :END:
 Compare reader backends and versions on legal XML 1.0 Fifth Edition
 names and adjacent illegal characters. Record any unsupported cases
@@ -1900,7 +1900,7 @@ until both sets pass without rewriting names.
 ** TODO Restrict external entity resolution to suite fixtures
 :PROPERTIES:
 :CUSTOM_ID: feature-restrict-external-entity-resolution-to-suite-fixtures
-:CLOSES: [[file:ISSUES.org::#issue-63][63 xb reads no external entity, which a validating processor must read]]
+:CLOSES: [[file:ISSUES.org::#issue-63][63 External entities blocked during validation]]
 :END:
 Enable a manifest-based resolver only for opted-in suite runs. Test
 expansion limits, cycles and default refusal. Report unavailable or
@@ -1910,7 +1910,7 @@ expectations.
 ** TODO Compare XML output with catalog references
 :PROPERTIES:
 :CUSTOM_ID: feature-compare-xml-output-with-catalog-references
-:CLOSES: [[file:ISSUES.org::#issue-67][67 The XML conformance run does not compare the output of valid documents]]
+:CLOSES: [[file:ISSUES.org::#issue-67][67 Missing XML output comparisons]]
 :END:
 Resolve expected output relative to the catalog entry and compare
 suite-formatted events independently of validity. Cover line endings,
@@ -1920,7 +1920,7 @@ unchecked.
 ** TODO Catalog and test supported Schematron constructs
 :PROPERTIES:
 :CUSTOM_ID: feature-catalog-and-test-supported-schematron-constructs
-:CLOSES: [[file:ISSUES.org::#issue-68][68 Schematron support has no specification text, no catalog entry and no conformance run]]
+:CLOSES: [[file:ISSUES.org::#issue-68][68 Missing Schematron conformance coverage]]
 :END:
 Record the specification identifier and sections for each supported
 construct. Link catalog entries to independent passing and failing

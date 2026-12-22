@@ -11,7 +11,7 @@
 # the closing PLAN.org node is DONE (see org-plan-sync), or -> CANCELED
 # if it won't be fixed.
 
-* PLANNED 1 =expat_reader= has no depth, size, or event bound
+* PLANNED 1 Missing =expat_reader= resource limits
   :PROPERTIES:
   :CUSTOM_ID: issue-1
   :PLAN-REF: [[file:PLAN.org::#feature-enforce-a-per-document-budget-in-expatreader][Enforce a per-document budget in expat_reader]]
@@ -87,7 +87,7 @@ Keep =parse_chunk_size= and its existing cap separate from the document
 budget. Test each boundary with small limits and vary the chunk size
 to verify that it changes neither the events nor the verdict.
 
-* PLANNED 2 =parse_multipart= boundary search is unanchored
+* PLANNED 2 Unanchored boundaries in =parse_multipart=
   :PROPERTIES:
   :CUSTOM_ID: issue-2
   :PLAN-REF: [[file:PLAN.org::#feature-recognize-complete-mime-delimiters-and-match-ascii-headers][Recognize complete MIME delimiters and match ASCII headers]]
@@ -121,7 +121,7 @@ optional closing marker, legal padding and line ending before splitting.
 Fold ASCII header names explicitly. Round-trip binary content containing
 both an embedded marker and a longer line starting with the marker.
 
-* PLANNED 3 Constant-time comparison is enforced only by a comment
+* PLANNED 3 Untested constant-time comparison
   :PROPERTIES:
   :CUSTOM_ID: issue-3
   :PLAN-REF: [[file:PLAN.org::#task-enforce-constant-time-authentication-digest-comparison-in-ci][Enforce constant-time authentication digest comparison in CI]]
@@ -172,7 +172,7 @@ The content-independent timing guarantee applies to equal-length inputs.
 The structural checks enforce delegation to OpenSSL. They do not measure
 execution time or prove that the entire authentication path is constant-time.
 
-* PLANNED 4 =xb fetch= bypasses the HTTP fetch security policy
+* PLANNED 4 HTTP policy bypass in =xb fetch=
   :PROPERTIES:
   :CUSTOM_ID: issue-4
   :PLAN-REF: [[file:PLAN.org::#feature-share-curl-request-setup-across-protocol-adapters][Share curl request setup across protocol adapters]]
@@ -230,7 +230,7 @@ helper. Let each adapter supply its method, headers and body. Test the CLI
 adapter with a fake request backend and verify the same policy is selected
 for every request.
 
-* PLANNED 5 One hash vocabulary is enumerated twice in one namespace
+* PLANNED 5 Duplicate XML signature hash enums
   :PROPERTIES:
   :CUSTOM_ID: issue-5
   :PLAN-REF: [[file:PLAN.org::#task-unify-hash-identifiers-and-sha-1-policy][Unify hash identifiers and SHA-1 policy]]
@@ -263,7 +263,7 @@ policy.
 
 *** Solution 1 One enumeration, one SHA-1 policy (Accepted)
 
-* PLANNED 6 The XSD namespace URI has 26 copies and no home
+* PLANNED 6 Duplicated XSD namespace URI
   :PROPERTIES:
   :CUSTOM_ID: issue-6
   :PLAN-REF: [[file:PLAN.org::#feature-centralize-namespace-uris-and-enforce-their-use][Centralize namespace URIs and enforce their use]]
@@ -298,13 +298,15 @@ A lint step that fails the build on a namespace-URI literal outside
 =namespace_uri.hpp=.  Without an enforced check this recurs, which the
 false comment already demonstrates.
 
-* PLANNED 7 =xb fetch= reads arbitrary local files named by a fetched document
+* PLANNED 7 Local file reads through =xb fetch=
   :PROPERTIES:
   :CUSTOM_ID: issue-7
   :PLAN-REF: [[file:PLAN.org::#feature-authorize-schema-fetches-in-the-context-of-the-referring-document][Authorize schema fetches in the context of the referring document]]
   :END:
 
 ** Description
+
+A fetched document can direct =xb fetch= to read arbitrary local files.
 
 Supersedes the part of [[file:ISSUES.org::#issue-4][issue-4]] that was closed.  The libcurl leg of
 =xb fetch= is now hardened; the leg that never touches libcurl is not,
@@ -379,13 +381,16 @@ policy, cover =0.0.0.0/8= and correct the Azure address constant. Verify
 these rules with property tests and fake transports, including mixed
 dependency chains and redirects.
 
-* PLANNED 8 Three tests assert properties they cannot fail on
+* PLANNED 8 Three tests that cannot fail
   :PROPERTIES:
   :CUSTOM_ID: issue-8
   :PLAN-REF: [[file:PLAN.org::#task-remove-vacuous-checks-and-verify-digest-uri-coverage][Remove vacuous checks and verify digest URI coverage]]
   :END:
 
 ** Description
+
+Each of these three tests passes even when the property it claims to
+check is broken.
 
 Introduced by the fixes for [[file:ISSUES.org::#issue-4][issue-4]] and [[file:ISSUES.org::#issue-5][issue-5]]:
 
@@ -413,7 +418,7 @@ and check every supported identifier maps to exactly one intended URI.
 
 *** Solution 1 Delete what cannot fail; add the completeness test that can (Accepted)
 
-* PLANNED 9 No external canonicalisation oracle exists on this machine
+* PLANNED 9 Missing local canonicalisation oracle
   :PROPERTIES:
   :CUSTOM_ID: issue-9
   :PLAN-REF: [[file:PLAN.org::#task-require-independent-xml-comparisons-in-dedicated-ci][Require independent XML comparisons in dedicated CI]]
@@ -483,7 +488,7 @@ Require both tools in a dedicated CI job. Record their versions and the
 number of comparisons performed with each. Fail the job if either tool
 is missing, either comparison suite runs zero cases, or results disagree.
 
-* PLANNED 10 The signature corpus is untracked, so it has no restore point
+* PLANNED 10 Untracked signature corpus
   :PROPERTIES:
   :CUSTOM_ID: issue-10
   :PLAN-REF: [[file:PLAN.org::#task-track-the-signature-corpus-and-guard-against-accidental-regeneration][Track the signature corpus and guard against accidental regeneration]]
@@ -536,7 +541,7 @@ Rejected: two rounds were already instructed not to touch the
 directory and both did.  An instruction that has failed twice is not a
 control.
 
-* PLANNED 11 Binary views at =validation_level::full= do not check XSD facets
+* PLANNED 11 Missing XSD facet checks in binary views
   :PROPERTIES:
   :CUSTOM_ID: issue-11
   :PLAN-REF: [[file:PLAN.org::#feature-enforce-xsd-facets-throughout-the-binary-message-lifecycle][Enforce XSD facets throughout the binary message lifecycle]]
@@ -611,7 +616,7 @@ External modifications invalidate that guarantee and require revalidation.
 Test inherited bounds, rejected updates and a builder that fails
 finalization until the required fields have valid values.
 
-* PLANNED 12 The =--validation-level= option of =xb generate= has no effect
+* PLANNED 12 Ignored =--validation-level= in =xb generate=
   :PROPERTIES:
   :CUSTOM_ID: issue-12
   :PLAN-REF: [[file:PLAN.org::#feature-select-the-default-binary-validation-level-from-the-command-line][Select the default binary validation level from the command line]]
@@ -651,7 +656,7 @@ The template parameter already lets each program select the level.  If
 a default from the command line is not necessary, remove the option
 from =xb.json=, so that the command refuses it.
 
-* RESOLVED 13 The schema parser ignores =form= and =elementFormDefault= for local elements
+* RESOLVED 13 Ignored local element qualification
   :PROPERTIES:
   :CUSTOM_ID: issue-13
   :END:
@@ -689,7 +694,7 @@ when the result is =qualified=.  First write failing parser tests for
 the four combinations, then a codegen round-trip test for an
 unqualified schema.  Global declarations do not change.
 
-* PLANNED 14 The schema parser does not read =notNamespace= and =notQName= on wildcards
+* PLANNED 14 Ignored XSD wildcard exclusions
   :PROPERTIES:
   :CUSTOM_ID: issue-14
   :PLAN-REF: [[file:PLAN.org::#task-parse-namespace-and-name-exclusions-on-xsd-wildcards][Parse namespace and name exclusions on XSD wildcards]]
@@ -722,7 +727,7 @@ write failing parser tests, then a validator test that uses a parsed
 schema.  =##defined= and =##definedSibling= need the declarations of
 the schema, so the first step can reject them with a clear error.
 
-* RESOLVED 15 =schema_set= does not know the XSD 1.1 built-in types
+* RESOLVED 15 Missing XSD 1.1 built-ins in =schema_set=
   :PROPERTIES:
   :CUSTOM_ID: issue-15
   :END:
@@ -758,7 +763,7 @@ Add the four XSD 1.1 names.  Then make =schema_set= and
 two lists can not drift apart again.  First write a failing
 =schema_set= test that resolves a schema with each of the four types.
 
-* PLANNED 16 The generated reader takes an empty optional string attribute as absent
+* PLANNED 16 Empty optional string attributes lost
   :PROPERTIES:
   :CUSTOM_ID: issue-16
   :PLAN-REF: [[file:PLAN.org::#feature-preserve-empty-optional-string-attributes][Preserve empty optional string attributes]]
@@ -794,7 +799,7 @@ using the indexed interface. Generate one lookup and branch on presence.
 Test absent, present empty and present nonempty values through both
 ordinary and validating readers.
 
-* PLANNED 17 A choice of two elements with the same C++ type loses the element name
+* PLANNED 17 Lost element names in same-type choices
   :PROPERTIES:
   :CUSTOM_ID: issue-17
   :PLAN-REF: [[file:PLAN.org::#feature-preserve-element-names-in-choices-with-shared-value-types][Preserve element names in choices with shared value types]]
@@ -823,7 +828,7 @@ struct per element name), or use =std::variant= with an index per
 alternative instead of per C++ type.  First write a failing round-trip
 test for such a choice.
 
-* PLANNED 18 The sample document generators declare a namespace only once per document
+* PLANNED 18 Namespace scope errors in sample documents
   :PROPERTIES:
   :CUSTOM_ID: issue-18
   :PLAN-REF: [[file:PLAN.org::#feature-delegate-namespace-scope-to-the-xml-writer][Delegate namespace scope to the XML writer]]
@@ -861,7 +866,7 @@ separate preferred-prefix policy only if stable spellings are required.
 Test expanded names across siblings with both generators and any supported
 alternate writer before removing explicit declarations.
 
-* PLANNED 19 The sample generators do not handle simple content that extends a complex type
+* PLANNED 19 Missing inherited simple content in samples
   :PROPERTIES:
   :CUSTOM_ID: issue-19
   :PLAN-REF: [[file:PLAN.org::#feature-generate-inherited-simple-content-and-required-attributes][Generate inherited simple content and required attributes]]
@@ -890,7 +895,7 @@ Resolve the value type and the attributes through the whole chain of
 the base types, as the validator does, and write a value and every
 required attribute.
 
-* PLANNED 20 The sample generator treats every type in the XML Schema namespace as built-in
+* PLANNED 20 Misidentified XSD built-ins in samples
   :PROPERTIES:
   :CUSTOM_ID: issue-20
   :PLAN-REF: [[file:PLAN.org::#feature-identify-builtin-xsd-types-by-namespace-and-local-name][Identify built-in XSD types by namespace and local name]]
@@ -915,7 +920,7 @@ solution 1 with the shared simple-type table and a separate case for
 Test the local name against the built-in type table (see issue 15),
 and fall back to the schema set for the other names.
 
-* PLANNED 21 The sample generator writes "string" for an attribute of a union type
+* PLANNED 21 Invalid union attribute samples
   :PROPERTIES:
   :CUSTOM_ID: issue-21
   :PLAN-REF: [[file:PLAN.org::#feature-generate-valid-sample-values-for-union-attributes][Generate valid sample values for union attributes]]
@@ -941,7 +946,7 @@ including anonymous members. Report failure if none works.
 Walk the member types of the union and generate a value for the first
 member that the generator supports.
 
-* PLANNED 22 The sample generator cuts a recursive type and leaves out required content
+* PLANNED 22 Missing required content in recursive samples
   :PROPERTIES:
   :CUSTOM_ID: issue-22
   :PLAN-REF: [[file:PLAN.org::#feature-plan-recursive-sample-content-before-writing-xml][Plan recursive sample content before writing XML]]
@@ -974,7 +979,7 @@ exists, return an explicit generation error before emitting an incomplete
 document. Test optional recursion, a terminating choice and a required
 cycle.
 
-* PLANNED 23 The RELAX NG compact parser silently treats unresolved datatypes as strings
+* PLANNED 23 RELAX NG datatype fallback to strings
   :PROPERTIES:
   :CUSTOM_ID: issue-23
   :PLAN-REF: [[file:PLAN.org::#feature-resolve-datatype-prefixes-in-relax-ng-compact-schemas][Resolve datatype prefixes in RELAX NG compact schemas]]
@@ -1014,7 +1019,7 @@ Allow an explicit declaration of the same binding and reject a
 Test that both forms of the standard binding accept an integer and
 reject nonnumeric text, and that an unknown prefix fails during parsing.
 
-* PLANNED 24 The RELAX NG translator does not declare the elements of an inline start pattern
+* PLANNED 24 Missing RELAX NG root declarations
   :PROPERTIES:
   :CUSTOM_ID: issue-24
   :PLAN-REF: [[file:PLAN.org::#feature-derive-document-roots-from-the-relax-ng-start-pattern][Derive document roots from the RELAX NG start pattern]]
@@ -1064,13 +1069,17 @@ pattern, an explicit compact start, an XML inline start and a reference
 to a named definition. All four must accept the same list document and
 reject a nested =n= as the document root.
 
-* PLANNED 25 QName and NOTATION enumerations and fixed values compare the text, not the value
+* PLANNED 25 Lexical comparison of QName and NOTATION
   :PROPERTIES:
   :CUSTOM_ID: issue-25
   :PLAN-REF: [[file:PLAN.org::#feature-compare-qname-and-notation-values-by-expanded-name][Compare QName and NOTATION values by expanded name]]
   :END:
 
 ** Description
+
+The validator compares the text of enumeration and fixed values for both
+=xs:QName= and =xs:NOTATION=. This makes the result depend on the prefix
+used to spell a name.
 
 =in_enumeration= and =same_value= in
 [[file:src/lib/validation/simple_type_checker.cpp::543][simple_type_checker.cpp]]
@@ -1096,7 +1105,7 @@ with the namespaces in scope in the schema document, and store the pair.
 Then compare pairs in the checker, with the document value resolved in
 the scope of its element.
 
-* RESOLVED 26 =ostream_writer= writes a namespaced attribute with no prefix binding in no namespace
+* RESOLVED 26 Lost attribute namespaces in =ostream_writer=
   :PROPERTIES:
   :CUSTOM_ID: issue-26
   :END:
@@ -1123,14 +1132,14 @@ scope, declare a generated prefix on the element (the writer already
 has =unused_prefix()=).  First extend the round-trip law of
 =xml_writer_namespace_test.cpp= with namespaced attributes.
 
-* RESOLVED 27 =ostream_writer= maps a URI to one prefix, so a rebound prefix gives wrong names
+* RESOLVED 27 Wrong names after prefix rebinding
   :PROPERTIES:
   :CUSTOM_ID: issue-27
   :END:
 
 ** Description
 
-The writer keeps a map from namespace URI to prefix.  When a child
+=ostream_writer= maps each namespace URI to a single prefix. When a child
 element binds a prefix that an ancestor already uses for another URI
 (=xmlns:p="urn:a"= on the parent, =xmlns:p="urn:b"= on the child), a
 name in =urn:a= inside the child is still written as =p:x=, which then
@@ -1149,7 +1158,7 @@ URI only when that prefix still names the URI in scope, and otherwise
 declare a new prefix.  First extend the round-trip law with prefix
 rebinding.
 
-* RESOLVED 28 Generated pattern checks with std::regex use the raw XSD pattern
+* RESOLVED 28 Raw XSD patterns in =std::regex= checks
   :PROPERTIES:
   :CUSTOM_ID: issue-28
   :END:
@@ -1180,7 +1189,7 @@ Call =translate_xsd_pattern(pattern, pattern_dialect::std_regex)= in the
 message at generation time.  First write codegen tests that compare the
 generated check with the validator on the same patterns.
 
-* PLANNED 29 The integration tests share fixed temporary directories
+* PLANNED 29 Shared integration test directories
   :PROPERTIES:
   :CUSTOM_ID: issue-29
   :PLAN-REF: [[file:PLAN.org::#feature-allocate-a-private-temporary-directory-per-test-invocation][Allocate a private temporary directory per test invocation]]
@@ -1212,7 +1221,7 @@ Share a test helper that creates a unique directory atomically under a
 configurable scratch root. Clean up only that directory. Run two copies of
 the same test concurrently and check that each reads its own output.
 
-* PLANNED 30 =xsi:type= can name an anonymous type through its generated name
+* PLANNED 30 Anonymous types exposed through =xsi:type=
   :PROPERTIES:
   :CUSTOM_ID: issue-30
   :PLAN-REF: [[file:PLAN.org::#task-only-named-types-in-the-xsi-type-table][Only named types in the xsi:type table]]
@@ -1247,7 +1256,7 @@ qualified name, or it owns its anonymous type.  Only named types go into
 the table of names, so =xsi:type= cannot find an anonymous type.  This
 also removes the cause of issue 31.
 
-* PLANNED 31 A named type declared after an anonymous type with the same generated name collides
+* PLANNED 31 Order-dependent anonymous type collisions
   :PROPERTIES:
   :CUSTOM_ID: issue-31
   :PLAN-REF: [[file:PLAN.org::#task-c-names-for-anonymous-types-in-one-pass][C++ names for anonymous types in one pass]]
@@ -1285,7 +1294,7 @@ declarations in the document has no effect.  Until this fix, a clear error
 message and a prefix option are a workaround
 ([[file:PLAN.org::#feature-workaround-for-name-collisions-of-anonymous-types][workaround]]).
 
-* PLANNED 32 The "Expected" text of an error walks the content model once for each name
+* PLANNED 32 Repeated scans for expected element names
   :PROPERTIES:
   :CUSTOM_ID: issue-32
   :PLAN-REF: [[file:PLAN.org::#feature-list-expected-elements-in-one-content-model-traversal][List expected elements in one content model traversal]]
@@ -1317,7 +1326,7 @@ position, in the order of first occurrence.  Build the text from that
 list.  A law: the list equals the union of =first_matches= over the
 names of the leaves.
 
-* PLANNED 33 No test observes the cap on the chunk size of =expat_reader=
+* PLANNED 33 Untested Expat chunk size cap
   :PROPERTIES:
   :CUSTOM_ID: issue-33
   :PLAN-REF: [[file:PLAN.org::#feature-verify-the-expat-chunk-size-cap-at-compile-time][Verify the Expat chunk size cap at compile time]]
@@ -1350,7 +1359,7 @@ reader. Assert results immediately below, at and above the cap and at the
 maximum size. Keep the public zero-size error and multi-chunk event tests.
 This avoids exposing the helper or allocating a huge fixture.
 
-* TRIAGE 34 The cost tests measure time, and one cannot catch every quadratic defect
+* TRIAGE 34 Cost tests miss quadratic regressions
   :PROPERTIES:
   :CUSTOM_ID: issue-34
   :END:
@@ -1382,7 +1391,7 @@ a separate test build of the library, so that a test can count limb
 steps without global state in the shipped library.  Then replace the
 time ratios by counts.
 
-* PLANNED 35 =expat_reader= does not bind the prefix =xml=
+* PLANNED 35 Missing =xml= binding in =expat_reader=
   :PROPERTIES:
   :CUSTOM_ID: issue-35
   :PLAN-REF: [[file:PLAN.org::#feature-bind-the-xml-prefix-in-every-expat-reader-scope][Bind the xml prefix in every Expat reader scope]]
@@ -1411,7 +1420,7 @@ Return the XML namespace for the prefix =xml= in
 =namespace_uri_for_prefix=, and refuse a declaration that binds =xml=
 to another namespace.  First write a failing reader test.
 
-* PLANNED 36 The bound of the counter-state law is an empirical value
+* PLANNED 36 Empirical counter-state bound
   :PROPERTIES:
   :CUSTOM_ID: issue-36
   :PLAN-REF: [[file:PLAN.org::#feature-use-the-derived-node-bound-for-nested-repetitions][Use the derived node bound for nested repetitions]]
@@ -1442,7 +1451,7 @@ Use the derived upper bound of 7 nodes per counter state for the
 correctness test. Keep 3 as an empirical observation. Tighten the bound
 only if a proof justifies it.
 
-* PLANNED 37 =grammar::compile= gives one exception for a bad schema and for an unsupported construct
+* PLANNED 37 Ambiguous grammar compilation errors
   :PROPERTIES:
   :CUSTOM_ID: issue-37
   :PLAN-REF: [[file:PLAN.org::#task-report-unsupported-schemas-separately-in-xsts][Report unsupported schemas separately in XSTS]]
@@ -1481,7 +1490,7 @@ stable reason. Count it separately in reports. Reserve invalid for known
 schema errors and propagate unexpected implementation failures. Test the
 same unsupported construct with both expected verdicts.
 
-* PLANNED 38 The default type map has no C++ type for eight built-in types
+* PLANNED 38 Eight missing XSD type mappings
   :PROPERTIES:
   :CUSTOM_ID: issue-38
   :PLAN-REF: [[file:PLAN.org::#feature-map-or-explicitly-reject-the-eight-missing-xsd-builtin-types][Map or explicitly reject the eight missing XSD built-in types]]
@@ -1518,7 +1527,7 @@ value types for the Gregorian types), or make the generator throw for a
 built-in type without a mapping.  Write a compile test for each type
 first.  Derive =known_xsd_types= from the one table.
 
-* PLANNED 39 Some content of a repeated group keeps the old flattened code
+* PLANNED 39 Flattened content in repeated groups
   :PROPERTIES:
   :CUSTOM_ID: issue-39
   :PLAN-REF: [[file:PLAN.org::#feature-preserve-repeated-groups-in-generated-types-readers-and-writers][Preserve repeated groups in generated types, readers and writers]]
@@ -1558,14 +1567,15 @@ Let a repetition item hold a nested group as a member (a nested item
 struct), and write the group alternative of a choice.  Write a
 round-trip test for each case first.
 
-* TRIAGE 40 The cost tests of =xb::decimal= and =xb::integer= measure time
+* TRIAGE 40 Timing-sensitive numeric cost tests
   :PROPERTIES:
   :CUSTOM_ID: issue-40
   :END:
 
 ** Description
 
-Four tests in [[file:test/unit/decimal_test.cpp::815][decimal_test.cpp]]
+Four cost tests for =xb::decimal= and =xb::integer= in
+[[file:test/unit/decimal_test.cpp::815][decimal_test.cpp]]
 and [[file:test/unit/integer_test.cpp::1][integer_test.cpp]] compare the
 run time of two input sizes
 ([[file:test/unit/growth_ratio.hpp::1][growth_ratio.hpp]]).  They take
@@ -1605,7 +1615,7 @@ checks. Retain the timing comparisons in a separate performance job with
 repeated samples. Avoid building a second copy of the entire library just
 to instrument numeric operations.
 
-* TRIAGE 41 A validator checks one document and cannot be used again
+* TRIAGE 41 Single-use validator
   :PROPERTIES:
   :CUSTOM_ID: issue-41
   :END:
@@ -1637,7 +1647,7 @@ If the measurement supports it, add =validator::reset()=, which starts a
 new document and keeps the buffers.  Write a test first that a
 validator after =reset()= gives the same errors as a new validator.
 
-* RESOLVED 42 =xb validate= does not follow =xs:import= and =xs:include=
+* RESOLVED 42 Ignored imports and includes in =xb validate=
   :PROPERTIES:
   :CUSTOM_ID: issue-42
   :END:
@@ -1674,7 +1684,7 @@ location that does not resolve is not an error (XSD 1.1 Part 1, 4.2.3).
 At the minimum, let the error name the namespace of the unresolved
 reference and tell the user to add the schema file with =--schema=.
 
-* RESOLVED 43 The columns in the error lines of =xb validate= start at 0
+* RESOLVED 43 Zero-based columns in =xb validate=
   :PROPERTIES:
   :CUSTOM_ID: issue-43
   :END:
@@ -1715,7 +1725,7 @@ Expat does not give the position of an attribute.  Find the attribute in
 the text of the start tag, or record in the documentation that an
 attribute error has the position of its element.
 
-* TRIAGE 44 The limit on the state of a content model is a constant
+* TRIAGE 44 Hardcoded content model state limit
   :PROPERTIES:
   :CUSTOM_ID: issue-44
   :END:
@@ -1744,7 +1754,7 @@ Add the factor and the floor of =state_size_limit= to =grammar_options=,
 with the present values as the defaults.  Write a test first that a
 larger limit accepts a model that the default limit refuses.
 
-* TRIAGE 45 The paths in validation errors are long for schemas with long namespaces
+* TRIAGE 45 Long namespace URIs in error paths
   :PROPERTIES:
   :CUSTOM_ID: issue-45
   :END:
@@ -1776,7 +1786,7 @@ scope.
 Write each step with a short key (=ns1:qty=), and add a table of the
 keys to the error, or to the end of the report of =xb validate=.
 
-* RESOLVED 46 The generated reader of an element with an enumeration type does not link
+* RESOLVED 46 Link failures in generated enum readers
 :PROPERTIES:
 :CUSTOM_ID: issue-46
 :END:
@@ -1810,7 +1820,7 @@ simple type alternative now writes the text with format_expr: before,
 it did not compile for an enumeration, and for a built-in type it
 wrote the element two times, one in the other.
 
-* PLANNED 47 The generated code of an element with a list type does not compile
+* PLANNED 47 Compilation failures for list elements
 :PROPERTIES:
 :CUSTOM_ID: issue-47
 :PLAN-REF: [[file:PLAN.org::#feature-generate-item-conversions-for-xsd-lists-in-elements-attributes-and-unions][Generate item conversions for XSD lists in elements, attributes and unions]]
@@ -1844,7 +1854,7 @@ token. Format each item through its own formatter and join with one space.
 Reuse this logic for attributes, elements and union members. Test an empty
 list, multiple integers, an enumeration and a malformed token.
 
-* PLANNED 48 The generated writer drops an element of a group in a choice
+* PLANNED 48 Lost group elements in choice writers
 :PROPERTIES:
 :CUSTOM_ID: issue-48
 :PLAN-REF: [[file:PLAN.org::#feature-preserve-elements-from-referenced-groups-in-choices][Preserve elements from referenced groups in choices]]
@@ -1872,7 +1882,7 @@ variant, reader and writer. Keep the element identity from issue 17.
 Extend the existing h case through write and reread and check the emitted
 element name independently.
 
-* PLANNED 49 The generator tests check the text and the compilation of the generated code, not its behavior
+* PLANNED 49 Missing runtime checks in generator tests
 :PROPERTIES:
 :CUSTOM_ID: issue-49
 :PLAN-REF: [[file:PLAN.org::#feature-run-generated-readers-and-writers-in-each-output-mode][Run generated readers and writers in each output mode]]
@@ -1914,7 +1924,7 @@ Compile source and consumer separately in split mode. Include a
 no-target-namespace fixture to catch the linkage failure in
 CodexReview.org.
 
-* PLANNED 50 The round trip of the generated code is not a property over schemas and values
+* PLANNED 50 Missing round-trip property across schemas
 :PROPERTIES:
 :CUSTOM_ID: issue-50
 :PLAN-REF: [[file:PLAN.org::#feature-test-xml-round-trips-across-generated-schemas-and-values][Test XML round trips across generated schemas and values]]
@@ -1947,7 +1957,7 @@ values directly and compare normalized events for ambiguous groups. Shrink
 schema and witnesses together and keep failing seeds. Share generators
 with issue 81.
 
-* PLANNED 51 The generator writes wrong code for a feature that it does not support
+* PLANNED 51 Incorrect code for unsupported features
 :PROPERTIES:
 :CUSTOM_ID: issue-51
 :PLAN-REF: [[file:PLAN.org::#feature-check-conversion-support-before-writing-generated-files][Check conversion support before writing generated files]]
@@ -1984,7 +1994,7 @@ and stop before publishing partial output. Cover lists,
 namespace-sensitive values and unsupported assertions that currently
 suppress independent checks.
 
-* PLANNED 52 The generated header depends on the order of the schema files on the command line
+* PLANNED 52 Generated headers depend on schema order
 :PROPERTIES:
 :CUSTOM_ID: issue-52
 :PLAN-REF: [[file:PLAN.org::#feature-order-generated-declarations-across-schema-documents][Order generated declarations across schema documents]]
@@ -2016,7 +2026,7 @@ declarations before any body uses them and order complete-type
 dependencies separately. Compile and run both input orders and include a
 recursive case. Sorting filenames alone cannot guarantee dependency order.
 
-* PLANNED 53 A build does not generate the code again when the generator changes
+* PLANNED 53 Stale output after generator changes
 :PROPERTIES:
 :CUSTOM_ID: issue-53
 :PLAN-REF: [[file:PLAN.org::#feature-track-the-generator-executable-in-cmake-generation-rules][Track the generator executable in CMake generation rules]]
@@ -2048,7 +2058,7 @@ to every generation rule, including BES conversion. Keep copy-if-different
 and per-configuration stamps. In a scratch build verify that replacing the
 generator reruns the rule once and an unchanged rebuild does nothing.
 
-* RESOLVED 54 The binding of a simple global element needs a header that the generated header does not include
+* RESOLVED 54 Missing include for simple global bindings
 :PROPERTIES:
 :CUSTOM_ID: issue-54
 :END:
@@ -2068,7 +2078,7 @@ bound elements. The single simple global element test at
 multiple output modes. The XSTS program no longer includes xml_io
 directly.
 
-* PLANNED 55 RELAX NG simplification does not make the top-level element a grammar
+* PLANNED 55 Missing RELAX NG grammar wrapper
 :PROPERTIES:
 :CUSTOM_ID: issue-55
 :PLAN-REF: [[file:PLAN.org::#feature-normalize-relax-ng-grammars-before-translation][Normalize RELAX NG grammars before translation]]
@@ -2097,7 +2107,7 @@ nested grammar scopes and parent references before flattening. Preserve
 source locations. Test the same root as a bare element, inline start and
 named reference alongside issue 24.
 
-* PLANNED 56 A RELAX NG start pattern that holds an element does not declare it
+* PLANNED 56 Undeclared inline RELAX NG start elements
 :PROPERTIES:
 :CUSTOM_ID: issue-56
 :PLAN-REF: [[file:PLAN.org::#task-verify-equivalent-inline-and-referenced-relax-ng-start-patterns][Verify equivalent inline and referenced RELAX NG start patterns]]
@@ -2129,7 +2139,7 @@ reject =<n>abc</n>= as an undeclared root and reject =<list/>= for
 missing =n=. Check the reason for the last rejection because an
 undeclared =list= also returns exit 5.
 
-* PLANNED 57 RELAX NG externalRef and include do not read the referenced schema
+* PLANNED 57 Unresolved RELAX NG external schemas
 :PROPERTIES:
 :CUSTOM_ID: issue-57
 :PLAN-REF: [[file:PLAN.org::#feature-resolve-relax-ng-external-references-and-includes][Resolve RELAX NG external references and includes]]
@@ -2154,7 +2164,7 @@ externalRef as a pattern and apply include overrides in grammar scope.
 Track active references for cycles. Use an in-memory fixture map for the
 suite and keep ambient network and file access disabled.
 
-* PLANNED 58 Incorrect RELAX NG schemas load without an error
+* PLANNED 58 Invalid RELAX NG schemas accepted
 :PROPERTIES:
 :CUSTOM_ID: issue-58
 :PLAN-REF: [[file:PLAN.org::#feature-reject-invalid-relax-ng-schemas-at-the-appropriate-processing-phase][Reject invalid RELAX NG schemas at the appropriate processing phase]]
@@ -2179,12 +2189,14 @@ simplification and structural restrictions after reference resolution.
 Pair each negative with a valid near-neighbor. Keep unsupported and
 unreadable schemas separate from successful rejection.
 
-* PLANNED 59 dtd_parser cannot read many DTDs of the XML Conformance Test Suite
+* PLANNED 59 XML suite failures in =dtd_parser=
 :PROPERTIES:
 :CUSTOM_ID: issue-59
 :PLAN-REF: [[file:PLAN.org::#feature-report-dtd-load-failures-and-isolate-their-causes][Report DTD load failures and isolate their causes]]
 :END:
 ** Description
+=dtd_parser= fails to read many DTDs in the XML Conformance Test Suite.
+
 The XML Conformance Test Suite run (test/xmlconf/, option
 xb_BUILD_XML_CONFORMANCE) gives "xb cannot read the DTD" for 100 valid or
 invalid documents: unexpected character (36), expected content spec (27),
@@ -2208,7 +2220,7 @@ failures by parser production and isolate parameter-entity processing from
 declaration parsing. Test duplicate type names at the translation stage
 separately from syntax errors.
 
-* PLANNED 60 The validator accepts documents that break a DTD validity constraint
+* PLANNED 60 Missed DTD validity violations
 :PROPERTIES:
 :CUSTOM_ID: issue-60
 :PLAN-REF: [[file:PLAN.org::#feature-enforce-dtd-validity-constraints][Enforce DTD validity constraints]]
@@ -2235,7 +2247,7 @@ Check declaration rules during DTD compilation and document-wide
 constraints at end of input. Keep DTD-only rules out of the generic XSD
 path.
 
-* PLANNED 61 The validator refuses valid documents of the XML Conformance Test Suite
+* PLANNED 61 Valid XML conformance documents rejected
 :PROPERTIES:
 :CUSTOM_ID: issue-61
 :PLAN-REF: [[file:PLAN.org::#feature-preserve-valid-dtd-content-models-and-attributes][Preserve valid DTD content models and attributes]]
@@ -2262,7 +2274,7 @@ content model independently. Preserve mixed content and map declared XML
 attributes consistently. Compare each valid fixture with a minimally
 changed invalid one to prevent overly permissive fixes.
 
-* PLANNED 62 expat refuses the name characters of XML 1.0 fifth edition
+* PLANNED 62 Expat rejects valid XML name characters
 :PROPERTIES:
 :CUSTOM_ID: issue-62
 :PLAN-REF: [[file:PLAN.org::#feature-check-xml-fifth-edition-name-characters][Check XML fifth edition name characters]]
@@ -2289,7 +2301,7 @@ compatible alternate backend. Record unsupported coverage until a backend
 passes both sets. Avoid rewriting input names, which would change identity
 and diagnostics.
 
-* PLANNED 63 xb reads no external entity, which a validating processor must read
+* PLANNED 63 External entities blocked during validation
 :PROPERTIES:
 :CUSTOM_ID: issue-63
 :PLAN-REF: [[file:PLAN.org::#feature-restrict-external-entity-resolution-to-suite-fixtures][Restrict external entity resolution to suite fixtures]]
@@ -2321,7 +2333,7 @@ a fixture manifest with bounded expansion and cycle detection. Distinguish
 policy refusal from a syntax error in verdicts and test that an
 unavailable resource cannot count as the expected parsing failure.
 
-* PLANNED 64 The default type map has no C++ type for gYear, gYearMonth, gMonth, gMonthDay and gDay
+* PLANNED 64 Missing Gregorian type mappings
 :PROPERTIES:
 :CUSTOM_ID: issue-64
 :PLAN-REF: [[file:PLAN.org::#task-check-all-five-gregorian-types-in-scalars-and-unions][Check all five Gregorian types in scalars and unions]]
@@ -2350,12 +2362,15 @@ Use the diagnostic from issue 38 for each unsupported type until its
 mapping preserves the calendar components and optional timezone.
 Test all five types as scalar values and as union members.
 
-* PLANNED 65 A range facet of date, time, dateTime or duration generates code that does not compile
+* PLANNED 65 Temporal range checks fail to compile
 :PROPERTIES:
 :CUSTOM_ID: issue-65
 :PLAN-REF: [[file:PLAN.org::#feature-share-temporal-range-comparisons-with-generated-code][Share temporal range comparisons with generated code]]
 :END:
 ** Description
+Generated range checks for =xs:date=, =xs:time=, =xs:dateTime= and
+=xs:duration= fail to compile.
+
 For =<xs:maxInclusive value="1985-01-05"/>= on xs:date, the generator
 writes =value <= xb::parse<xb::date>("1985-01-05")=, and xb::date defines
 no =<==; the same holds for xb::time, xb::date_time and xb::duration.
@@ -2381,7 +2396,7 @@ ordering results. Unordered must fail an ordered range check. Compare
 equal instants across offsets, missing zones and month-versus-day
 durations in both validation paths.
 
-* PLANNED 66 The round trip of the generated code cannot find content that the reader drops
+* PLANNED 66 Round-trip tests miss reader data loss
 :PROPERTIES:
 :CUSTOM_ID: issue-66
 :PLAN-REF: [[file:PLAN.org::#feature-detect-content-lost-by-generated-readers][Detect content lost by generated readers]]
@@ -2412,7 +2427,7 @@ bindings. Normalize only documented schema equivalences. Begin with absent
 versus empty attributes and nil versus an empty value. Report the first
 differing path.
 
-* PLANNED 67 The XML conformance run does not compare the output of valid documents
+* PLANNED 67 Missing XML output comparisons
 :PROPERTIES:
 :CUSTOM_ID: issue-67
 :PLAN-REF: [[file:PLAN.org::#feature-compare-xml-output-with-catalog-references][Compare XML output with catalog references]]
@@ -2439,7 +2454,7 @@ with the fixture. Report differences separately from validity and mark
 missing references unchecked. Start with normalized line endings, default
 attributes and replacement text.
 
-* PLANNED 68 Schematron support has no specification text, no catalog entry and no conformance run
+* PLANNED 68 Missing Schematron conformance coverage
 :PROPERTIES:
 :CUSTOM_ID: issue-68
 :PLAN-REF: [[file:PLAN.org::#feature-catalog-and-test-supported-schematron-constructs][Catalog and test supported Schematron constructs]]
@@ -2465,7 +2480,7 @@ the text. Catalog each supported construct and link it to independently
 authored fixtures that check both passing and failing assertions. Report
 unsupported expressions separately from evaluated assertions.
 
-* PLANNED 69 An element of type xs:anyType has no C++ type in the generated code
+* PLANNED 69 Missing C++ mapping for =xs:anyType=
 :PROPERTIES:
 :CUSTOM_ID: issue-69
 :PLAN-REF: [[file:PLAN.org::#feature-read-and-write-complete-anytype-elements][Read and write complete anyType elements]]
@@ -2492,17 +2507,21 @@ writer. Check the declared outer name and write it exactly once. Test
 empty, mixed and namespaced content, with a documented policy for
 namespace-sensitive values and dynamic types.
 
-* PLANNED 70 Generated code calls push_back on a member that is not a vector
+* PLANNED 70 Invalid generated =push_back= calls
 :PROPERTIES:
 :CUSTOM_ID: issue-70
 :PLAN-REF: [[file:PLAN.org::#feature-separate-choice-repetition-from-branch-repetition][Separate choice repetition from branch repetition]]
 :END:
 ** Description
+The original report attributed the failure to a generated =push_back=
+call on a non-vector member. The review below found a different cause
+for =addB123=.
+
 In the XSTS run of the generated code, 158 entries fail with "no
 matching member function for call to 'push_back'" in the generated
 header, for example msMeta/Additional_w3c.xml#addB123 and
-msMeta/IdentityConstraint_w3c.xml#idI002.  The cause is not yet
-known.
+msMeta/IdentityConstraint_w3c.xml#idI002. The cause of the other
+failures remains unconfirmed.
 
 *Review — Partial.* I reproduced addB123 using
 =msData/additional/test79416.xsd=. The member is a vector. Its item is a
@@ -2519,7 +2538,7 @@ Build the selected branch collection before inserting its variant into the
 outer sequence. Test several consecutive products and a change of branch.
 Triage idI002 independently before applying the same repair.
 
-* PLANNED 71 Patterns with a Unicode block escape do not compile
+* PLANNED 71 Unicode block escapes fail to compile
 :PROPERTIES:
 :CUSTOM_ID: issue-71
 :PLAN-REF: [[file:PLAN.org::#feature-translate-unicode-block-escapes-from-versioned-ranges][Translate Unicode block escapes from versioned ranges]]
@@ -2547,7 +2566,7 @@ Handle complements and class context in the shared translator. Reject
 unsupported dialects explicitly. Test boundary code points, adjacent
 blocks and unknown names against the validator and generated code.
 
-* PLANNED 72 The generated writer of an xs:QName element does not compile
+* PLANNED 72 Generated =xs:QName= writers fail to compile
 :PROPERTIES:
 :CUSTOM_ID: issue-72
 :PLAN-REF: [[file:PLAN.org::#feature-bind-qname-values-before-closing-the-start-tag][Bind QName values before closing the start tag]]
@@ -2573,7 +2592,7 @@ conflicts explicitly. Test two prefixes for one URI, shadowing, and the
 same local name in different namespaces. Compare expanded values on
 reread.
 
-* PLANNED 73 A named type and an anonymous type with the same C++ name lose a read and a write function
+* PLANNED 73 Name collisions suppress readers and writers
 :PROPERTIES:
 :CUSTOM_ID: issue-73
 :PLAN-REF: [[file:PLAN.org::#feature-allocate-generated-names-by-schema-component-identity][Allocate generated names by schema component identity]]
@@ -2604,7 +2623,7 @@ declarations. Derive reader, writer and binding names from that allocation
 and deduplicate by component identity. Compile a consumer of both types in
 both declaration orders.
 
-* PLANNED 74 A union alias in another namespace names a parse function that does not exist
+* PLANNED 74 Wrong parser namespace for union aliases
 :PROPERTIES:
 :CUSTOM_ID: issue-74
 :PLAN-REF: [[file:PLAN.org::#feature-track-union-ownership-across-namespaces][Track union ownership across namespaces]]
@@ -2642,7 +2661,7 @@ namespace, header and callable names. Render qualified references from
 that record in both APIs. Keep separate lexical parsers when two schema
 types share storage but have different constraints.
 
-* PLANNED 75 Two union types with the same member list redefine format
+* PLANNED 75 Duplicate formatters for union aliases
 :PROPERTIES:
 :CUSTOM_ID: issue-75
 :PLAN-REF: [[file:PLAN.org::#feature-emit-one-union-formatter-per-signature][Emit one union formatter per signature]]
@@ -2669,7 +2688,7 @@ signature in a namespace across all contributing files. Keep distinct
 named parse functions where necessary. Compile one-file and two-file cases
 in both orders and exercise both aliases.
 
-* PLANNED 77 The code generator builds type_resolver and include requests by hand at each call site
+* PLANNED 77 Duplicated resolver and include setup
 :PROPERTIES:
 :CUSTOM_ID: issue-77
 :PLAN-REF: [[file:PLAN.org::#feature-centralize-resolver-construction-and-name-include-options][Centralize resolver construction and name include options]]
@@ -2712,12 +2731,15 @@ file explicitly. Give =compute_includes= an =include_request= with
 designated initializers and a required output mode. Compare generated
 output before and after both changes across all modes.
 
-* PLANNED 76 The binding of a nillable global element of a simple type cannot read xsi:nil
+* PLANNED 76 Global bindings mishandle =xsi:nil=
 :PROPERTIES:
 :CUSTOM_ID: issue-76
 :PLAN-REF: [[file:PLAN.org::#feature-preserve-nil-in-generated-global-element-bindings][Preserve nil in generated global element bindings]]
 :END:
 ** Description
+The generated binding for a nillable global element of simple type tries
+to parse a nilled element as an ordinary value.
+
 XSD 1.1 Part 1 §3.3.4.3 clause 3.2.3: "E has xsi:nil = true (that is,
 E is ·nilled·)", with no character or element children, is valid when
 the declaration is nillable.  For =<xs:element name="n" type="xs:int"
@@ -2747,12 +2769,14 @@ conversion and emit the namespace-qualified nil attribute on write. Test
 true, 1, false, 0 and absence. Coordinate defaults and fixed values with
 issues 78 and 79.
 
-* PLANNED 78 The binding of a global element with a default value does not give the default
+* PLANNED 78 Ignored defaults in global element bindings
 :PROPERTIES:
 :CUSTOM_ID: issue-78
 :PLAN-REF: [[file:PLAN.org::#feature-apply-schema-defaults-in-generated-global-element-readers][Apply schema defaults in generated global element readers]]
 :END:
 ** Description
+The generated reader ignores the default declared on a global element.
+
 XSD 1.1 Part 1 §3.3.4.3 clause 5.1: when D has a {value constraint} and
 E has neither element nor character children and is not nilled, "the
 element information item with D.{value constraint}.{lexical form} used
@@ -2776,12 +2800,15 @@ element has neither character nor element children, parse the schema
 default using its declaration context. Test an explicit value, an empty
 tag, whitespace-only content and nil independently.
 
-* PLANNED 79 The binding of a global element with a fixed value does not give the fixed value
+* PLANNED 79 Ignored fixed values in global element bindings
 :PROPERTIES:
 :CUSTOM_ID: issue-79
 :PLAN-REF: [[file:PLAN.org::#feature-apply-and-validate-fixed-values-in-generated-global-element-readers][Apply and validate fixed values in generated global element readers]]
 :END:
 ** Description
+The generated reader ignores the fixed value declared on a global
+element.
+
 Part 1 §3.3.4.3 clause 5.1 and §3.3.5.5 apply to =fixed= as to
 =default=.  For an element of an enumeration type with
 =fixed="green"=, the program of the binding aborts on =<f/>= with
@@ -2802,7 +2829,7 @@ explicit content compare typed values in validation mode. Test an empty
 enumeration, matching and conflicting values, and equivalent numeric
 spellings. Keep conversion and enforcement responsibilities explicit.
 
-* PLANNED 80 The code for a restriction of a union with a pattern does not compile
+* PLANNED 80 Union pattern checks fail to compile
 :PROPERTIES:
 :CUSTOM_ID: issue-80
 :PLAN-REF: [[file:PLAN.org::#feature-check-union-patterns-before-selecting-a-member][Check union patterns before selecting a member]]
@@ -2835,12 +2862,15 @@ member. Use the generated union formatter for checks on serialized values.
 A value-only check cannot reconstruct an original spelling such as 01.
 Test alternative branches and two spellings that parse to the same number.
 
-* PLANNED 81 No property test over generated schemas checks generate and element_bindings
+* PLANNED 81 Missing generator and binding property tests
 :PROPERTIES:
 :CUSTOM_ID: issue-81
 :PLAN-REF: [[file:PLAN.org::#feature-check-generator-and-binding-properties-across-generated-schemas][Check generator and binding properties across generated schemas]]
 :END:
 ** Description
+No property test runs =generate()= and =element_bindings()= over
+generated schema sets.
+
 All tests of =codegen::element_bindings()= and of the union variant map
 are examples.  Two laws have no property:
 - Determinism: for any schema set, two runs of =generate= give the same
@@ -2876,7 +2906,7 @@ names and determinism for every sample. Compile a bounded, diverse subset
 in each mode and run several witnesses per artifact. Retain minimized
 counterexamples as ordinary tests. Reuse the generator from issue 50.
 
-* PLANNED 82 The union key rule exists twice, and the binding writer depends on a literal variable name
+* PLANNED 82 Duplicate union logic and hardcoded writer name
 :PROPERTIES:
 :CUSTOM_ID: issue-82
 :PLAN-REF: [[file:PLAN.org::#feature-reuse-the-union-registry-and-pass-writer-names-explicitly][Reuse the union registry and pass writer names explicitly]]
@@ -2913,7 +2943,7 @@ identity. Use those entries for aliases, formatting, parsing and element
 bindings. Pass the writer variable explicitly through every emitter and
 test a nondefault variable name.
 
-* PLANNED 83 No binding test for a recursive type or for the head of a substitution group
+* PLANNED 83 Binding test gaps for recursion and substitution
 :PROPERTIES:
 :CUSTOM_ID: issue-83
 :PLAN-REF: [[file:PLAN.org::#feature-test-global-bindings-for-recursive-types-and-substitution-groups][Test global bindings for recursive types and substitution groups]]
