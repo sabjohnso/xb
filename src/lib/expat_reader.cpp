@@ -6,8 +6,8 @@
 #include <expat.h>
 
 #include <algorithm>
-#include <cstring>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -85,13 +85,30 @@ namespace xb {
           stacks_;
     };
 
-    // Parse "uri\nlocal" into a qname. Unqualified names have no separator.
-    qname
-    parse_expat_name(const char* expat_name) {
-      const char* sep = std::strchr(expat_name, '\n');
-      if (sep == nullptr) { return qname("", std::string(expat_name)); }
-      return qname(std::string(expat_name, sep), std::string(sep + 1));
-    }
+    // Expat separates URI and local name with a newline. Only the
+    // two components are stored, once per occurrence.
+    struct expanded_name {
+      std::string_view uri;
+      std::string_view local;
+
+      explicit expanded_name(std::string_view name) : local(name) {
+        const auto sep = name.find('\n');
+        if (sep != name.npos) {
+          uri = name.substr(0, sep);
+          local = name.substr(sep + 1);
+        }
+      }
+
+      std::size_t
+      size() const {
+        return uri.size() + local.size();
+      }
+
+      qname
+      copy() const {
+        return {std::string(uri), std::string(local)};
+      }
+    };
 
   } // namespace
 
@@ -101,8 +118,15 @@ namespace xb {
     std::size_t current_depth = 0;
     std::vector<ns_decl> pending_ns_decls;
     XML_Parser parser = nullptr; // set during parsing for line/column capture
-    std::size_t max_depth = 0;
-    bool depth_exceeded = false;
+    parse_budget budget;
+
+    explicit impl(const parse_limits& limits) : budget(limits) {}
+
+    void
+    stop() {
+      XML_StopParser(parser, XML_FALSE);
+    }
+
     // The index of the start event of each open element, innermost last.
     std::vector<std::size_t> open_starts;
     // The prefixes in scope at the event that read() reached, and the start
@@ -113,28 +137,36 @@ namespace xb {
     static void XMLCALL
     on_start_ns_decl(void* user_data, const char* prefix, const char* uri) {
       auto* self = static_cast<impl*>(user_data);
-      self->pending_ns_decls.push_back(
-          {prefix ? std::string(prefix) : "", uri ? std::string(uri) : ""});
+      const std::string_view key = prefix ? prefix : "";
+      const std::string_view value = uri ? uri : "";
+      if (self->budget.retain(key.size()) &&
+          self->budget.retain(value.size())) {
+        self->pending_ns_decls.push_back(
+            {std::string(key), std::string(value)});
+      } else {
+        self->stop();
+      }
     }
 
     static void XMLCALL
     on_start_element(void* user_data, const char* name, const char** atts) {
       auto* self = static_cast<impl*>(user_data);
-      if (self->current_depth < self->max_depth) {
-        self->add_start_event(name, atts);
+      const expanded_name element(name);
+      if (self->budget.can_enter(self->current_depth) && self->budget.event() &&
+          self->budget.retain(element.size())) {
+        self->add_start_event(element, atts);
       } else {
-        self->depth_exceeded = true;
-        XML_StopParser(self->parser, XML_FALSE);
+        self->stop();
       }
     }
 
     void
-    add_start_event(const char* name, const char** atts) {
+    add_start_event(const expanded_name& name, const char** atts) {
       current_depth++;
 
       event ev;
       ev.type = xml_node_type::start_element;
-      ev.name = parse_expat_name(name);
+      ev.name = name.copy();
       ev.depth = current_depth;
       ev.line = static_cast<std::size_t>(XML_GetCurrentLineNumber(parser));
       ev.column = static_cast<std::size_t>(XML_GetCurrentColumnNumber(parser));
@@ -142,7 +174,14 @@ namespace xb {
       pending_ns_decls.clear();
 
       for (const char** p = atts; *p != nullptr; p += 2) {
-        ev.attributes.push_back({parse_expat_name(p[0]), std::string(p[1])});
+        const expanded_name attr(p[0]);
+        const std::string_view value(p[1]);
+        if (budget.retain(attr.size()) && budget.retain(value.size())) {
+          ev.attributes.push_back({attr.copy(), std::string(value)});
+        } else {
+          stop();
+          return;
+        }
       }
 
       open_starts.push_back(events.size());
@@ -153,10 +192,11 @@ namespace xb {
     on_end_element(void* user_data, const char* name) {
       auto* self = static_cast<impl*>(user_data);
 
-      if (!self->depth_exceeded) {
+      const expanded_name element(name);
+      if (self->budget.event() && self->budget.retain(element.size())) {
         event ev;
         ev.type = xml_node_type::end_element;
-        ev.name = parse_expat_name(name);
+        ev.name = element.copy();
         ev.depth = self->current_depth;
         ev.line =
             static_cast<std::size_t>(XML_GetCurrentLineNumber(self->parser));
@@ -168,6 +208,8 @@ namespace xb {
         self->events.push_back(std::move(ev));
         self->open_starts.pop_back();
         self->current_depth--;
+      } else {
+        self->stop();
       }
     }
 
@@ -175,22 +217,30 @@ namespace xb {
     on_character_data(void* user_data, const char* s, int len) {
       auto* self = static_cast<impl*>(user_data);
 
-      // Coalesce adjacent character data into a single event
-      if (!self->events.empty() &&
-          self->events.back().type == xml_node_type::characters) {
-        self->events.back().text.append(s, static_cast<std::size_t>(len));
-        return;
+      const auto bytes = static_cast<std::size_t>(len);
+      const bool extending =
+          !self->events.empty() &&
+          self->events.back().type == xml_node_type::characters;
+      if ((extending || self->budget.event()) && self->budget.text(bytes)) {
+        if (extending) {
+          self->events.back().text.append(s, bytes);
+        } else {
+          self->add_text_event(s, bytes);
+        }
+      } else {
+        self->stop();
       }
+    }
 
+    void
+    add_text_event(const char* s, std::size_t bytes) {
       event ev;
       ev.type = xml_node_type::characters;
-      ev.text.assign(s, static_cast<std::size_t>(len));
-      ev.depth = self->current_depth;
-      ev.line =
-          static_cast<std::size_t>(XML_GetCurrentLineNumber(self->parser));
-      ev.column =
-          static_cast<std::size_t>(XML_GetCurrentColumnNumber(self->parser));
-      self->events.push_back(std::move(ev));
+      ev.text.assign(s, bytes);
+      ev.depth = current_depth;
+      ev.line = static_cast<std::size_t>(XML_GetCurrentLineNumber(parser));
+      ev.column = static_cast<std::size_t>(XML_GetCurrentColumnNumber(parser));
+      events.push_back(std::move(ev));
     }
 
     // The prefix scope holds the declarations of an element from its start
@@ -265,16 +315,11 @@ namespace xb {
     }
 
     std::string
-    parse_error_message(XML_Parser parser, bool depth_exceeded,
-                        std::size_t max_depth) {
+    parse_error_message(XML_Parser parser) {
       std::string msg = "XML parse error at line ";
       msg += std::to_string(XML_GetCurrentLineNumber(parser));
       msg += ": ";
-      if (depth_exceeded) {
-        msg += "element nesting is deeper than " + std::to_string(max_depth);
-      } else {
-        msg += XML_ErrorString(XML_GetErrorCode(parser));
-      }
+      msg += XML_ErrorString(XML_GetErrorCode(parser));
       return msg;
     }
 
@@ -285,15 +330,22 @@ namespace xb {
     // The number of bytes that the reader gives to expat in one call:
     // parse_chunk_size, lowered to max_parse_chunk_size when it is larger.
     // Throws std::invalid_argument when parse_chunk_size is 0.
-    std::size_t
-    effective_parse_chunk_size(const expat_reader_options& options) {
-      if (options.parse_chunk_size != 0) {
-        return std::min(options.parse_chunk_size, max_parse_chunk_size);
+    constexpr std::size_t
+    effective_parse_chunk_size(std::size_t requested) {
+      if (requested != 0) {
+        return std::min(requested, max_parse_chunk_size);
       } else {
         throw std::invalid_argument(
             "expat_reader: parse_chunk_size must not be 0");
       }
     }
+
+    constexpr std::size_t cap = 256u * 1024 * 1024;
+    static_assert(effective_parse_chunk_size(cap - 1) == cap - 1);
+    static_assert(effective_parse_chunk_size(cap) == cap);
+    static_assert(effective_parse_chunk_size(cap + 1) == cap);
+    static_assert(effective_parse_chunk_size(
+                      std::numeric_limits<std::size_t>::max()) == cap);
 
   } // namespace
 
@@ -302,9 +354,12 @@ namespace xb {
 
   expat_reader::expat_reader(std::string_view xml,
                              const expat_reader_options& options)
-      : impl_(std::make_unique<impl>()) {
-    const std::size_t chunk = effective_parse_chunk_size(options);
-    impl_->max_depth = options.max_depth;
+      : impl_(std::make_unique<impl>(options.limits())) {
+    const std::size_t chunk =
+        effective_parse_chunk_size(options.parse_chunk_size);
+    if (!impl_->budget.input(xml.size())) {
+      throw parse_limit_error(impl_->budget.exceeded());
+    }
     // '\n' as the namespace separator
     XML_Parser parser = XML_ParserCreateNS(nullptr, '\n');
     if (parser == nullptr) {
@@ -321,16 +376,16 @@ namespace xb {
 
     XML_Status status = parse_in_chunks(parser, xml, chunk);
 
-    if (status == XML_STATUS_ERROR) {
-      std::string msg =
-          parse_error_message(parser, impl_->depth_exceeded, impl_->max_depth);
-      XML_ParserFree(parser);
-      impl_->parser = nullptr;
-      throw schema_input_error(msg);
+    const auto exceeded = impl_->budget.exceeded();
+    std::string message;
+    if (status == XML_STATUS_ERROR && exceeded == parse_limit::none) {
+      message = parse_error_message(parser);
     }
-
     XML_ParserFree(parser);
     impl_->parser = nullptr;
+
+    if (exceeded != parse_limit::none) throw parse_limit_error(exceeded);
+    if (status == XML_STATUS_ERROR) throw schema_input_error(message);
 
     if (impl_->events.empty()) {
       throw schema_input_error("XML parse error: no content");

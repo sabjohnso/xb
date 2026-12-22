@@ -1,5 +1,6 @@
 #pragma once
 
+#include <xb/xml_parse_limits.hpp>
 #include <xb/xml_reader.hpp>
 
 #include <cstddef>
@@ -44,7 +45,7 @@ namespace xb {
     /// Maximum permitted nesting depth of elements. A document with a
     /// deeper element makes the reader throw std::runtime_error. The root
     /// element has depth 1.
-    std::size_t max_depth = 10000;
+    std::size_t max_depth = parse_limits{}.max_depth;
 
     /// Maximum number of bytes that the reader gives to expat in one call.
     /// Expat takes the length as an int and copies each chunk into an
@@ -56,6 +57,19 @@ namespace xb {
     /// input. Tests set a small value to check the chunk logic without a
     /// huge input.
     std::size_t parse_chunk_size = 1024UL * 1024UL;
+
+    /// Per-document limits in the units documented by @ref parse_limits.
+    /// Exceeding any limit throws @ref parse_limit_error.
+    std::size_t max_input_bytes = parse_limits{}.max_input_bytes;
+    std::size_t max_events = parse_limits{}.max_events;
+    std::size_t max_text_bytes = parse_limits{}.max_text_bytes;
+    std::size_t max_retained_bytes = parse_limits{}.max_retained_bytes;
+
+    parse_limits
+    limits() const {
+      return {max_depth, max_input_bytes, max_events, max_text_bytes,
+              max_retained_bytes};
+    }
   };
 
   class expat_reader : public xml_reader {

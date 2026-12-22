@@ -149,8 +149,16 @@ generated tables. The table loader assumes all indices and records are valid.
   fixed limit. Exceeding the limit produces one error for the element.
 - Assertions and identity constraints retain the subtree of their owner
   until its end tag. Limit input sizes when validating untrusted documents.
-- `expat_reader` refuses nesting deeper than 10 000 levels
-  (`expat_reader_options::max_depth`).
+- Each `expat_reader` starts with a fresh budget. Set the inclusive limits
+  on `expat_reader_options` before construction. The defaults allow 64 MiB
+  of raw input (`max_input_bytes`), 10,000 levels (`max_depth`, root at 1),
+  1,000,000 start, end and coalesced text events (`max_events`), and 64 MiB
+  of decoded UTF-8 text (`max_text_bytes`). Text also counts toward the
+  128 MiB `max_retained_bytes` limit, along with every stored namespace URI,
+  local name, attribute value and namespace declaration prefix. Container
+  overhead and Expat's internal buffers are outside this count.
+  Catch `xb::parse_limit_error` before `xb::schema_input_error` and inspect
+  its `limit` member to identify the exhausted resource.
 - RE2 is the default pattern engine. Use `std::regex` only for trusted
   documents, because its run time can grow exponentially with the length of the text.
 - The error limit of `check_document` and `xb validate` is 100 by default.

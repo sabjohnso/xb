@@ -1065,7 +1065,7 @@ Assign unique names before emitting declarations and reuse them for
 readers, writers and bindings. Deduplicate only by identity. Compile a
 consumer of both colliding types with the declarations in either order.
 
-* TODO XML reader resource limits
+* DONE XML reader resource limits
 :PROPERTIES:
 :CUSTOM_ID: epic-xml-reader-resource-limits
 :END:
@@ -1073,7 +1073,7 @@ XML readers can share one policy for document size and retained data.
 The work is complete when the current Expat reader enforces that policy
 and reports which limit stopped a parse.
 
-** TODO Enforce a per-document budget in expat_reader
+** DONE Enforce a per-document budget in expat_reader
 :PROPERTIES:
 :CUSTOM_ID: feature-enforce-a-per-document-budget-in-expatreader
 :CLOSES: [[file:ISSUES.org::#issue-1][1 Missing =expat_reader= resource limits]]
@@ -1082,14 +1082,14 @@ Each document starts with fresh counters. A document within all limits
 produces the same events at every supported chunk size. Crossing a limit
 stops parsing before the reader stores the excess data.
 
-*** TODO Define shared parse limits and test budget accounting
+*** DONE Define shared parse limits and test budget accounting
 :PROPERTIES:
 :CUSTOM_ID: task-define-shared-parse-limits-and-test-budget-accounting
 :END:
 Document defaults and units. Test exact limits, one unit over,
 overflow-safe accounting and independence between documents.
 
-*** TODO Enforce input and callback limits in expat_reader
+*** DONE Enforce input and callback limits in expat_reader
 :PROPERTIES:
 :CUSTOM_ID: task-enforce-input-and-callback-limits-in-expatreader
 :END:
@@ -1097,7 +1097,7 @@ Check input before parsing and account for retained data before each
 allocation or append. Preserve depth checks and the Expat chunk cap.
 Surface the breached limit separately from malformed XML.
 
-*** TODO Verify boundary behavior across parse chunk sizes
+*** DONE Verify boundary behavior across parse chunk sizes
 :PROPERTIES:
 :CUSTOM_ID: task-verify-boundary-behavior-across-parse-chunk-sizes
 :END:
@@ -1105,7 +1105,7 @@ Use small limits with deep trees, many siblings, text split across
 callbacks, long names, attributes and namespace declarations. Check
 both the events at the limit and the error immediately above it.
 
-** TODO Verify the Expat chunk size cap at compile time
+** DONE Verify the Expat chunk size cap at compile time
 :PROPERTIES:
 :CUSTOM_ID: feature-verify-the-expat-chunk-size-cap-at-compile-time
 :CLOSES: [[file:ISSUES.org::#issue-33][33 Untested Expat chunk size cap]]

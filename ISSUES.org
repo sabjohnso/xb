@@ -11,7 +11,7 @@
 # the closing PLAN.org node is DONE (see org-plan-sync), or -> CANCELED
 # if it won't be fixed.
 
-* PLANNED 1 Missing =expat_reader= resource limits
+* RESOLVED 1 Missing =expat_reader= resource limits
   :PROPERTIES:
   :CUSTOM_ID: issue-1
   :PLAN-REF: [[file:PLAN.org::#feature-enforce-a-per-document-budget-in-expatreader][Enforce a per-document budget in expat_reader]]
@@ -1183,7 +1183,7 @@ position, in the order of first occurrence.  Build the text from that
 list.  A law: the list equals the union of =first_matches= over the
 names of the leaves.
 
-* PLANNED 33 Untested Expat chunk size cap
+* RESOLVED 33 Untested Expat chunk size cap
   :PROPERTIES:
   :CUSTOM_ID: issue-33
   :PLAN-REF: [[file:PLAN.org::#feature-verify-the-expat-chunk-size-cap-at-compile-time][Verify the Expat chunk size cap at compile time]]

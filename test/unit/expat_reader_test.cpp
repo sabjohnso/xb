@@ -779,3 +779,109 @@ TEST_CASE("expat_reader rejects a chunk size of zero", "[expat_reader]") {
   options.parse_chunk_size = 0;
   CHECK_THROWS_AS(xb::expat_reader("<r/>", options), std::invalid_argument);
 }
+
+TEST_CASE("parse_budget checks additions without wrapping or sharing counters",
+          "[expat_reader][security]") {
+  constexpr auto maximum = std::numeric_limits<std::size_t>::max();
+  xb::parse_limits limits;
+  limits.max_retained_bytes = maximum;
+  limits.max_text_bytes = maximum;
+  limits.max_events = 1;
+  xb::parse_budget first(limits);
+  CHECK(first.retain(maximum - 1));
+  CHECK_FALSE(first.retain(2));
+  CHECK(first.exceeded() == xb::parse_limit::retained_bytes);
+  CHECK_FALSE(first.event());
+  xb::parse_budget second(limits);
+  CHECK(second.event());
+  CHECK(second.text(maximum));
+  CHECK_FALSE(second.text(1));
+  CHECK(second.exceeded() == xb::parse_limit::text_bytes);
+  xb::parse_budget third(limits);
+  CHECK(third.event());
+  CHECK_FALSE(third.event());
+  CHECK(third.exceeded() == xb::parse_limit::events);
+}
+
+TEST_CASE(
+    "expat_reader budgets count retained events and UTF-8 bytes across chunks",
+    "[expat_reader][security]") {
+  using options = xb::expat_reader_options;
+  using limit = xb::parse_limit;
+  const auto boundary = [](const std::string& xml, std::size_t options::* field,
+                           std::size_t exact, limit expected) {
+    xb::expat_reader reference(xml);
+    const auto listing = event_listing(reference);
+    for (const std::size_t chunk : {1u, 2u, 7u, 1024u}) {
+      CAPTURE(xml, chunk, exact);
+      options opts;
+      opts.parse_chunk_size = chunk;
+      opts.*field = exact;
+      xb::expat_reader reader(xml, opts);
+      CHECK(event_listing(reader) == listing);
+      opts.*field = exact - 1;
+      try {
+        xb::expat_reader excess(xml, opts);
+        FAIL("accepted a document over budget");
+      } catch (const xb::parse_limit_error& error) {
+        CHECK(error.limit == expected);
+      }
+    }
+  };
+
+  boundary("<r/>", &options::max_input_bytes, 4, limit::input_bytes);
+  boundary(nested_document(20), &options::max_depth, 20, limit::depth);
+  std::string siblings = "<r>";
+  for (int i = 0; i < 100; ++i)
+    siblings += "<a/>";
+  boundary(siblings + "</r>", &options::max_events, 202, limit::events);
+  const std::string text = "<r>a&amp;é<![CDATA[b]]><c/>xy</r>";
+  boundary(text, &options::max_events, 6, limit::events);
+  boundary(text, &options::max_text_bytes, 7, limit::text_bytes);
+  boundary(text, &options::max_retained_bytes, 11, limit::retained_bytes);
+  boundary("<" + std::string(128, 'n') + "/>", &options::max_retained_bytes,
+           256, limit::retained_bytes);
+  boundary("<r attr='abc' b='&amp;'/>", &options::max_retained_bytes, 11,
+           limit::retained_bytes);
+  // Declaration p + urn:x, two expanded element names, attribute name and
+  // value.
+  boundary("<p:r xmlns:p='urn:x' p:k='v'/>", &options::max_retained_bytes, 25,
+           limit::retained_bytes);
+}
+
+TEST_CASE("expat_reader reports input limits before XML syntax errors",
+          "[expat_reader][security]") {
+  xb::expat_reader_options opts;
+  opts.max_input_bytes = 0;
+  CHECK_THROWS_AS(xb::expat_reader("!", opts), xb::parse_limit_error);
+  opts.max_input_bytes = 1;
+  try {
+    xb::expat_reader malformed("!", opts);
+    FAIL("accepted malformed XML");
+  } catch (const xb::parse_limit_error&) {
+    FAIL("reported a limit for malformed XML");
+  } catch (const xb::schema_input_error&) { SUCCEED(); }
+}
+
+TEST_CASE("expat_reader reports the first exhausted allowance across chunks",
+          "[expat_reader][security]") {
+  for (const auto chunk : {1u, 1024u}) {
+    CAPTURE(chunk);
+    xb::expat_reader_options opts;
+    opts.parse_chunk_size = chunk;
+    opts.max_text_bytes = 3;
+    opts.max_retained_bytes = 2;
+    // Only one byte remains after the start name. A single callback can
+    // cross both limits, but retained data always runs out first.
+    for (const auto xml :
+         {"<r>abcdef</r>", "<r a='abc'/>", "<r xmlns:p='urn:x'/>", "<long/>"}) {
+      CAPTURE(xml);
+      CHECK_THROWS_WITH(
+          xb::expat_reader(xml, opts),
+          Catch::Matchers::ContainsSubstring("max_retained_bytes"));
+    }
+    opts.max_events = 0;
+    CHECK_THROWS_WITH(xb::expat_reader("<r/>", opts),
+                      Catch::Matchers::ContainsSubstring("max_events"));
+  }
+}
