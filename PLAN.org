@@ -1,17 +1,17 @@
 #+TITLE: Plan
-#+TODO: TODO(t) IN-PROGRESS(i) HELD(h) | DONE(d) CANCELED(c)
+#+TODO: TODO(t) IN-PROGRESS(i) HELD(h) BLOCKED(b) | DONE(d) CANCELED(c)
 
-# Backlog only: no descriptive prose about project objectives. Depth-3
-# tree: depth 1 = epic, depth 2 = feature, depth 3 = task. Headings
-# carry a TODO keyword, a title, optional tags, and a :PROPERTIES:
-# drawer -- no body text (the "why" lives in the linked issue's
-# Description). A theme is an ordinary org tag. Every heading has a
-# :CUSTOM_ID: property (epic-/feature-/task-<slug>). The one node that
-# implements an issue's accepted fix carries a :CLOSES: link to that
-# issue -- when the node reaches DONE, the issue is marked RESOLVED. See
-# the org-plan-add and org-issue-plan skills.
+# Epics, features and tasks have stable CUSTOM_IDs. Describe each epic
+# and feature in up to five lines, including the completion criteria.
+# Only the item that completes a fix carries the reciprocal :CLOSES: link.
+# Cover the full scope of a parent before relying on automatic completion.
+#
+# An item that must wait for other items has a :BLOCKED-BY: property
+# with a link to each blocker. The item is BLOCKED while one or more
+# blockers are not DONE. When all its blockers are DONE, org-plan-sync
+# sets the item to TODO. See the org-plan-depend skill.
 
-* TODO XML signature verification                                    :SECURITY:WSS:
+* HELD XML signature verification                                    :SECURITY:WSS:
   :PROPERTIES:
   :CUSTOM_ID: epic-xml-signature-verification
   :RATIONALE: Defend against XML signature wrapping (XSW) at the cryptographic layer rather than only the structural layer.
@@ -24,9 +24,14 @@
   :ORDER+: That list ranks defenses by value-per-cost; it presumes a verifier already exists.  Build order is forced by the dependency graph: nothing verifies without an infoset and a canonicaliser.
   :ORDER+: Policy (=feature-certificate-algorithm-policy=) is still built *before* the verifier so that every partially-built path fails closed rather than open.
   :NON-GOAL: XML Encryption, WS-SecureConversation, DerivedKeyToken, SAML assertion processing.
+  :SNAPSHOT: Local stash 2a55a21 (base c739bfd, additional files d4408c9). Stash notes record earlier results. Recheck on main before marking work done. The stash also includes unrelated edits.
   :END:
+Verify XML signatures and bind verified SOAP content to the application.
+Resume from the local snapshot or reimplement missing pieces. Close only
+when the threat model checklist and integration tests pass on main and
+SECURITY.md documents the supported scope.
 
-** TODO Infoset-preserving document model                             :XML:Infoset:
+** HELD Infoset-preserving document model                             :XML:Infoset:
    :PROPERTIES:
    :CUSTOM_ID: feature-infoset-document
    :SEQUENCE: 1
@@ -34,8 +39,11 @@
    :WHY+: C14N is defined over the XML infoset.  It cannot be built on =any_element= or on the current [[file:src/include/xb/xml_reader.hpp::1][xml_reader]] interface.
    :CONSTRAINT: Do not widen the =xml_reader= pure-virtual interface — that breaks every implementor (=expat_reader=, =xinclude_reader=).  Add a separate, small interface instead (NST action version transparency).
    :END:
+Preserve document order, node identity and namespace context for
+signature verification. Check round trips, duplicate IDs and bounded
+traversal on deep inputs.
 
-*** DONE Infoset event source: comments, PIs, CDATA, namespace declarations
+*** HELD Infoset event source: comments, PIs, CDATA, namespace declarations
     :PROPERTIES:
     :CUSTOM_ID: task-infoset-reader
     :SCOPE: New =xb::xml::infoset_reader= over expat with =XML_SetCommentHandler=, =XML_SetProcessingInstructionHandler=, =XML_SetCdataSectionHandler=, and namespace declarations surfaced as first-class nodes rather than swallowed.
@@ -43,17 +51,19 @@
     :SCOPE+: =expat_reader= is left untouched; the two share the expat configuration helper, not the event model.
     :TEST: Round-trip: parse → serialise → parse yields an equal infoset for documents containing comments, PIs, CDATA, and redundant/shadowing namespace declarations.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Comments-on vs comments-off variants][C14N §comments variants]], [[file:PotentialXMLSignatureVulnerabilities.org::*Default namespace propagation][interop §default namespace propagation]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Immutable infoset tree: document order, parents, in-scope namespace context
+*** HELD Immutable infoset tree: document order, parents, in-scope namespace context
     :PROPERTIES:
     :CUSTOM_ID: task-infoset-document
     :SCOPE: =xb::xml::document= — nodes addressable by stable identity, ordered by document position, each element carrying its full in-scope namespace and =xml:*= attribute context and its source byte range.
     :SCOPE+: Byte ranges are for diagnostics and fuzzer minimisation only.  Verification never digests source bytes — always the canonical form (see [[file:PotentialXMLSignatureVulnerabilities.org::*Memory ownership across canonicalisation][impl §memory ownership]]).
     :TEST: Property: document order is a total order consistent with a depth-first walk; every node's in-scope namespace map equals the fold of declarations along its ancestor path.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE ID index with document-wide duplicate detection
+*** HELD ID index with document-wide duplicate detection
     :PROPERTIES:
     :CUSTOM_ID: task-infoset-id-index
     :POSITION: RULED 2026-08-23: ELEMENT-SCOPED registration.  A registry entry is a pair of (element namespace, attribute expanded name).  =xmldsig-core-schema.xsd= sets =elementFormDefault="qualified"= with no =attributeFormDefault=, so every =Id= in that schema is UNQUALIFIED; a qualified =ds:Id= entry matches nothing a conformant signer produces.  Unqualified =Id= indexes only on elements in the xmldsig namespace — never document-wide, which would widen the wrapping surface.
@@ -61,34 +71,40 @@
     :SCOPE+: Attribute-name matching is case-sensitive and namespace-aware.  =Id=, =id=, and =ID= are three different attributes; only registered ones index.
     :TEST: Negative vectors: duplicate =wsu:Id= in Header and Body; =Id= vs =id= vs =ID= on sibling elements; an ID inside a comment-shadowed region.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*XSW1 — Element duplication, ID re-use][XSW1]], [[file:PotentialXMLSignatureVulnerabilities.org::*=Id= vs =id= vs =ID= attribute][interop §Id casing]], [[file:PotentialXMLSignatureVulnerabilities.org::*Same-ID attack (post-verification)][strict-reference §same-ID]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Bounded traversal: no unbounded recursion over attacker-shaped trees
+*** HELD Bounded traversal: no unbounded recursion over attacker-shaped trees
     :PROPERTIES:
     :CUSTOM_ID: task-infoset-depth-bound
     :SCOPE: Build and canonicalisation walks are iterative or explicitly depth-capped; the cap is a configuration knob alongside the existing =expat_reader_options=.
     :TEST: A 10^6-deep element nest is rejected with a diagnostic, not a stack overflow.  Verified under the RelWithDebInfo (ASan) build.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Stack overflow in recursive descent][impl §stack overflow]].
+    :STASH-STATE: DONE
     :END:
 
-** TODO Algorithm and key policy                                            :Crypto:
+** HELD Algorithm and key policy                                            :Crypto:
    :PROPERTIES:
    :CUSTOM_ID: feature-certificate-algorithm-policy
    :SEQUENCE: 2
    :WHY: Cheapest, highest-value defense, and independent of every other feature.  Landing it first means each intermediate state of the epic refuses more than it accepts.
    :DESIGN: One closed registry maps algorithm URI → primitive.  There is no default branch and no string comparison scattered through the verifier (NST: single reason to change).
    :END:
+Share algorithm identifiers and enforce key and digest policies. Verify
+permitted algorithms, reject disallowed inputs and check OpenSSL
+ownership and comparisons in CI.
 
-*** DONE Closed algorithm-URI registry; unknown URI is a refusal, not a fallback
+*** HELD Closed algorithm-URI registry; unknown URI is a refusal, not a fallback
     :PROPERTIES:
     :CUSTOM_ID: task-algorithm-uri-registry
     :SCOPE: Whitelist: =rsa-sha256=, =rsa-pss-sha256=, =ecdsa-sha256/384/512=, =hmac-sha256=; C14N =exc-c14n= (with and without comments); transform =enveloped-signature=.
     :SCOPE+: Registry lookup returns an optional.  Absent ⇒ refuse before any parsing of key material.
     :TEST: Property: for every URI not in the registry, =verify= returns =refused= without touching OpenSSL.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=alg=none= equivalents][downgrade §alg=none]], [[file:PotentialXMLSignatureVulnerabilities.org::*Symmetric vs. asymmetric confusion][downgrade §symmetric confusion]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE RSA / ECDSA verification primitives; SHA-1 and MD5 refused by default
+*** HELD RSA / ECDSA verification primitives; SHA-1 and MD5 refused by default
     :PROPERTIES:
     :CUSTOM_ID: task-signature-algorithms
     :SCOPE: =EVP_DigestVerify= only — never a manual hash-then-compare, never =RSA_verify= with caller-assembled padding.
@@ -97,31 +113,35 @@
     :POSITION+: RULED 2026-08-23: low-S enforcement for ECDSA is OFF by default behind =require_low_s_ecdsa=.  No XML Signature specification requires it (not xmldsig-core 1.1 §6.4.3, not RFC 6931 §2.3.6) and enabling it refuses roughly half of all conforming signatures from xmlsec1, OpenSSL and Java SunEC.  The replay property it protected moves to the cache key: canonicalise =s= to the low form for key purposes only.
     :TEST: A SHA-1-signed vector fails by default and passes with the flag set; an MD5 vector fails in both configurations.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Legacy hash algorithms][downgrade §legacy hashes]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Refuse truncated HMAC output (CVE-2009-0217)
+*** HELD Refuse truncated HMAC output (CVE-2009-0217)
     :PROPERTIES:
     :CUSTOM_ID: task-hmac-truncation-refusal
     :SCOPE: =HMACOutputLength= shorter than the full digest is refused outright rather than clamped to a minimum.
     :TEST: Vector with =HMACOutputLength=1= (the original CVE) is refused.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Signature value length attacks][downgrade §signature length]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Key-strength floor and ceiling
+*** HELD Key-strength floor and ceiling
     :PROPERTIES:
     :CUSTOM_ID: task-key-strength-floor
     :SCOPE: RSA modulus ≥ 2048 bits and ≤ a configured ceiling; EC restricted to P-256 / P-384 / P-521.  The ceiling is a denial-of-service bound, not a cryptographic one.
     :TEST: 1024-bit RSA refused; 32768-bit RSA refused before any modular exponentiation.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*RSA key size / curve][downgrade §key size]], [[file:PotentialXMLSignatureVulnerabilities.org::*Large RSA modulus][DoS §large modulus]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Constant-time comparison and RAII for every OpenSSL handle
+*** HELD Constant-time comparison and RAII for every OpenSSL handle
     :PROPERTIES:
     :CUSTOM_ID: task-openssl-hygiene
     :SCOPE: =CRYPTO_memcmp= for any byte comparison on a security-relevant value.  Every =EVP_*=, =X509*=, =BIO*= handle owned by a =unique_ptr= with a deleter; no raw =*_free= on an error path.
     :SCOPE+: No C++ exception may cross an OpenSSL C callback frame — callbacks are =noexcept= and report through their return value.
     :TEST: ASan/LSan-clean under RelWithDebInfo across the full negative-vector corpus (every early-refusal path frees).
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Timing side channels][crypto §timing]], [[file:PotentialXMLSignatureVulnerabilities.org::*RAII for OpenSSL handles][impl §RAII]], [[file:PotentialXMLSignatureVulnerabilities.org::*Exception-safety in OpenSSL callbacks][impl §callback exception safety]].
+    :STASH-STATE: DONE
     :END:
 
 *** TODO Enforce constant-time authentication digest comparison in CI
@@ -135,7 +155,7 @@ either definition is missing or the expected call does not supply the
 result. Cover embedded nulls in unit tests and document the equal-length
 guarantee and scope of the checks in =SECURITY.md=.
 
-*** TODO Unify hash identifiers and SHA-1 policy
+*** HELD Unify hash identifiers and SHA-1 policy
     :PROPERTIES:
     :CUSTOM_ID: task-unify-hash-identifiers-and-sha-1-policy
     :CLOSES: [[file:ISSUES.org::#issue-5][5 Duplicate XML signature hash enums]]
@@ -145,10 +165,11 @@ digests. Remove redundant conversions and apply one shared SHA-1 policy.
 Verify in both paths that SHA-1 is disabled by default and a deployment
 prohibition takes precedence over a protocol's legacy opt-in.
 
-*** TODO Remove vacuous checks and verify digest URI coverage
+*** BLOCKED Remove vacuous checks and verify digest URI coverage
     :PROPERTIES:
     :CUSTOM_ID: task-remove-vacuous-checks-and-verify-digest-uri-coverage
     :CLOSES: [[file:ISSUES.org::#issue-8][8 Three tests that cannot fail]]
+    :BLOCKED-BY: [[file:PLAN.org::#task-algorithm-uri-registry][Closed algorithm-URI registry; unknown URI is a refusal, not a fallback]]
     :END:
 In the tree containing the digest registry, remove any remaining
 self-comparisons and tautological hash and transport checks. Enumerate
@@ -156,49 +177,56 @@ the supported digest identifiers independently of the URI table and
 check each against its expected URI. A missing, duplicate or incorrect
 mapping must fail the test.
 
-** TODO Canonical XML                                                      :XML:C14N:
+** BLOCKED Canonical XML                                                      :XML:C14N:
    :PROPERTIES:
    :CUSTOM_ID: feature-canonicalisation
    :SEQUENCE: 3
    :WHY: The single largest and most error-prone component.  Isolated behind its own interface so the verifier depends on "produce canonical bytes for this node-set", not on a serialisation strategy.
-   :BLOCKER: [[file:PLAN.org::#feature-infoset-document][Infoset-preserving document model]].
+   :BLOCKED-BY: [[file:PLAN.org::#feature-infoset-document][Infoset-preserving document model]]
    :END:
+Produce canonical bytes for supported inclusive and exclusive modes.
+Check comments, prefix lists, byte limits and interoperability with
+independent implementations.
 
-*** DONE Exclusive C14N (=xml-exc-c14n=), with and without comments
+*** HELD Exclusive C14N (=xml-exc-c14n=), with and without comments
     :PROPERTIES:
     :CUSTOM_ID: task-exclusive-c14n
     :SCOPE: Namespace *visibility* rules — a prefix is emitted only where visibly utilised — plus the exclusive-specific rule that =xml:*= attributes are *not* inherited from outside the node-set.
     :SCOPE+: Comments-on and comments-off are distinct algorithm URIs and must not share a code path that treats comments as a runtime flag mismatched against the URI.
     :TEST: Property: canonical output is invariant under renaming of any prefix not visibly utilised, and under reordering of namespace declarations in the source.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Namespace inheritance (Exclusive C14N)][C14N §namespace inheritance]] (=:LANDMINE:=), [[file:PotentialXMLSignatureVulnerabilities.org::*=xml:lang=, =xml:base=, =xml:id= inheritance][C14N §xml:* inheritance]].
+    :STASH-STATE: DONE
     :END:
 
-*** IN-PROGRESS Inclusive C14N 1.0 and 1.1
+*** HELD Inclusive C14N 1.0 and 1.1
     :PROPERTIES:
     :CUSTOM_ID: task-inclusive-c14n
     :SCOPE: Implemented for *interoperability and differential testing*, not enabled in the default algorithm whitelist.  1.1 differs from 1.0 in =xml:base= handling — they are two algorithms, not one with a version flag.
     :TEST: W3C interop vectors for both versions; a vector where 1.0 and 1.1 legitimately disagree is asserted to disagree.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Choice of canonicalisation algorithm][C14N §algorithm choice]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS =InclusiveNamespaces/PrefixList= handling
+*** HELD =InclusiveNamespaces/PrefixList= handling
     :PROPERTIES:
     :CUSTOM_ID: task-inclusive-namespaces-prefixlist
     :SCOPE: Prefixes named in the list are treated as inclusive within an exclusive canonicalisation.  =#default= is a distinct token, not a prefix named "default".
     :TEST: Negative vector: an attacker-supplied =PrefixList= that pulls an unsigned ancestor declaration into the digested form.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=InclusiveNamespaces/PrefixList=][C14N §PrefixList]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS Serialisation exactness: escaping, attribute order, line endings, no Unicode normalisation
+*** HELD Serialisation exactness: escaping, attribute order, line endings, no Unicode normalisation
     :PROPERTIES:
     :CUSTOM_ID: task-c14n-serialisation-exactness
     :SCOPE: Distinct escape sets for text (=&=, =<=, =>=, CR) and attribute values (=&=, =<=, ="=, TAB, LF, CR).  Attributes sorted by (namespace URI, local name) with namespace declarations first, compared as byte sequences — never via a locale-sensitive collation.
     :SCOPE+: Line endings normalised per the XML specification.  Unicode normalisation is *not* applied; a normalising canonicaliser is itself an attack surface.
     :TEST: Property: canonical bytes are invariant to source attribute order and to the choice between a numeric character reference and its literal character, wherever the XML specification says they are the same character.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Attribute ordering][C14N §attribute ordering]], [[file:PotentialXMLSignatureVulnerabilities.org::*Character entities and numeric character references][C14N §entities]], [[file:PotentialXMLSignatureVulnerabilities.org::*Unicode normalisation][C14N §Unicode]], [[file:PotentialXMLSignatureVulnerabilities.org::*Locale-dependent comparisons][impl §locale]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS Arithmetic safety in canonical-length computation
+*** HELD Arithmetic safety in canonical-length computation
     :PROPERTIES:
     :CUSTOM_ID: task-c14n-arithmetic-safety
     :CVE: CVE-2013-2156 — heap-based buffer overflow in the Exclusive Canonicalization implementation (=xsec/canon/XSECC14n20010315.cpp=) of Apache Santuario XML Security for C++.  Verified against the NVD 2.0 API on 2026-08-24.  A C++ exclusive canonicaliser overflowing its own buffer is exactly this task's failure mode.
@@ -207,24 +235,27 @@ mapping must fail the test.
     :SCOPE: Every size accumulation is checked or performed in a width that cannot wrap; a computed output length is a bound to validate, never a trusted allocation size.
     :TEST: UBSan-clean under a corpus of large and deeply-nested inputs; an input engineered to overflow a 32-bit accumulator is rejected.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Integer overflow in canonical-length computation][impl §integer overflow]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS C14N algebraic laws as property tests
+*** HELD C14N algebraic laws as property tests
     :PROPERTIES:
     :CUSTOM_ID: task-c14n-algebra-tests
     :SCOPE: Laws: idempotence (=c14n(parse(c14n(d))) = c14n(d)=); subtree composition (canonicalising a subtree in isolation equals canonicalising it as a node-set of the whole, for exclusive C14N); prefix-renaming invariance; declaration-order invariance.
     :SCOPE+: Generator produces documents with shadowed prefixes, unused declarations, mixed content, comments, PIs, and =xml:*= attributes at varying depths.
     :TEST: These laws are the primary correctness evidence.  Example-based W3C vectors cover edge cases the generator will not reach.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS W3C xmldsig C14N interoperability corpus
+*** HELD W3C xmldsig C14N interoperability corpus
     :PROPERTIES:
     :CUSTOM_ID: task-c14n-w3c-interop
     :SCOPE: The published W3C C14N and exc-C14N test cases, checked in with provenance, run as data-driven Catch2 cases.
     :TEST: Every vector matches byte-for-byte.  A skipped vector is a build failure, not a silent pass.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS Differential fuzzing of C14N against an external canonicaliser
+*** HELD Differential fuzzing of C14N against an external canonicaliser
     :PROPERTIES:
     :CUSTOM_ID: task-c14n-differential-fuzz
     :SCOPE: =xb_c14n_fuzz= harness under =fuzzer,address,undefined=, comparing canonical bytes with =xmllint --c14n / --c14n11 / --exc-c14n= for the same input and algorithm URI.
@@ -232,100 +263,116 @@ mapping must fail the test.
     :SCOPE+: Distinct from, and a prerequisite for, [[file:PLAN.org::#task-differential-fuzz-xmlsec1][whole-verifier differential fuzzing]] — a divergence found here is a C14N bug, not a verifier bug.
     :TEST: Follows the existing =test/fuzz/= harness pattern; =xmlsec1= discovered optionally so the build does not hard-depend on it.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Fuzz coverage][test-corpus §fuzz coverage]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-** TODO xmldsig-core verification                                              :XML:
+** BLOCKED xmldsig-core verification                                              :XML:
    :PROPERTIES:
    :CUSTOM_ID: feature-xmldsig-core
    :SEQUENCE: 5
-   :BLOCKER: [[file:PLAN.org::#feature-canonicalisation][Canonical XML]] and [[file:PLAN.org::#feature-certificate-algorithm-policy][Algorithm and key policy]].
+   :BLOCKED-BY: [[file:PLAN.org::#feature-canonicalisation][Canonical XML]] [[file:PLAN.org::#feature-certificate-algorithm-policy][Algorithm and key policy]]
    :END:
+Verify SignedInfo and reference digests and expose the covered nodes.
+Test strict resolution, signature isolation and rejection of wrapping
+cases.
 
-*** DONE =SignedInfo= digest and =SignatureValue= verification
+*** HELD =SignedInfo= digest and =SignatureValue= verification
     :PROPERTIES:
     :CUSTOM_ID: task-signedinfo-verification
-    :EVIDENCE: Pinned: deferring the SignedInfo verdict past phase D fails the ordering cases; relaxing the DigestValue length equality fails "digest length law: exactly one length is admitted".
+    :STASH-EVIDENCE: Pinned: deferring the SignedInfo verdict past phase D fails the ordering cases; relaxing the DigestValue length equality fails "digest length law: exactly one length is admitted".
     :SCOPE: Canonicalise =SignedInfo= under its declared =CanonicalizationMethod=, verify =SignatureValue= over it, then verify each =Reference= digest.  Reference digests are checked *after* the =SignedInfo= signature, so unauthenticated =Reference= content never drives work.
     :SCOPE+: Base64 decoding of =SignatureValue= is strict: no trailing whitespace tolerance beyond what the XML specification's =xs:base64Binary= whitespace facet permits, and no lenient-alphabet fallback.
     :TEST: Positive =xmlsec1=-generated vectors; negative vectors with a single flipped bit in =SignatureValue=, in a =DigestValue=, and in signed content.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Trailing whitespace in base64 =SignatureValue=][interop §base64 whitespace]], [[file:PotentialXMLSignatureVulnerabilities.org::*Signature malleability][crypto §malleability]].
+    :STASH-STATE: DONE
     :END:
 
-*** IN-PROGRESS Strict reference resolution: one Reference resolves to exactly one node
+*** HELD Strict reference resolution: one Reference resolves to exactly one node
     :PROPERTIES:
     :CUSTOM_ID: task-strict-reference-resolution
     :SCOPE: Resolution consults the pre-built ID index.  A reference resolving to zero or more than one node is a refusal.  Resolution happens once; the resulting node identity is what the application later consumes.
     :TEST: XSW1 and XSW2 vectors resolve to a refusal rather than to the attacker's element.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*XSW general defenses][XSW §general defenses]], CVE-2014-7810.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** DONE Verified node-set API: the application reads only what was verified
+*** HELD Verified node-set API: the application reads only what was verified
     :PROPERTIES:
     :CUSTOM_ID: task-verified-node-set-api
-    :EVIDENCE: Pinned: dropping the covers() check fails "coverage: a requirement the signature did not meet yields nothing".
+    :STASH-EVIDENCE: Pinned: dropping the covers() check fails "coverage: a requirement the signature did not meet yields nothing".
     :SCOPE: =verify()= returns a =verified_view= holding the exact node identities that were digested.  There is no accessor that re-queries the document by ID after verification — that re-query *is* the XSW vulnerability.
     :SCOPE+: This is the structural centre of the epic.  Every other XSW defense is a backstop for it.
     :TEST: Property: for every XSW vector in the corpus, the element the application reads through =verified_view= is either the signed element or nothing at all.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Same-ID attack (post-verification)][strict-reference §same-ID]] (=:LANDMINE:=).
+    :STASH-STATE: DONE
     :END:
 
-*** IN-PROGRESS Trust isolation between independent signatures
+*** HELD Trust isolation between independent signatures
     :PROPERTIES:
     :CUSTOM_ID: task-trust-bleeding-isolation
     :SCOPE: Each =Signature= yields its own =verified_view= bound to its own key.  Verified sets are never unioned; "some signature covered this element" is not a question the API can answer.
     :TEST: A message with two signatures under different keys cannot yield a view attributing signer A's key to signer B's element.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Trust-bleeding][strict-reference §trust-bleeding]], [[file:PotentialXMLSignatureVulnerabilities.org::*Multiple signatures over the same content][WSS §multiple signatures]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS =ds:Object= and =ds:Manifest= refused by default
+*** HELD =ds:Object= and =ds:Manifest= refused by default
     :PROPERTIES:
     :CUSTOM_ID: task-object-manifest-refusal
     :SCOPE: Neither appears in this plan.  A =Manifest='s references are validated at application discretion, which is not a property a verified view can express.
     :POSITION: Recommended: refuse both by default — =Object= behind a named opt-in, =Manifest= with no opt-in.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS XSW attack corpus (XSW1–XSW8)
+*** HELD XSW attack corpus (XSW1–XSW8)
     :PROPERTIES:
     :CUSTOM_ID: task-xsw-attack-corpus
     :SCOPE: The Somorovsky/McIntosh wrapping variants — element duplication, relocation, same-rank wrapper, SOAP Header/Body variants, and the schema-aware variants — as checked-in negative vectors.
     :TEST: Every vector refuses.  A vector that starts passing is a regression gate, not a warning.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*XML Signature Wrapping (XSW)][XSW]] (=:LANDMINE:=).
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-** TODO Reference URIs and transforms                                          :XML:
+** HELD Reference URIs and transforms                                          :XML:
    :PROPERTIES:
    :CUSTOM_ID: feature-reference-transforms
    :SEQUENCE: 4
    :ORDER: Moved ahead of =feature-xmldsig-core=: core validation phase A cannot be written without the Reference-URI classifier, and phase D cannot be written without the transform pipeline.
    :DESIGN: The transform pipeline is the most general — therefore most dangerous — part of xmldsig.  Model it as a whitelist of typed stages, not as an interpreter.
    :END:
+Admit only supported references and bounded transform chains. Test each
+allowed input and reject prohibited schemes, incompatible types and
+unsafe content.
 
-*** DONE Transform whitelist; XPath and XSLT refused by default
+*** HELD Transform whitelist; XPath and XSLT refused by default
     :PROPERTIES:
     :CUSTOM_ID: task-transform-whitelist
-    :EVIDENCE: Both halves pinned by mutation: narrowing (policy stops refusing) and the closed registry (unknown URI falls back to exclusive C14N) each fail named tests.
+    :STASH-EVIDENCE: Both halves pinned by mutation: narrowing (policy stops refusing) and the closed registry (unknown URI falls back to exclusive C14N) each fail named tests.
     :SCOPE: Permitted by default: =enveloped-signature=, =exc-c14n=, =base64=.  XPath, XPath Filter 2.0, and XSLT are refused; enabling them is a per-handler opt-in, never a global default.
     :TEST: Vectors exercising an XSLT transform and an XPath transform both refuse without evaluating the expression.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Transform pipeline abuse][reference §transform abuse]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Reference URI restriction: empty, =#id=, =cid:= only
+*** HELD Reference URI restriction: empty, =#id=, =cid:= only
     :PROPERTIES:
     :CUSTOM_ID: task-reference-uri-restriction
-    :EVIDENCE: Pinned: accepting a non-cid scheme as a content id fails "a remote reference URI is refused".
+    :STASH-EVIDENCE: Pinned: accepting a non-cid scheme as a content id fails "a remote reference URI is refused".
     :SCOPE: Remote URIs (=http:=, =file:=, =ftp:=) are refused before resolution, so the verifier is never a request-forgery primitive.  Reuses the WS-Addressing endpoint-allowlist posture already established in Phase 3.
     :SCOPE+: The empty URI (whole document) and =#id= (single element) are distinct resolution modes with distinct node-set semantics.
     :TEST: A =Reference URI="http://attacker/"= refuses without a network call; asserted with the network stubbed.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*External Reference URIs][reference §external URIs]], [[file:PotentialXMLSignatureVulnerabilities.org::*Empty / fragment-empty Reference][reference §empty reference]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Transform input/output type checking and pipeline bound
+*** HELD Transform input/output type checking and pipeline bound
     :PROPERTIES:
     :CUSTOM_ID: task-transform-type-checking
-    :EVIDENCE: Pinned with the chain-admission mutation.
+    :STASH-EVIDENCE: Pinned with the chain-admission mutation.
     :SCOPE: Each stage declares octet-stream or node-set on both sides; a mismatched adjacency is a refusal, not an implicit coercion.  Pipeline length and total work are bounded.
     :TEST: A node-set stage fed an octet stream refuses; a 10^4-stage pipeline refuses without executing it.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Transform input/output type confusion][reference §type confusion]], [[file:PotentialXMLSignatureVulnerabilities.org::*Recursive transform pipelines][DoS §recursive pipelines]].
+    :STASH-STATE: DONE
     :END:
 
 *** TODO =cid:= references bound to MTOM/XOP parts
@@ -337,206 +384,233 @@ mapping must fail the test.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=cid:= references and MTOM/XOP][reference §cid and MTOM]].
     :END:
 
-*** IN-PROGRESS Entity expansion and DOCTYPE refused inside signed content
+*** HELD Entity expansion and DOCTYPE refused inside signed content
     :PROPERTIES:
     :CUSTOM_ID: task-signed-content-entity-refusal
     :SCOPE: A document carrying a signature is parsed with entity expansion off entirely, not merely amplification-bounded.  Signed content whose canonical form depends on an entity declaration is unverifiable by construction.
     :TEST: A billion-laughs payload inside a signed Body refuses at parse time.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=DOCTYPE= and entity expansion in canonicalised content][C14N §DOCTYPE]], [[file:PotentialXMLSignatureVulnerabilities.org::*Billion-laughs / quadratic blowup inside signed content][DoS §billion laughs]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-** TODO Key material and PKIX trust                                     :Crypto:PKIX:
+** HELD Key material and PKIX trust                                     :Crypto:PKIX:
    :PROPERTIES:
    :CUSTOM_ID: feature-key-material-trust
    :SEQUENCE: 6
    :DESIGN: =KeyInfo= is a *hint*, never an authority.  The verifying key is selected by the application's trust store; =KeyInfo= at most narrows the choice within it.
    :END:
+Validate signing credentials against the supplied trust policy. Exercise
+chain, usage, revocation, identity and indirection checks with trusted
+and untrusted fixtures.
 
-*** IN-PROGRESS =KeyInfo= parsing as an untrusted hint
+*** HELD =KeyInfo= parsing as an untrusted hint
     :PROPERTIES:
     :CUSTOM_ID: task-keyinfo-parsing
     :SCOPE: =X509Data= (=X509Certificate=, =X509IssuerSerial=, =X509SKI=, =X509SubjectName=) and =KeyValue=.  Parsing yields candidate identifiers; it never yields a key that is used directly.
     :TEST: A self-signed certificate embedded in =KeyInfo= that verifies its own signature is still refused when no anchor matches.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Trusting =KeyInfo= without anchoring][KeyInfo §trusting KeyInfo]] (=:LANDMINE:=).
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS Externally-supplied trust anchors
+*** HELD Externally-supplied trust anchors
     :PROPERTIES:
     :CUSTOM_ID: task-external-trust-anchor
     :SCOPE: A =trust_store= interface the application supplies.  There is no default that falls back to the system store, and no "unverified but cryptographically consistent" success value.
     :POSITION: RULED 2026-08-23: no fallback.  Pinning deployments register the peer certificate as an anchor explicitly.
     :TEST: Verification with an empty trust store fails for every positive vector.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** DONE X.509 chain validation via =X509_verify_cert=
+*** HELD X.509 chain validation via =X509_verify_cert=
     :PROPERTIES:
     :CUSTOM_ID: task-x509-chain-validation
-    :EVIDENCE: Pinned: ignoring the X509_verify_cert result is the broadest single kill in the suite.
+    :STASH-EVIDENCE: Pinned: ignoring the X509_verify_cert result is the broadest single kill in the suite.
     :SCOPE: Delegate the chain walk to OpenSSL with basic constraints, name constraints, key usage (=digitalSignature=), extended key usage, and validity window enforced.  Do not hand-roll path building.
     :SCOPE+: Validity-window arithmetic uses integer time via the existing =xb::date_time= machinery — no floating point.
     :TEST: Expired certificate, CA-flag-missing intermediate, wrong-key-usage leaf, and name-constraint violation each refuse with a distinct internal reason code.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Cert chain not validated][KeyInfo §chain not validated]], [[file:PotentialXMLSignatureVulnerabilities.org::*Cert validity period][KeyInfo §validity period]], [[file:PotentialXMLSignatureVulnerabilities.org::*Wrong key-usage extension][KeyInfo §key usage]], [[file:PotentialXMLSignatureVulnerabilities.org::*Floating-point in cert-validity arithmetic][impl §floating point]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Key usage and extended key usage as a rule of their own
+*** HELD Key usage and extended key usage as a rule of their own
     :PROPERTIES:
     :CUSTOM_ID: task-key-usage-policy
-    :EVIDENCE: Pinned: accepting an absent keyUsage extension fails "chain: the signing-certificate profile is applied to the leaf".
+    :STASH-EVIDENCE: Pinned: accepting an absent keyUsage extension fails "chain: the signing-certificate profile is applied to the leaf".
     :SCOPE: Split out of [[file:PLAN.org::#task-x509-chain-validation][X.509 chain validation]] because the policy here is deliberately STRICTER than RFC 5280, and folding it into a delegation task hides that choice.
     :SCOPE+: =X509_get_key_usage= returns =0xFFFFFFFF= when the extension is absent, so "usable for anything" is what absence looks like *by accident*.  A security property must not coincide with a library trap.
     :POSITION: Recommended: refuse a leaf carrying no =keyUsage= extension, with no opt-out in the first release.  Add a named opt-in only if a real deployment produces such a certificate.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Revocation checking (CRL / OCSP) as a supplied policy
+*** HELD Revocation checking (CRL / OCSP) as a supplied policy
     :PROPERTIES:
     :CUSTOM_ID: task-revocation-checking
-    :EVIDENCE: Pinned: discarding the revocation verdict fails "crl source: a revoked leaf refuses through the validator".
+    :STASH-EVIDENCE: Pinned: discarding the revocation verdict fails "crl source: a revoked leaf refuses through the validator".
     :SCOPE: A revocation-source interface the application supplies; xb performs no network fetch of its own.  Policy choice — fail-open versus fail-closed on an unavailable source — is the application's, stated explicitly at construction with no default.
     :TEST: A revoked certificate refuses under fail-closed; the unavailable-source case is asserted under both policies.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Cert revocation][KeyInfo §revocation]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Certificate subject bound to the expected principal
+*** HELD Certificate subject bound to the expected principal
     :PROPERTIES:
     :CUSTOM_ID: task-subject-principal-binding
-    :EVIDENCE: Pinned: ignoring the predicate answer fails "identity: a fingerprint predicate names one certificate exactly".
+    :STASH-EVIDENCE: Pinned: ignoring the predicate answer fails "identity: a fingerprint predicate names one certificate exactly".
     :SCOPE: A chain that validates to an anchor still proves nothing about *who* signed.  The application supplies a predicate over the verified leaf; verification without one is a compile-time-visible choice, not a silent default.
     :TEST: A certificate valid under the anchor but naming a different principal refuses.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Cert subject not bound to context][KeyInfo §subject binding]].
+    :STASH-STATE: DONE
     :END:
 
-*** IN-PROGRESS Trust-failure corpus: perfect crypto, perfect structure, no chain
+*** HELD Trust-failure corpus: perfect crypto, perfect structure, no chain
     :PROPERTIES:
     :CUSTOM_ID: task-trust-failure-corpus
     :SCOPE: There is no end-to-end vector in which the cryptography is correct, the structure is correct, and the certificate does not chain — the single most-cited XML Signature failure in the literature.
     :SCOPE+: Must also resolve three corpus defects the design pass found: a self-contradictory "self-signed leaf plus anchor" certificate pairing; a =BinarySecurityToken= payload that decodes to a placeholder string, which makes every XSW vector refuse for the wrong reason before any structural check runs; and trust configuration hidden in code rather than expressed as corpus data.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** IN-PROGRESS Bounded =RetrievalMethod= and =SecurityTokenReference= indirection
+*** HELD Bounded =RetrievalMethod= and =SecurityTokenReference= indirection
     :PROPERTIES:
     :CUSTOM_ID: task-key-indirection-bound
     :SCOPE: Indirection depth capped at one hop by default; cycles detected rather than depth-limited alone.  Local, same-document targets only — a =RetrievalMethod= naming a remote URI is refused by the same rule as a remote =Reference=.
     :TEST: A =SecurityTokenReference= cycle refuses without unbounded recursion; a remote =RetrievalMethod= refuses without a network call.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=RetrievalMethod= indirection][KeyInfo §RetrievalMethod]], [[file:PotentialXMLSignatureVulnerabilities.org::*=SecurityTokenReference= chains (WS-Security specific)][KeyInfo §STR chains]].
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-** TODO WS-Security binding and message freshness                              :WSS:
+** HELD WS-Security binding and message freshness                              :WSS:
    :PROPERTIES:
    :CUSTOM_ID: feature-wss-signature-binding
    :SEQUENCE: 7
    :WHY: xmldsig proves authenticity and integrity only.  Freshness and position-binding are the WSS layer's job, and are where the deployed CVEs actually landed.
    :END:
+Deliver only verified SOAP content for the intended role. Exercise
+position, timestamp coverage, replay handling, token selection and
+projection in integration tests.
 
-*** DONE Position binding for =Body=, =Timestamp=, and =BinarySecurityToken=
+*** HELD Position binding for =Body=, =Timestamp=, and =BinarySecurityToken=
     :PROPERTIES:
     :CUSTOM_ID: task-position-binding
-    :EVIDENCE: Pinned: discarding position_refusal fails the seven "XSWn refuses although the application requires no coverage" cases.
+    :STASH-EVIDENCE: Pinned: discarding position_refusal fails the seven "XSWn refuses although the application requires no coverage" cases.
     :SCOPE: Beyond "an element with this ID was signed", assert the verified node *is* the =soap:Body= child of the =soap:Envelope=, the =wsu:Timestamp= inside the processed =wsse:Security= header, and so on.  Position is asserted against the verified node's ancestor path, not re-queried.
     :TEST: XSW4–XSW6 Header/Body wrapping variants refuse.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*XSW4-6 — SOAP Header / Body wrapping variants][XSW4–6]], [[file:PotentialXMLSignatureVulnerabilities.org::*XSW7-8 — Schema-aware variants (Somorovsky)][XSW7–8]].
+    :STASH-STATE: DONE
     :END:
 
-*** DONE At most one =wsse:Security= header per role
-    CLOSED: [2026-08-24]
+*** HELD At most one =wsse:Security= header per role
     :PROPERTIES:
+    :STASH-CLOSED: [2026-08-24]
     :CUSTOM_ID: task-single-security-header
     :SCOPE: Duplicate =Security= headers targeting the same role are a refusal.  Integrates with the role filtering already in [[file:src/include/xb/soap_header.hpp::1][header_pipeline]] from Phase 3, Step 3.2.
     :TEST: Two =Security= headers for the same role refuse; two for genuinely different roles process independently.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Multiple =Security= headers][WSS §multiple Security headers]].
-    :SHIPPED: [[file:src/include/xb/wss_security_header.hpp::1][=xb::wss::sig::select_security_header=]] ([[file:src/lib/wss_security_header.cpp::1][wss_security_header.cpp]]).  R1 reads the role by EXPANDED name, one attribute per SOAP version; R2 refuses any duplicated role key, including one this node never processes; R3 refuses two headers that both address this node although their keys differ; R6 makes cross-version confusion fail closed.  Tests: [[file:test/unit/wss_security_header_test.cpp::1][wss_security_header_test.cpp]], 18 cases.
-    :INTEGRATION: [[file:src/include/xb/soap_header.hpp::1][=header_targets_us=]] was extracted as the free function =xb::soap::header_targets_role= and the pipeline now calls it, so the WSS layer asks the SOAP layer's predicate rather than keeping a second copy of a security rule.  A characterisation case pins the five-row table.
-    :ALSO: [[file:src/include/xb/dsig/signed_message.hpp::1][=unverified_key_region_view::soap_envelope_namespace=]] was added: R1 must know which of ={soap11}actor= and ={soap12}role= is the role attribute, and must know it INSIDE the pre-verification window, because reading it from the document element shuts the window the key comes through.  It reports the anchoring the region already performed and reaches nothing new.
-    :EVIDENCE: Mutations M1-M4 (drop R2; take the first targeted header; read an unqualified =role=; read both versions' attributes) each fail a named case.
+    :STASH-IMPLEMENTATION: The =xb::wss::sig::select_security_header= function in =d4408c9:src/include/xb/wss_security_header.hpp= (=d4408c9:src/lib/wss_security_header.cpp=).  R1 reads the role by EXPANDED name, one attribute per SOAP version; R2 refuses any duplicated role key, including one this node never processes; R3 refuses two headers that both address this node although their keys differ; R6 makes cross-version confusion fail closed.  Tests: =d4408c9:test/unit/wss_security_header_test.cpp=, 18 cases.
+    :STASH-INTEGRATION: =header_targets_us= in =2a55a21:src/include/xb/soap_header.hpp= was extracted as the free function =xb::soap::header_targets_role= and the pipeline now calls it, so the WSS layer asks the SOAP layer's predicate rather than keeping a second copy of a security rule.  A characterisation case pins the five-row table.
+    :STASH-DETAIL: The =unverified_key_region_view::soap_envelope_namespace= accessor in =d4408c9:src/include/xb/dsig/signed_message.hpp= was added: R1 must know which of ={soap11}actor= and ={soap12}role= is the role attribute, and must know it INSIDE the pre-verification window, because reading it from the document element shuts the window the key comes through.  It reports the anchoring the region already performed and reaches nothing new.
+    :STASH-EVIDENCE: Mutations M1-M4 (drop R2; take the first targeted header; read an unqualified =role=; read both versions' attributes) each fail a named case.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Two defects in the shipped =Created=/=Expires= parser
-    CLOSED: [2026-08-24]
+*** HELD Two defects in the shipped =Created=/=Expires= parser
     :PROPERTIES:
+    :STASH-CLOSED: [2026-08-24]
     :CUSTOM_ID: task-timestamp-parser-defects
-    :SCOPE: [[file:src/lib/wss_validate.cpp::85][wss_validate.cpp:85]] read =if (*h > 24 || *mi > 59 || *sec > 60)=.
-    :SCOPE+: Hour 24 was accepted with any minute and second, so =2026-01-01T24:59:59Z= parsed as =2026-01-02T00:59:59Z= — a freshness-window shift of nearly a day, not a lenient parse.  Second 60 was accepted, which WS-Security 1.1 §10 prohibits.
-    :LANDED: Hour 24 is now admitted only as the exact end-of-day form =24:00:00= with no fractional part; second 60 is refused.  Red observed first: the hour case returned =future= rather than =malformed=, the parser confirming the roll-over.  16/16 assertions; a case pinning that =24:00:00= still parses keeps the refusal from becoming a ban on the digit.
+    :SCOPE: [[file:src/lib/wss_validate.cpp::85][wss_validate.cpp:85]] reads =if (*h > 24 || *mi > 59 || *sec > 60)=.
+    :SCOPE+: Hour 24 is accepted with any minute and second, so =2026-01-01T24:59:59Z= parsed as =2026-01-02T00:59:59Z= — a freshness-window shift of nearly a day, not a lenient parse.  Second 60 is accepted, which WS-Security 1.1 §10 prohibits.
+    :STASH-IMPLEMENTATION: Hour 24 is now admitted only as the exact end-of-day form =24:00:00= with no fractional part; second 60 is refused.  Red observed first: the hour case returned =future= rather than =malformed=, the parser confirming the roll-over.  16/16 assertions; a case pinning that =24:00:00= still parses keeps the refusal from becoming a ban on the digit.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE =Timestamp= validated before any cryptographic work
-    CLOSED: [2026-08-24]
+*** HELD =Timestamp= validated before any cryptographic work
     :PROPERTIES:
+    :STASH-CLOSED: [2026-08-24]
     :CUSTOM_ID: task-timestamp-precondition
     :SCOPE: Reuse [[file:src/include/xb/wss_validate.hpp::1][validate_timestamp]].  The =Timestamp= must additionally be *covered by the signature* — an unsigned timestamp bounds nothing.
     :TEST: A message whose =Timestamp= is present, in-window, but not referenced by any verified =Reference= refuses.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Message replay][replay §message replay]].
-    :SHIPPED: Two phases with a node identity carried between them ([[file:src/include/xb/wss_message_timestamp.hpp::1][wss_message_timestamp.hpp]], [[file:src/lib/wss_message_timestamp.cpp::1][wss_message_timestamp.cpp]]).  Phase A costs one walk, two date parses and no public-key operation; phase B asks the verified node set about the node phase A judged.  =timestamp_evidence= has no public constructor, so phase B cannot be handed a node phase A never saw.
-    :SHIPPED+: Three defects fixed in the shipped =validate_timestamp= ([[file:src/lib/wss_validate.cpp::128][wss_validate.cpp]]): an ancient =Created= carrying a distant =Expires= was accepted because the =Created= bound ran only on the no-=Expires= branch; the declared lifetime was unbounded; and =Expires <= Created= was accepted.  =validate_timestamp_options= gains =max_lifetime= (300 s) and =require_expires=.  =parse_iso8601= was promoted to =xb::wss::parse_xs_datetime= and now bounds the timezone offset to ±14:00.
-    :TESTS: [[file:test/unit/wss_timestamp_precondition_test.cpp::1][wss_timestamp_precondition_test.cpp]] (14 cases, corpus vectors =positive/body-and-timestamp.xml= and =negative/timestamp-present-unsigned.xml=, read only) and four new cases in [[file:test/unit/wss_validate_test.cpp::161][wss_validate_test.cpp]].
-    :EVIDENCE: Mutations M5-M12 (each of the three clock defects; =require_expires= ignored; two =Timestamp=s and the first wins; two =Created= children and one is chosen; phase B always accepts; the instant taken from somewhere other than the parse) each fail a named case.
+    :STASH-IMPLEMENTATION: Two phases with a node identity carried between them (=d4408c9:src/include/xb/wss_message_timestamp.hpp=, =d4408c9:src/lib/wss_message_timestamp.cpp=).  Phase A costs one walk, two date parses and no public-key operation; phase B asks the verified node set about the node phase A judged.  =timestamp_evidence= has no public constructor, so phase B cannot be handed a node phase A never saw.
+    :STASH-IMPLEMENTATION+: Three defects fixed in the shipped =validate_timestamp= (=2a55a21:src/lib/wss_validate.cpp=): an ancient =Created= carrying a distant =Expires= was accepted because the =Created= bound ran only on the no-=Expires= branch; the declared lifetime was unbounded; and =Expires <= Created= was accepted.  =validate_timestamp_options= gains =max_lifetime= (300 s) and =require_expires=.  =parse_iso8601= was promoted to =xb::wss::parse_xs_datetime= and now bounds the timezone offset to ±14:00.
+    :STASH-TESTS: =d4408c9:test/unit/wss_timestamp_precondition_test.cpp= (14 cases, corpus vectors =positive/body-and-timestamp.xml= and =negative/timestamp-present-unsigned.xml=, read only) and four new cases in [[file:test/unit/wss_validate_test.cpp::161][wss_validate_test.cpp]].
+    :STASH-EVIDENCE: Mutations M5-M12 (each of the three clock defects; =require_expires= ignored; two =Timestamp=s and the first wins; two =Created= children and one is chosen; phase B always accepts; the instant taken from somewhere other than the parse) each fail a named case.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Replay cache keyed on parsed =(MessageID, Created, SignatureValue)=
-    CLOSED: [2026-08-24]
+*** BLOCKED Replay cache keyed on parsed =(MessageID, Created, SignatureValue)=
     :PROPERTIES:
+    :STASH-CLOSED: [2026-08-24]
     :CUSTOM_ID: task-signature-replay-cache
     :SCOPE: Reuse [[file:src/include/xb/replay_cache.hpp::1][replay_cache]].  The =Created= component of the key is the *parsed* instant rendered in one canonical lexical form — never the wire lexical form, which the attacker can vary without breaking the signature.
     :POSITION: Resolves the threat model's [[file:PotentialXMLSignatureVulnerabilities.org::*What is the canonical form of an =xs:dateTime= for replay-cache][open question on dateTime key form]].
     :TEST: Property: two messages differing only in the lexical form of =Created= (=…T07:00:00Z= versus =…T07:00:00.000Z=) collide in the cache.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*Signed-element replay (cross-message)][replay §cross-message]], [[file:PotentialXMLSignatureVulnerabilities.org::*Sub-message replay][replay §sub-message]], [[file:PotentialXMLSignatureVulnerabilities.org::*=xs:dateTime= comparison precision][interop §dateTime precision]].
-    :SHIPPED: [[file:src/include/xb/wss_freshness.hpp::1][wss_freshness.hpp]] / [[file:src/lib/wss_freshness.cpp::1][wss_freshness.cpp]].  =canonical_instant= renders the PARSED instant as a fixed 20-octet =…Z= form, deliberately NOT XSD's canonical mapping — XSD preserves the offset, so its form would fail to collide two spellings of one instant, which is the whole property required.  =make_replay_key= frames the five components as netstrings, so no separator can be forged from inside a field.  =xb::replay_cache= is reused unchanged, behind a =replay_sink= interface with a mutex-guarded =locked_replay_cache= adapter.
-    :SHIPPED+: [[file:src/include/xb/dsig/ecdsa.hpp::1][=ecdsa_replay_key::derive=]] now has a production caller: =canonical_signature_octets= routes an EC key's =SignatureValue= through it, so =(r,s)= and =(r,n-s)= — both of which the verifier accepts, because no specification lets it refuse either — occupy one cache slot.  =signer_fingerprint= is SHA-256 over the DER =SubjectPublicKeyInfo=, so a cache hit is a statement about one signer.
+    :STASH-IMPLEMENTATION: =d4408c9:src/include/xb/wss_freshness.hpp= / =d4408c9:src/lib/wss_freshness.cpp=.  =canonical_instant= renders the PARSED instant as a fixed 20-octet =…Z= form, deliberately NOT XSD's canonical mapping — XSD preserves the offset, so its form would fail to collide two spellings of one instant, which is the whole property required.  =make_replay_key= frames the five components as netstrings, so no separator can be forged from inside a field.  =xb::replay_cache= is reused unchanged, behind a =replay_sink= interface with a mutex-guarded =locked_replay_cache= adapter.
+    :STASH-IMPLEMENTATION+: The =ecdsa_replay_key::derive= function in =d4408c9:src/include/xb/dsig/ecdsa.hpp= now has a production caller: =canonical_signature_octets= routes an EC key's =SignatureValue= through it, so =(r,s)= and =(r,n-s)= — both of which the verifier accepts, because no specification lets it refuse either — occupy one cache slot.  =signer_fingerprint= is SHA-256 over the DER =SubjectPublicKeyInfo=, so a cache hit is a statement about one signer.
     :INVARIANT: =freshness_policy::make= refuses a configuration violating =replay_ttl >= max_lifetime + 2*max_clock_skew=, at construction, so a misconfigured deployment cannot discover it as an accepted replay.  Meaningful only because =max_lifetime= now exists.
-    :TESTS: [[file:test/unit/wss_freshness_test.cpp::1][wss_freshness_test.cpp]], 18 cases.
-    :EVIDENCE: Mutations M13-M19 (drop the netstring length prefix; skip the ECDSA canonicalisation; omit the signer; drop the TTL invariant; drop the year bound; drop the ±14:00 offset bound; make the canonical form input-dependent) each fail a named case.
-    :DEPENDS: The key is sound only because =Created= is covered — see [[file:PLAN.org::#task-timestamp-precondition][the Timestamp precondition]].
+    :STASH-TESTS: =d4408c9:test/unit/wss_freshness_test.cpp=, 18 cases.
+    :STASH-EVIDENCE: Mutations M13-M19 (drop the netstring length prefix; skip the ECDSA canonicalisation; omit the signer; drop the TTL invariant; drop the year bound; drop the ±14:00 offset bound; make the canonical form input-dependent) each fail a named case.
+    :RATIONALE: The key is sound only because =Created= is covered — see [[file:PLAN.org::#task-timestamp-precondition][the Timestamp precondition]].
+    :STASH-STATE: DONE
+    :BLOCKED-BY: [[file:PLAN.org::#task-timestamp-precondition][=Timestamp= validated before any cryptographic work]]
     :END:
 
-*** DONE QName prefixes inside attribute values are not covered by the signature :LANDMINE:
+*** HELD QName prefixes inside attribute values are not covered by the signature :LANDMINE:
     :PROPERTIES:
     :CUSTOM_ID: task-qname-prefix-coverage
-    :EVIDENCE: Mutating =uncovered_qname_prefix= to return nothing kills seven cases across three binaries — xb_dsig_context_binding_test, xb_dsig_projection_test and xb_wss_binding_audit_test — including "an xsi:type whose prefix is bound on the unsigned envelope verifies and is refused".  I reproduced that mutation myself and confirmed all three suites fail, then restored byte-identical with a forced relink and zero mutation strings left in the archive.
+    :STASH-EVIDENCE: Mutating =uncovered_qname_prefix= to return nothing kills seven cases across three binaries — xb_dsig_context_binding_test, xb_dsig_projection_test and xb_wss_binding_audit_test — including "an xsi:type whose prefix is bound on the unsigned envelope verifies and is refused".  I reproduced that mutation myself and confirmed all three suites fail, then restored byte-identical with a forced relink and zero mutation strings left in the archive.
     :SCOPE: Exclusive C14N does not treat a prefix appearing inside an ATTRIBUTE VALUE as visibly utilised, so =xsi:type="ns1:DomesticTransfer"= digests identically however =ns1= is bound on the *unsigned* envelope.  The signature verifies, position binding passes, and xb — a databinding library — resolves it to a different C++ type than the signer meant.
     :SCOPE+: This is the one threat-model category specific to what xb *is*.  Found by the Layer 2 design pass; there was no task for it.
     :POSITION: Recommended: the full check.  If interoperability testing shows an unacceptable false-positive rate, fall back to requiring =PrefixList= coverage and record the residual risk in =SECURITY.md= — do not silently drop it.
     :TEST: A message whose =xsi:type= prefix is rebound on the unsigned envelope is refused, and the refusal names the prefix.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE =xml:base= on an uncovered ancestor redirects relative URIs
+*** HELD =xml:base= on an uncovered ancestor redirects relative URIs
     :PROPERTIES:
     :CUSTOM_ID: task-xml-base-coverage
-    :EVIDENCE: Mutating =has_uncovered_xml_base= to return false kills "xml:base on an uncovered ancestor of a verified apex is refused" and the integration-level "xml:base on the unsigned envelope leaves the signature intact and is refused", so the wiring through =verified_node_set::context_refusal= is evidenced rather than only the predicate.
+    :STASH-EVIDENCE: Mutating =has_uncovered_xml_base= to return false kills "xml:base on an uncovered ancestor of a verified apex is refused" and the integration-level "xml:base on the unsigned envelope leaves the signature intact and is refused", so the wiring through =verified_node_set::context_refusal= is evidenced rather than only the predicate.
     :SCOPE: Under exclusive C14N an =xml:base= on the unsigned envelope is not in the signed octets, so a relative URI inside signed content is resolved by the consumer against a base the attacker chose, with the digest unchanged.  The threat model's defence has two clauses and only the canonicalisation half is discharged anywhere.
     :POSITION: Recommended: refuse when any UNCOVERED ancestor of a verified apex carries =xml:base=.  Cheap, no lexical analysis, and no conformant WS-Security sender puts =xml:base= on an envelope.  Complement it in =SECURITY.md= with the rule that relative URIs are resolved at signing time, not consumption time.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE Verified projection: position binding must survive reaching the application
+*** BLOCKED Verified projection: position binding must survive reaching the application
     :PROPERTIES:
     :CUSTOM_ID: task-verified-projection
     :SCOPE: The application consumes =xb::soap::envelope= built by =read_envelope= from a SECOND parse of the same octets, so every position-binding assertion is void across that boundary.  Provide a projection from a verified node identity into the application's model.
     :SCOPE+: The Layer 2 design pass calls this the largest single gap in the design: position binding is proved and then discarded.
-    :BLOCKER: [[file:PLAN.org::#task-verified-node-set-api][Verified node-set API]].
-    :SHIPPED: [[file:src/include/xb/dsig/projection.hpp::1][=xb::dsig::project=]] takes a =verified_node= and yields an =xb::any_element= built from the verified infoset, with the namespace context exclusive canonicalisation actually emitted ([[file:src/lib/dsig/projection.cpp::1][projection.cpp]], [[file:src/lib/dsig/verified_view.cpp::284][=covered_children=/=covered_namespaces=]]).  Tests: [[file:test/unit/dsig_projection_test.cpp::1][dsig_projection_test.cpp]].
-    :OPTION-TAKEN: Project a verified node into =any_element=.  Rejected: building =soap::envelope= from the infoset (removes the second parse but hands back a whole message carrying no proof, and is the most invasive); handing back only the node set (most secure, but no generated =read_*= can consume it).
-    :RESIDUAL: Nothing in =xb::dsig= stops an application calling =xb::soap::read_envelope= on the transport buffer itself.  The property that holds is "no application-model value for uncovered content can be *obtained through this API*", not "no second parse can exist".  Making the single parse structural belongs to the WS-Security orchestration under [[file:PLAN.org::#feature-wss-signature-binding][feature-wss-signature-binding]].
-    :RESIDUAL+: A processing instruction inside a signed subtree is signed and is dropped, because =any_element= cannot hold one.
+    :STASH-IMPLEMENTATION: The =xb::dsig::project= function in =d4408c9:src/include/xb/dsig/projection.hpp= takes a =verified_node= and yields an =xb::any_element= built from the verified infoset, with the namespace context exclusive canonicalisation actually emitted (=d4408c9:src/lib/dsig/projection.cpp=, =d4408c9:src/lib/dsig/verified_view.cpp=).  Tests: =d4408c9:test/unit/dsig_projection_test.cpp=.
+    :STASH-OPTION-TAKEN: Project a verified node into =any_element=.  Rejected: building =soap::envelope= from the infoset (removes the second parse but hands back a whole message carrying no proof, and is the most invasive); handing back only the node set (most secure, but no generated =read_*= can consume it).
+    :STASH-RESIDUAL: Nothing in =xb::dsig= stops an application calling =xb::soap::read_envelope= on the transport buffer itself.  The property that holds is "no application-model value for uncovered content can be *obtained through this API*", not "no second parse can exist".  Making the single parse structural belongs to the WS-Security orchestration under [[file:PLAN.org::#feature-wss-signature-binding][feature-wss-signature-binding]].
+    :STASH-RESIDUAL+: A processing instruction inside a signed subtree is signed and is dropped, because =any_element= cannot hold one.
+    :STASH-STATE: DONE
+    :BLOCKED-BY: [[file:PLAN.org::#task-verified-node-set-api][Verified node-set API: the application reads only what was verified]]
     :END:
 
-*** DONE =BinarySecurityToken= and =UsernameToken= token-type discipline
+*** HELD =BinarySecurityToken= and =UsernameToken= token-type discipline
     :PROPERTIES:
     :CUSTOM_ID: task-token-type-discipline
     :SCOPE: =ValueType= and =EncodingType= must both match the whitelist before the token body is decoded.  A =UsernameToken= can never be a signing token, in any configuration.
     :TEST: A =BinarySecurityToken= whose =ValueType= says X509v3 but whose body is a PKCS#7 blob refuses; a signature naming a =UsernameToken= as its key source refuses.
     :THREAT: [[file:PotentialXMLSignatureVulnerabilities.org::*=BinarySecurityToken= ValueType / EncodingType mismatch][WSS §BST mismatch]], [[file:PotentialXMLSignatureVulnerabilities.org::*=UsernameToken= as signing token][WSS §UsernameToken as signing token]].
-    :SHIPPED: [[file:src/include/xb/wss_token.hpp::1][wss_token.hpp]] / [[file:src/lib/wss_token.cpp::1][wss_token.cpp]].  A seven-step pipeline in which no later step's input is computed: position (identity against the enumerated =BinarySecurityToken= children of the SELECTED header), =ValueType= against a closed registry, =EncodingType=, the encoded-length bound, strict base64, exactly one decoder chosen by step 2, and the v3 assertion.  Both attributes are read by EXPANDED name with an empty namespace — the shipped [[file:src/lib/wss_headers.cpp::143][extract_binary_security_token]] matches on local name only, so =ns:ValueType= in an attacker's namespace is honoured there; that extractor stays the databinding path and is not a trust path.
-    :SHIPPED+: =require_token_protected= (WSS 1.1 §13.2.4 token substitution) and =refuse_username_token_key_source=, which refuses a =wsse:Reference= or =wsse:KeyIdentifier= DECLARING the UsernameToken type before the URI is resolved.  "In any configuration" holds structurally: =token_policy= has two knobs and neither names a type outside the closed set, and there is no key-derivation code anywhere in the tree.
-    :TESTS: [[file:test/unit/wss_token_discipline_test.cpp::1][wss_token_discipline_test.cpp]], 22 cases, including a structural case asserting that =wss_token.cpp= names exactly one =d2i_= entry point — a parser cascade would make =ValueType= decorative.
-    :EVIDENCE: Mutations M20-M28 (skip the type check; skip the encoding check; match =ValueType= on local name; drop the position check; ignore the length bound; always satisfy token protection; admit a declared UsernameToken; stop examining =KeyIdentifier=; admit a body strict base64 refused) each fail a named case.
-    :FOUND: No corpus vector signs its own =BinarySecurityToken= — =positive/body-and-timestamp.xml= names it from the =SecurityTokenReference=, which selects the key and does not digest it.  That is a real §13.2.4 exposure in the corpus.  The protected case is therefore built in the test from [[file:test/unit/dsig_signature_fixture.hpp::1][the signing fixture]]; the corpus is untouched.
+    :STASH-IMPLEMENTATION: =d4408c9:src/include/xb/wss_token.hpp= / =d4408c9:src/lib/wss_token.cpp=.  A seven-step pipeline in which no later step's input is computed: position (identity against the enumerated =BinarySecurityToken= children of the SELECTED header), =ValueType= against a closed registry, =EncodingType=, the encoded-length bound, strict base64, exactly one decoder chosen by step 2, and the v3 assertion.  Both attributes are read by EXPANDED name with an empty namespace — the shipped [[file:src/lib/wss_headers.cpp::143][extract_binary_security_token]] matches on local name only, so =ns:ValueType= in an attacker's namespace is honoured there; that extractor stays the databinding path and is not a trust path.
+    :STASH-IMPLEMENTATION+: =require_token_protected= (WSS 1.1 §13.2.4 token substitution) and =refuse_username_token_key_source=, which refuses a =wsse:Reference= or =wsse:KeyIdentifier= DECLARING the UsernameToken type before the URI is resolved.  "In any configuration" holds structurally: =token_policy= has two knobs and neither names a type outside the closed set, and there is no key-derivation code anywhere in the tree.
+    :STASH-TESTS: =d4408c9:test/unit/wss_token_discipline_test.cpp=, 22 cases, including a structural case asserting that =wss_token.cpp= names exactly one =d2i_= entry point — a parser cascade would make =ValueType= decorative.
+    :STASH-EVIDENCE: Mutations M20-M28 (skip the type check; skip the encoding check; match =ValueType= on local name; drop the position check; ignore the length bound; always satisfy token protection; admit a declared UsernameToken; stop examining =KeyIdentifier=; admit a body strict base64 refused) each fail a named case.
+    :FOUND: No corpus vector signs its own =BinarySecurityToken= — =positive/body-and-timestamp.xml= names it from the =SecurityTokenReference=, which selects the key and does not digest it.  That is a real §13.2.4 exposure in the corpus.  The protected case is therefore built in the test from =d4408c9:test/unit/dsig_signature_fixture.hpp=; the corpus is untouched.
+    :STASH-STATE: DONE
     :END:
 
-** TODO Verifier API and diagnostics                                       :API:Docs:
+** HELD Verifier API and diagnostics                                       :API:Docs:
    :PROPERTIES:
    :CUSTOM_ID: feature-verifier-diagnostics
    :SEQUENCE: 8
    :END:
+Separate peer errors from operator diagnostics. Test both channels and
+publish verified capabilities and limitations in SECURITY.md.
 
-*** IN-PROGRESS Two-channel error model: generic to the peer, detailed to the operator
+*** HELD Two-channel error model: generic to the peer, detailed to the operator
     :PROPERTIES:
     :CUSTOM_ID: task-two-channel-errors
     :SCOPE: The network-facing result carries a single =verification_failed=; the detailed reason goes to an application-supplied diagnostic sink.  The two are different types, so the detailed reason cannot reach a fault by accident.
@@ -544,27 +618,32 @@ mapping must fail the test.
     :POSITION: Resolves the threat model's [[file:PotentialXMLSignatureVulnerabilities.org::*Should we surface the verifier's intermediate error reasons?][open question on error disclosure]].
     :TEST: Property: for every negative vector, the peer-visible fault is byte-identical regardless of which defense refused.
     :THREAT: Downgrade-oracle avoidance.
+    :STASH-STATE: IN-PROGRESS
     :END:
 
-*** TODO =SECURITY.md= updated; "Phase 3b deferred" note removed
+*** BLOCKED =SECURITY.md= updated; "Phase 3b deferred" note removed
     :PROPERTIES:
     :CUSTOM_ID: task-security-md-update
     :SCOPE: Document the supported algorithms, the trust model, the opt-in flags and their risks, and what verification does *not* establish (authorization, freshness, identity).
-    :BLOCKER: Every other feature in this epic.
+    :BLOCKED-BY: [[file:PLAN.org::#feature-infoset-document][Infoset-preserving document model]] [[file:PLAN.org::#feature-certificate-algorithm-policy][Algorithm and key policy]] [[file:PLAN.org::#feature-canonicalisation][Canonical XML]] [[file:PLAN.org::#feature-xmldsig-core][xmldsig-core verification]] [[file:PLAN.org::#feature-reference-transforms][Reference URIs and transforms]] [[file:PLAN.org::#feature-key-material-trust][Key material and PKIX trust]] [[file:PLAN.org::#feature-wss-signature-binding][WS-Security binding and message freshness]] [[file:PLAN.org::#feature-signature-codegen-interop][Codegen and interoperability]]
     :END:
 
-** TODO Codegen and interoperability                                       :Codegen:
+** HELD Codegen and interoperability                                       :Codegen:
    :PROPERTIES:
    :CUSTOM_ID: feature-signature-codegen-interop
    :SEQUENCE: 9
    :END:
+Generate clients that enforce signature requirements. Run signed
+fixtures from independent producers, check negative cases and exercise
+the verification layers with fuzz tests.
 
-*** DONE =wsdl_codegen= emits =verify_signature= calls from the WSDL binding
+*** HELD =wsdl_codegen= emits =verify_signature= calls from the WSDL binding
     :PROPERTIES:
     :CUSTOM_ID: task-wsdl-codegen-verify-signature
-    :EVIDENCE: Generated clients refuse at runtime, proved by compiling and running them rather than by golden text. An assertion invented after the table was written refuses, because the default is to refuse. The attachment sweep is default-deny: =skip_element= is gone from wsdl2_parser.cpp and appears once in wsdl_parser.cpp, replaced by =audit_and_skip= at 24 sites. One fail-open in the recogniser, a bare return that dropped a foreign assertion together with its subtree, closed under TDD with mutation evidence.
+    :STASH-EVIDENCE: Generated clients refuse at runtime, proved by compiling and running them rather than by golden text. An assertion invented after the table was written refuses, because the default is to refuse. The attachment sweep is default-deny: =skip_element= is gone from wsdl2_parser.cpp and appears once in wsdl_parser.cpp, replaced by =audit_and_skip= at 24 sites. One fail-open in the recogniser, a bare return that dropped a foreign assertion together with its subtree, closed under TDD with mutation evidence.
     :SCOPE: Recognise the WS-SecurityPolicy assertions that declare a signature requirement and emit the verification call plus its position-binding assertions.  A recognised-but-unsupported assertion generates code that refuses, never code that omits the check.
     :TEST: Golden-file codegen tests; a WSDL with an unsupported assertion produces a refusing stub, asserted by compiling and running it.
+    :STASH-STATE: DONE
     :END:
 
 *** TODO Test-vector generation from =xmlsec1= (no self-round-trip)
@@ -583,24 +662,26 @@ mapping must fail the test.
     :TEST: Each vector's expected outcome recorded with its source; an unexplained pass is treated the same as a failure.
     :END:
 
-*** DONE =xb_reference_fuzz= and =xb_wss_verify_fuzz= harnesses
+*** HELD =xb_reference_fuzz= and =xb_wss_verify_fuzz= harnesses
     :PROPERTIES:
     :CUSTOM_ID: task-layered-fuzz-harnesses
-    :EVIDENCE: =xb_reference_fuzz= and =xb_wss_verify_fuzz= built. The reference harness classifies a URI for 100% of inputs including non-XML; the WS-Security harness drives header selection, the two-phase Timestamp, the token walk and the replay key, with 25 replay-key digests matching 25 recorded.
+    :STASH-EVIDENCE: =xb_reference_fuzz= and =xb_wss_verify_fuzz= built. The reference harness classifies a URI for 100% of inputs including non-XML; the WS-Security harness drives header selection, the two-phase Timestamp, the token walk and the replay key, with 25 replay-key digests matching 25 recorded.
     :SCOPE: Because signature verification precedes reference dereferencing, every mutation of a seed invalidates =SignatureValue=, so a whole-verifier fuzzer terminates at the crypto gate for effectively every input: dereference, transform typing, subtree removal, coverage recording and position binding are all unreachable.
     :SCOPE+: =xb_dsig_verify_fuzz= must therefore re-sign the mutated =SignedInfo= inside the harness with a fixed corpus HMAC secret.  =xb_reference_fuzz= targets the reference layer directly.  The whole WS-Security layer — header selection, position predicates, the two-phase Timestamp, the token-reference walk, the replay key — has no fuzzer at all, despite being a larger hand-written surface than the canonicaliser.
+    :STASH-STATE: DONE
     :END:
 
-*** DONE =xb_dsig_verify_fuzz= harness
+*** HELD =xb_dsig_verify_fuzz= harness
     :PROPERTIES:
     :CUSTOM_ID: task-dsig-verify-fuzz
-    :EVIDENCE: Harness built with in-harness re-signing so mutants survive the crypto gate. Reach measured, not assumed: 636 SignedInfo mutants reach the reference layer 94 times with re-signing on and 0 times with it off; xb_fuzz_reach_test pins the thresholds (38 assertions, 8 cases).
+    :STASH-EVIDENCE: Harness built with in-harness re-signing so mutants survive the crypto gate. Reach measured, not assumed: 636 SignedInfo mutants reach the reference layer 94 times with re-signing on and 0 times with it off; xb_fuzz_reach_test pins the thresholds (38 assertions, 8 cases).
     :SCOPE: libFuzzer harness over the whole verifier under =fuzzer,address,undefined=, seeded from the positive, negative, and XSW corpora.  Follows the existing =test/fuzz/= pattern.
-    :SCOPE+: The whole-verifier differential harness against =xmlsec1= stays where it is, under [[file:PLAN.org::#task-differential-fuzz-xmlsec1][Fuzzing coverage]]; this task satisfies its blocker.
+    :SCOPE+: The whole-verifier differential harness against =xmlsec1= stays where it is, under [[file:PLAN.org::#task-differential-fuzz-xmlsec1][Fuzzing coverage]]; this harness contributes to that epic prerequisite.
     :TEST: A fixed-duration run in CI plus a corpus regression run on every build.
+    :STASH-STATE: DONE
     :END:
 
-*** TODO Track the signature corpus and guard against accidental regeneration
+*** HELD Track the signature corpus and guard against accidental regeneration
     :PROPERTIES:
     :CUSTOM_ID: task-track-the-signature-corpus-and-guard-against-accidental-regeneration
     :CLOSES: [[file:ISSUES.org::#issue-10][10 Untracked signature corpus]]
@@ -614,24 +695,30 @@ without =--regenerate= and leaves all files unchanged on refusal.
   :PROPERTIES:
   :CUSTOM_ID: epic-fuzzing-coverage
   :END:
+Compare XML results with independent tools. Require dedicated CI to run
+both comparison suites and report missing tools or disagreements.
 
 ** TODO Differential fuzzing                                              :Fuzzing:
    :PROPERTIES:
    :CUSTOM_ID: feature-differential-fuzzing
    :END:
+Compare canonical bytes and verification verdicts with independent
+implementations. Confirm that CI exercises both comparisons and catches
+a deliberately introduced discrepancy.
 
-*** TODO Differential fuzzing against =xmlsec1=
+*** BLOCKED Differential fuzzing against =xmlsec1=
     :PROPERTIES:
     :CUSTOM_ID: task-differential-fuzz-xmlsec1
-    :BLOCKER: [[file:PLAN.org::#epic-xml-signature-verification][XML signature verification]] must land first.
     :SCOPE: Run one input through xb's verifier and =xmlsec1='s, assert they agree, report divergence as a bug.
     :SCOPE+: Threat model: =PotentialXMLSignatureVulnerabilities.org=.
+    :BLOCKED-BY: [[file:PLAN.org::#epic-xml-signature-verification][XML signature verification]]
     :END:
 
-*** TODO Require independent XML comparisons in dedicated CI
+*** BLOCKED Require independent XML comparisons in dedicated CI
     :PROPERTIES:
     :CUSTOM_ID: task-require-independent-xml-comparisons-in-dedicated-ci
     :CLOSES: [[file:ISSUES.org::#issue-9][9 Missing local canonicalisation oracle]]
+    :BLOCKED-BY: [[file:PLAN.org::#task-differential-fuzz-xmlsec1][Differential fuzzing against =xmlsec1=]] [[file:PLAN.org::#task-c14n-differential-fuzz][Differential fuzzing of C14N against an external canonicaliser]] [[file:PLAN.org::#task-vector-generation][Test-vector generation from =xmlsec1= (no self-round-trip)]]
     :END:
 Verify that local builds work without either tool and report skipped
 checks. In a dedicated CI job, run [[file:PLAN.org::#task-c14n-differential-fuzz][canonicalisation comparisons]] with
@@ -729,12 +816,9 @@ the job. Keep [[file:PLAN.org::#task-vector-generation][reviewed vectors]] usabl
    :PROPERTIES:
    :CUSTOM_ID: feature-validation-xsd11-extras
    :END:
-   The validator supports =xs:assert= and =xs:assertion= (XPath 2.0 on
-   the element subtree), the =explicitTimezone= facet, =defaultAttributes=
-   with =defaultAttributesApply=, substitution groups with more than one
-   head, and the type of a member whose head is in another schema
-   document.  The feature is complete when each item has a passing and a
-   failing test.
+Support assertions, explicit timezones, default attributes, substitution
+group membership and wildcard exclusions. Each rule needs passing and
+failing cases using parsed schemas.
 
 *** TODO Parse namespace and name exclusions on XSD wildcards
     :PROPERTIES:
@@ -746,6 +830,34 @@ Start with parser tests for =xs:any= and =xs:anyAttribute=. Populate
 and =##local= and resolving QNames in scope. Reject incompatible
 attributes and explicitly diagnose =##defined= and =##definedSibling=
 until supported. Validate allowed and excluded names using parsed schemas.
+
+*** TODO Validate XSD assertions on elements and simple values
+:PROPERTIES:
+:CUSTOM_ID: task-validate-xsd-assertions-on-elements-and-simple-values
+:END:
+Cover xs:assert on element subtrees and xs:assertion on simple values
+with XPath 2.0 expressions that pass and fail.
+
+*** TODO Check explicit timezone constraints
+:PROPERTIES:
+:CUSTOM_ID: task-check-explicit-timezone-constraints
+:END:
+Test required, prohibited and optional timezones with values that
+include or omit an offset.
+
+*** TODO Apply schema default attributes
+:PROPERTIES:
+:CUSTOM_ID: task-apply-schema-default-attributes
+:END:
+Test defaultAttributes and defaultAttributesApply with inherited,
+disabled and explicitly supplied attributes.
+
+*** TODO Validate multiple substitution heads across documents
+:PROPERTIES:
+:CUSTOM_ID: task-validate-multiple-substitution-heads-across-documents
+:END:
+Cover multiple heads and member types from a different schema document.
+Test valid and invalid substitutions.
 
 ** TODO Identity constraints                                            :Validation:
    :PROPERTIES:
@@ -834,144 +946,15 @@ character classes. Check boundaries and adjacent blocks in both
 generated code and the validator. Diagnose unknown names and unsupported
 dialects.
 
-* DONE Conformance measured against the specifications           :Conformance:
-  :PROPERTIES:
-  :CUSTOM_ID: epic-specification-conformance
-  :END:
-  Programs, not a person or a model, decide which cases of each
-  specification have a test.  The oracles are the test suites that the
-  authors of the specifications wrote, and a feature list that a script
-  derives from the normative grammars.  The epic is complete when the
-  nightly workflow runs each suite and the feature gate of
-  [[file:REQUIREMENTS.org::#req-specifications][REQUIREMENTS.org]].
-
-** DONE The generated code passes the XSTS round trip              :Conformance:
-   :PROPERTIES:
-   :CUSTOM_ID: feature-xsts-codegen-round-trip
-   :END:
-   For each schema test that the W3C XSTS expects to be valid, the run
-   generates code, compiles and links it, and for each valid instance
-   checks read(write(read(d))) == read(d) and that the validator accepts
-   the written document.  It is complete when ctest -L xsts-codegen
-   passes against checked-in expectations files for each contributor.
-
-*** DONE A generated function reads a document by the name of its root element
-    :PROPERTIES:
-    :CUSTOM_ID: task-read-document-by-root-element
-    :END:
-    The generator writes read_document and write_document over a variant
-    of the global elements of the schema.  A general driver needs them.
-
-*** DONE A codegen processor implements the XSTS processor interface
-    :PROPERTIES:
-    :CUSTOM_ID: task-xsts-codegen-processor
-    :END:
-    load generates, compiles and links one program for the schema
-    test; check runs it on one instance and gives the verdict of the
-    round trip and of the validator.
-
-*** DONE One CTest test for each contributor checks the generated code
-    :PROPERTIES:
-    :CUSTOM_ID: task-xsts-codegen-tests
-    :END:
-    Label xsts-codegen, expectations in test/xsts/expectations-codegen/,
-    and a target that writes them.  Measure the run time first.
-
-*** DONE The expectations files give the detail of each failure
-    :PROPERTIES:
-    :CUSTOM_ID: task-xsts-expectations-detail
-    :END:
-    For a new entry, the driver writes the first line of the detail of
-    the failure as the reason, in place of "untriaged".  Then the
-    failures can be sorted by cause without a new run.
-
-** DONE The W3C XML Conformance Test Suite checks the DTD support  :Conformance:
-   :PROPERTIES:
-   :CUSTOM_ID: feature-xml-conformance-suite
-   :END:
-   The build downloads the pinned suite (xmlts20130923, SHA-256 checked)
-   and runs its valid, invalid and not-well-formed documents through the
-   DTD reader, the validator and the generated code.  It is complete when
-   one CTest test for each part of the suite passes against checked-in
-   expectations files.
-
-*** DONE A driver reads the catalog of the XML Conformance Test Suite
-    :PROPERTIES:
-    :CUSTOM_ID: task-xml-conformance-driver
-    :END:
-
-*** DONE Expectations files and CTest tests for the XML Conformance Test Suite
-    :PROPERTIES:
-    :CUSTOM_ID: task-xml-conformance-tests
-    :END:
-
-** DONE The RELAX NG test suite checks the RELAX NG support        :Conformance:
-   :PROPERTIES:
-   :CUSTOM_ID: feature-relax-ng-test-suite
-   :END:
-   The build downloads spectest.xml of jing-trang at a pinned commit
-   (SHA-256 checked).  Each incorrect schema must be refused, and each
-   correct schema must accept its valid documents and refuse its invalid
-   documents.  It is complete when its CTest test passes against a
-   checked-in expectations file.
-
-*** DONE A driver reads spectest.xml and runs its test cases
-    :PROPERTIES:
-    :CUSTOM_ID: task-relax-ng-spectest-driver
-    :END:
-
-*** DONE Expectations file and CTest test for the RELAX NG test suite
-    :PROPERTIES:
-    :CUSTOM_ID: task-relax-ng-spectest-tests
-    :END:
-
-** DONE A script derives the feature list from the normative grammars :Conformance:
-   :PROPERTIES:
-   :CUSTOM_ID: feature-spec-feature-catalog
-   :END:
-   The grammars are XMLSchema.xsd of XSD 1.1, the RELAX NG schema for
-   RELAX NG, the compact syntax grammar and the EBNF productions of
-   XML 1.0.  The script lists each element, attribute, enumerated
-   attribute value and production in a checked-in catalog.  It is
-   complete when the catalog replaces the hand-written tables of
-   REQUIREMENTS.org.
-
-*** DONE The manifest pins the normative grammars
-    :PROPERTIES:
-    :CUSTOM_ID: task-pin-normative-grammars
-    :END:
-
-*** DONE The catalog script lists the features of each grammar
-    :PROPERTIES:
-    :CUSTOM_ID: task-feature-catalog-script
-    :END:
-
-** DONE The build fails when a feature loses its last test         :Conformance:
-   :PROPERTIES:
-   :CUSTOM_ID: feature-spec-feature-coverage-gate
-   :END:
-   With XB_FEATURE_LOG set, the schema readers record each feature of
-   the catalog that they read, with the name of the test and its
-   function (Read, Codegen, Validate, Convert, from the CTest labels).
-   A script compares the records with the catalog and a checked-in
-   coverage file.  It is complete when a CTest test fails for a lost
-   feature and REQUIREMENTS.org is generated from the coverage file.
-   It needs feature-spec-feature-catalog.
-
-*** DONE The schema readers record the features that they read
-    :PROPERTIES:
-    :CUSTOM_ID: task-feature-log
-    :END:
-
-*** DONE CTest labels give the function of each test
-    :PROPERTIES:
-    :CUSTOM_ID: task-test-function-labels
-    :END:
-
-*** DONE A gate test compares the records with the coverage file
-    :PROPERTIES:
-    :CUSTOM_ID: task-feature-coverage-gate-test
-    :END:
+** TODO Make the content model state limit configurable
+:PROPERTIES:
+:CUSTOM_ID: feature-make-the-content-model-state-limit-configurable
+:CLOSES: [[file:ISSUES.org::#issue-44][44 Hardcoded content model state limit]]
+:END:
+First test that raising the limit admits a model the defaults reject.
+Expose the floor and factor through =grammar_options= and retain them
+in the compiled grammar. Verify the defaults of 4096 and 16, small
+custom limits, safe handling of a zero factor and saturation on overflow.
 
 * TODO Shapes of the generated C++ types                           :Codegen:
 :PROPERTIES:
@@ -1500,20 +1483,22 @@ Verify simple and complex bindings with =xsi:nil= set to true, 1, false,
 and permitted complex attributes in the output. Cover interactions with
 default and fixed values from issues 78 and 79.
 
-** TODO Apply schema defaults in generated global element readers
+** BLOCKED Apply schema defaults in generated global element readers
 :PROPERTIES:
 :CUSTOM_ID: feature-apply-schema-defaults-in-generated-global-element-readers
 :CLOSES: [[file:ISSUES.org::#issue-78][78 Ignored defaults in global element bindings]]
+:BLOCKED-BY: [[file:PLAN.org::#feature-preserve-nil-in-generated-global-element-bindings][Preserve nil in generated global element bindings]]
 :END:
 Extend the reader from issue 76 to convert the default in its schema
 declaration context only for a present, non-nilled element with no
 character or element children. Verify that an empty tag yields the
 default and that explicit values, whitespace and nil do not trigger it.
 
-** TODO Apply and validate fixed values in generated global element readers
+** BLOCKED Apply and validate fixed values in generated global element readers
 :PROPERTIES:
 :CUSTOM_ID: feature-apply-and-validate-fixed-values-in-generated-global-element-readers
 :CLOSES: [[file:ISSUES.org::#issue-79][79 Ignored fixed values in global element bindings]]
+:BLOCKED-BY: [[file:PLAN.org::#feature-apply-schema-defaults-in-generated-global-element-readers][Apply schema defaults in generated global element readers]]
 :END:
 Share the empty-content rule from issue 78 for defaults and fixed values.
 Verify that an empty enumeration element receives its fixed value.
@@ -1532,10 +1517,11 @@ head and its member separately. Verify that an abstract head has no
 direct binding and its concrete member remains usable. Compare values
 and expanded element names in each round trip.
 
-** TODO Check generator and binding properties across generated schemas
+** BLOCKED Check generator and binding properties across generated schemas
 :PROPERTIES:
 :CUSTOM_ID: feature-check-generator-and-binding-properties-across-generated-schemas
 :CLOSES: [[file:ISSUES.org::#issue-81][81 Missing generator and binding property tests]]
+:BLOCKED-BY: [[file:PLAN.org::#feature-test-xml-round-trips-across-generated-schemas-and-values][Test XML round trips across generated schemas and values]]
 :END:
 Reuse issue 50’s generator to create and shrink valid schema graphs.
 Check binding counts, names and deterministic output for every sample.
@@ -1655,6 +1641,21 @@ Test that both accept a list containing one required =n= and reject
 =n= as a standalone root. Verify that an empty list fails specifically
 because =n= is missing.
 
+*** TODO Derive roots from compact start patterns
+:PROPERTIES:
+:CUSTOM_ID: task-derive-roots-from-compact-start-patterns
+:END:
+Check bare and explicit compact starts through conversion and
+validation. Accept the declared root and reject a nested element as a
+document.
+
+*** TODO Follow start choices and references without exposing nested elements
+:PROPERTIES:
+:CUSTOM_ID: task-follow-start-choices-and-references-without-exposing-nested-elements
+:END:
+Follow named definitions with cycle detection. Test alternatives,
+recursive references and a named definition unreachable from start.
+
 ** TODO Normalize RELAX NG grammars before translation
 :PROPERTIES:
 :CUSTOM_ID: feature-normalize-relax-ng-grammars-before-translation
@@ -1735,6 +1736,27 @@ Verify that supported mappings retain every component and timezone
 presence and offset. Require a generation diagnostic for unsupported
 mappings.
 
+*** TODO Check anySimpleType and anyAtomicType mappings
+:PROPERTIES:
+:CUSTOM_ID: task-check-anysimpletype-and-anyatomictype-mappings
+:END:
+Compile valid mapped uses and verify that unsupported uses fail during
+generation with the component and type identified.
+
+*** TODO Check NOTATION mappings and illegal uses
+:PROPERTIES:
+:CUSTOM_ID: task-check-notation-mappings-and-illegal-uses
+:END:
+Preserve namespace identity in supported values. Reject illegal or
+unsupported uses before emitting code.
+
+*** TODO Verify shared type lookup and user overrides
+:PROPERTIES:
+:CUSTOM_ID: task-verify-shared-type-lookup-and-user-overrides
+:END:
+Derive known_xsd_types from the shared table. Check all eight types for
+consistent lookup, conversion support and precedence of user mappings.
+
 ** TODO Check conversion support before writing generated files
 :PROPERTIES:
 :CUSTOM_ID: feature-check-conversion-support-before-writing-generated-files
@@ -1777,10 +1799,11 @@ the recorded namespace, header and callable names in both APIs. Compile
 cross-namespace aliases and verify that distinct lexical constraints
 retain separate parsers.
 
-** TODO Emit one union formatter per signature
+** BLOCKED Emit one union formatter per signature
 :PROPERTIES:
 :CUSTOM_ID: feature-emit-one-union-formatter-per-signature
 :CLOSES: [[file:ISSUES.org::#issue-75][75 Duplicate formatters for union aliases]]
+:BLOCKED-BY: [[file:PLAN.org::#feature-track-union-ownership-across-namespaces][Track union ownership across namespaces]]
 :END:
 Use the shared registry from issue 74 to emit each formatter once per
 namespace and C++ signature across files. Preserve required named
@@ -1797,10 +1820,11 @@ and before union conversion. Check serialized text with the generated
 union formatter. Compile the restricted union and verify both pattern
 alternatives and a pattern that distinguishes =01= from =1=.
 
-** TODO Reuse the union registry and pass writer names explicitly
+** BLOCKED Reuse the union registry and pass writer names explicitly
 :PROPERTIES:
 :CUSTOM_ID: feature-reuse-the-union-registry-and-pass-writer-names-explicitly
 :CLOSES: [[file:ISSUES.org::#issue-82][82 Duplicate union logic and hardcoded writer name]]
+:BLOCKED-BY: [[file:PLAN.org::#feature-track-union-ownership-across-namespaces][Track union ownership across namespaces]]
 :END:
 Build the registry from issue 74 once. Resolve aliases, formatters,
 parsers and element bindings by type identity without rebuilding keys.

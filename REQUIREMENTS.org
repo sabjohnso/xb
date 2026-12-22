@@ -24,7 +24,7 @@ no evidence. It is not a corner case.
 | Schematron        | ISO/IEC 19757-3                                                        |
 
 [[file:conformance/feature-catalog.tsv][conformance/feature-catalog.tsv]] lists the features of each specification.
-[[file:scripts/feature-catalog.py][scripts/feature-catalog.py]] derives it from the normative grammars in
+[[file:scripts/feature_catalog.py][scripts/feature_catalog.py]] derives it from the normative grammars in
 specs/: XMLSchema.xsd, the section headings of XSD 1.1 Part 2, the RELAX
 NG schema for RELAX NG, the productions of the compact syntax, and the
 productions of XML 1.0 and of Namespaces in XML.  Nobody writes the
@@ -36,9 +36,8 @@ list by hand.  The functions of xb for each feature are:
 - Validate: =xb validate= and =xb::validation= check the feature.
 - Convert: =xb convert= keeps the feature, or reports that it cannot.
 
-The coverage of each feature and each function comes from the tests
-(feature-spec-feature-coverage-gate in PLAN.org), not from a table that
-a person or a model fills in.
+The [[file:COMPLETED.org::#feature-spec-feature-coverage-gate][feature coverage gate]] compares test observations for each feature
+and function with [[file:conformance/feature-coverage.tsv][the checked-in coverage baseline]].
 
 * Simple values in each place
 :PROPERTIES:
@@ -64,4 +63,3 @@ writer, for example a round trip.
 | Union with an enumeration     |           |              |                |               |                  |                        |
 | Union with a list member      |           |              |                |               |                  |                        |
 | Restriction of a union        |           |              |                |               |                  |                        |
-

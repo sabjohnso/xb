@@ -5,3 +5,316 @@
 # Description/Proposed Solutions subtree intact. Numbers stay unique
 # against ISSUES.org and are never reused. Append-only — see the
 # org-plan-archive skill.
+
+* RESOLVED 13 Ignored local element qualification
+  :PROPERTIES:
+  :CUSTOM_ID: issue-13
+  :PLAN-REF: [[file:COMPLETED.org::#feature-respect-schema-defaults-and-local-form-overrides][Respect schema defaults and local form overrides]]
+  :END:
+
+** Description
+
+[[file:src/lib/schema_parser.cpp::770][schema_parser.cpp:770]] gives
+every local element declaration the name =qname(tns, name)=, so the
+model treats every local element as qualified.  XSD 1.1 §3.3.2 says
+that a local element is in the target namespace only when its =form=
+attribute, or else the =elementFormDefault= of its schema, is
+=qualified=, and the default is =unqualified=.  The parser reads
+neither attribute.  For a schema without =elementFormDefault="qualified"=,
+the model expects ={tns}child= where a valid document has ={}child=.
+The generated readers then skip the child, and the validator of
+[[file:PLAN.org::#epic-xml-document-validation][the validation epic]]
+rejects a valid document.  The parser handles local attributes
+correctly ([[file:src/lib/schema_parser.cpp::486][schema_parser.cpp:486]]
+always uses no namespace), but it does not read =form= or
+=attributeFormDefault= either.
+
+*Review — Fixed.* =schema_parser.cpp:739,1025,1452= now reads both schema
+defaults and local overrides. The parser tests starting at
+=schema_parser_test.cpp:1568= cover precedence and passed. Solution 1 is
+implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Read =form=, =elementFormDefault= and =attributeFormDefault= in the parser (Accepted)
+
+Read =elementFormDefault= and =attributeFormDefault= on =xs:schema=
+(default =unqualified=), and =form= on each local =xs:element= and
+=xs:attribute=.  Give a local declaration the target namespace only
+when the result is =qualified=.  First write failing parser tests for
+the four combinations, then a codegen round-trip test for an
+unqualified schema.  Global declarations do not change.
+
+* RESOLVED 15 Missing XSD 1.1 built-ins in =schema_set=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-15
+  :PLAN-REF: [[file:COMPLETED.org::#feature-share-the-xsd-built-in-type-table][Share the XSD built-in type table]]
+  :END:
+
+** Description
+
+The table of built-in type names in
+[[file:src/lib/schema_set.cpp::12][schema_set.cpp]] (=is_builtin_type=,
+line 65) lists the XSD 1.0 types only.  It does not have
+=anyAtomicType=, =dayTimeDuration=, =yearMonthDuration= and
+=dateTimeStamp=.  =schema_set::resolve()= throws for a schema that uses
+one of them as a declared type, although xb claims XSD 1.1 support and
+the type map and the simple-type checker know them.  The validation
+feature tests compile such schemas without =resolve()= for this reason.
+
+*Review — Fixed.* =schema_set.cpp:18= uses =xsd_builtin_names.hpp= and
+=validation/builtin_types.cpp:193= checks agreement. Solution 1 is
+implemented. The separate mapping problem remains in issue 38.
+
+** Proposed Solutions
+
+*** Solution 1 Add the four names, and share one table (Accepted)
+
+Done: [[file:src/lib/xsd_builtin_names.hpp::1][xsd_builtin_names.hpp]]
+holds the one table.  =schema_set= uses it, and a =static_assert= in
+[[file:src/lib/validation/builtin_types.cpp::1][builtin_types.cpp]]
+makes the rule table of the validator name the same types.  The
+default type map maps =dateTimeStamp=, =dayTimeDuration= and
+=yearMonthDuration= (issue 38 has the rest).
+
+Add the four XSD 1.1 names.  Then make =schema_set= and
+=xb::validation::is_builtin_simple_type= use one table, so that the
+two lists can not drift apart again.  First write a failing
+=schema_set= test that resolves a schema with each of the four types.
+
+* RESOLVED 26 Lost attribute namespaces in =ostream_writer=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-26
+  :PLAN-REF: [[file:COMPLETED.org::#feature-bind-prefixes-for-namespaced-attributes][Bind prefixes for namespaced attributes]]
+  :END:
+
+** Description
+
+=write_prefixed_name= in [[file:src/lib/ostream_writer.cpp::1][ostream_writer.cpp]]
+writes the local name only when the namespace of the name has no
+prefix binding.  For an element, the writer now declares the namespace
+(see the default-namespace invariant).  An attribute without a prefix
+is always in no namespace, so an attribute ={urn:u}a= with no binding
+for =urn:u= is written as =a= and reads back in no namespace.
+
+*Review — Fixed.* =ostream_writer.cpp:254-260= now allocates missing
+attribute prefixes. Namespace tests cover sibling reuse and multiple
+attribute namespaces and passed. Solution 1 is implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Bind a generated prefix for the attribute (Accepted)
+
+When an attribute is in a namespace that has no non-empty prefix in
+scope, declare a generated prefix on the element (the writer already
+has =unused_prefix()=).  First extend the round-trip law of
+=xml_writer_namespace_test.cpp= with namespaced attributes.
+
+* RESOLVED 27 Wrong names after prefix rebinding
+  :PROPERTIES:
+  :CUSTOM_ID: issue-27
+  :PLAN-REF: [[file:COMPLETED.org::#feature-restore-prefix-bindings-when-leaving-a-scope][Restore prefix bindings when leaving a scope]]
+  :END:
+
+** Description
+
+=ostream_writer= maps each namespace URI to a single prefix. When a child
+element binds a prefix that an ancestor already uses for another URI
+(=xmlns:p="urn:a"= on the parent, =xmlns:p="urn:b"= on the child), a
+name in =urn:a= inside the child is still written as =p:x=, which then
+means ={urn:b}x=.
+
+*Review — Fixed.* =ostream_writer.cpp:172-203,320= now tracks prefix
+rebinding and restores scope on exit. The namespace round-trip suite
+passed. Solution 1 is implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Resolve a prefix against the bindings in scope (Accepted)
+
+Keep the bindings as a scoped prefix-to-URI map.  Write a prefix for a
+URI only when that prefix still names the URI in scope, and otherwise
+declare a new prefix.  First extend the round-trip law with prefix
+rebinding.
+
+* RESOLVED 28 Raw XSD patterns in =std::regex= checks
+  :PROPERTIES:
+  :CUSTOM_ID: issue-28
+  :PLAN-REF: [[file:COMPLETED.org::#feature-translate-xsd-patterns-for-both-regex-engines][Translate XSD patterns for both regex engines]]
+  :END:
+
+** Description
+
+For the =std_regex= engine, the generated =validate_<Type>()= functions
+use the XSD pattern text as it is
+([[file:src/lib/codegen.cpp::3569][codegen.cpp:3569]]).  The XSD
+meaning of =.=, =^=, =$=, =\d=, =\w=, =\i= and =\c= differs from the
+ECMAScript meaning, so the generated check and the validator can give
+different verdicts.  The RE2 branch uses =translate_xsd_pattern=, but
+it does not refuse a pattern with character-class subtraction, which
+RE2 accepts with another meaning.
+
+*Review — Fixed.* =codegen.cpp:4117= uses =translate_checked= for either
+dialect and =xsd_pattern.hpp:480= rejects subtraction. The codegen tests
+around line 4247 passed. Solution 1 addresses the stated defect. Unicode
+block support remains separate (issue 71).
+
+** Proposed Solutions
+
+*** Solution 1 Use the shared translation for both engines (Accepted)
+
+Call =translate_xsd_pattern(pattern, pattern_dialect::std_regex)= in the
+=std_regex= branch, and refuse a pattern for which
+=uses_class_subtraction()= is true in both branches, with a clear
+message at generation time.  First write codegen tests that compare the
+generated check with the validator on the same patterns.
+
+* RESOLVED 42 Ignored imports and includes in =xb validate=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-42
+  :PLAN-REF: [[file:COMPLETED.org::#feature-load-imported-and-included-schemas-during-validation][Load imported and included schemas during validation]]
+  :END:
+
+** Description
+
+=xb validate= reads only the schema files that =--schema= names
+([[file:src/bin/xb_commands.cpp::1874][load_schema_set]]).  A schema that
+imports or includes another file gives "unresolved element reference"
+until the user gives each file with =--schema=.  The other subcommands
+behave the same way, but a user of a validation command expects that
+=schemaLocation= works.  (Review of the validation work, finding 7.)
+
+*Review — Fixed.* =xb_commands.cpp:1910= and =test/xsts/schema_loader.cpp=
+call =add_schema_documents=. Validation of a two-namespace sample
+succeeded with only the importing file supplied. Solution 1 addresses the
+validation path. Solution 2 remains useful for unresolved references but
+cannot load dependencies.
+
+** Proposed Solutions
+
+*** Solution 1 Load the documents that schemaLocation names (Accepted)
+
+Done: [[file:src/include/xb/schema_documents.hpp::1][xb::add_schema_documents]]
+reads the documents.  =xb validate= and the XSTS driver use it.
+
+Load each file that an =xs:include= or an =xs:import= names with a
+=schemaLocation= on disk, one time for each file, as the XSTS driver
+does ([[file:test/xsts/xb_processor.cpp::1][xb_processor.cpp]]).  A
+location that does not resolve is not an error (XSD 1.1 Part 1, 4.2.3).
+
+*** Solution 2 A better error message
+
+At the minimum, let the error name the namespace of the unresolved
+reference and tell the user to add the schema file with =--schema=.
+
+* RESOLVED 43 Zero-based columns in =xb validate=
+  :PROPERTIES:
+  :CUSTOM_ID: issue-43
+  :PLAN-REF: [[file:COMPLETED.org::#feature-report-one-based-columns-and-document-attribute-positions][Report one-based columns and document attribute positions]]
+  :END:
+
+** Description
+
+=format_error_line= writes =<document>:<line>:<column>= with the column
+that expat gives, which starts at 0
+([[file:src/lib/validation/document_check.cpp::122][document_check.cpp:122]]).
+Compilers and editors count columns from 1, so a jump to the position of
+an error goes one character to the left.  An error for an attribute has
+the position of its element, not the position of the attribute.  (Review
+of the validation work, finding 11.)
+
+*Review — Fixed.* =document_check.cpp:123= adds one at formatting time.
+Both the column property and the attribute location test in
+=validation_document_check_test.cpp:220-243= passed. Solution 1 and the
+documented element-location option of solution 2 are implemented.
+
+** Proposed Solutions
+
+*** Solution 1 Write 1-based columns
+
+Done: =format_error_line= writes =error.column + 1=, and
+=validation_error::column= stays 0-based.
+
+Add 1 to the column in =format_error_line=, and say in
+=validation_error= that =column= stays 0-based, so that the library
+interface does not change.  Write a failing test of the line format
+first.
+
+*** Solution 2 The position of the attribute
+
+Done: =document_check.hpp= and the validation guide say that an error
+for an attribute has the position of its element, and a test checks it.
+
+Expat does not give the position of an attribute.  Find the attribute in
+the text of the start tag, or record in the documentation that an
+attribute error has the position of its element.
+
+*** Solution 3 Combine one-based output with documented attribute locations (Accepted)
+
+Apply Solution 1 and the documentation option from Solution 2.
+Keep library offsets zero-based and report the start of the element
+for attribute errors, as covered by the location tests.
+
+* RESOLVED 46 Link failures in generated enum readers
+:PROPERTIES:
+:CUSTOM_ID: issue-46
+:PLAN-REF: [[file:COMPLETED.org::#feature-generate-parsing-expressions-for-enumeration-elements][Generate parsing expressions for enumeration elements]]
+:END:
+** Description
+For an element of a simple type, [[file:src/lib/codegen.cpp::emit_read_element(const read_element_info& info][emit_read_element]] generates
+=xb::read_simple<T>(reader)=.  [[file:src/include/xb/xml_io.hpp::read_simple(xml_reader& reader)][read_simple]] calls =xb::parse<T>=, and the
+library defines =xb::parse<T>= only for the built-in types.  Thus the
+link of a generated reader fails for an element with an enumeration
+type: "undefined reference to xb::parse<e::phase_type>".  A union type
+or a list type in element text probably fails in the same way.  An
+attribute links, because the generator reads it with [[file:src/lib/codegen.cpp::parse_expr(const std::string& text_expr][parse_expr]], which
+calls the generated =<type>_from_string=.
+
+egtk found the problem (issue 6 of ../egtk/ISSUES.org).  egtk uses
+attributes in place of elements to prevent it.
+
+*Review — Fixed.* The selected enumeration, choice, alternative and union
+compile-and-run tests passed. =read_simple_expr= now selects the generated
+parser. Solution 1 fixes the enumeration path. The separate group writer
+and typed list failures remain in issues 48 and 47.
+
+** Proposed Solutions
+*** Solution 1 Parse the text of an element with parse_expr (Accepted)
+The generated reader reads the text with =xb::read_text= and parses
+it with the expression that parse_expr gives, as for an attribute.
+
+Done: [[file:src/lib/codegen.cpp::read_simple_expr(const qname& type_name][read_simple_expr]] gives the read expression of each simple
+element, also in a choice and in a type alternative, and
+[[file:src/lib/codegen.cpp::read_text_value_expr(const qname& type_name][read_text_value_expr]] gives it for simple content.  The writer of a
+simple type alternative now writes the text with format_expr: before,
+it did not compile for an enumeration, and for a built-in type it
+wrote the element two times, one in the other.
+
+* RESOLVED 54 Missing include for simple global bindings
+:PROPERTIES:
+:CUSTOM_ID: issue-54
+:PLAN-REF: [[file:COMPLETED.org::#feature-include-xml-helpers-for-simple-global-bindings][Include XML helpers for simple global bindings]]
+:END:
+** Description
+For a schema with only =<xs:element name="n" type="xs:int"/>=,
+=xb generate --header-only= writes an empty header: no =#include= and no
+function.  [[file:src/include/xb/codegen.hpp::struct element_binding][element_binding]] of that element has the read
+expression =xb::read_simple<int32_t>(reader)=, which needs
+<xb/xml_io.hpp>.  The header law of element_binding says that the names
+are complete after the program includes =header=, so the law is false
+for this case.  The XSTS processor of the generated code includes the
+header in its main.cpp as a workaround.
+
+*Review — Fixed.* =codegen.cpp:1631-1644,1724= now includes xml_io for
+bound elements. The single simple global element test at
+=codegen_compile_test.cpp:2451= compiled and ran. Header tests also cover
+multiple output modes. The XSTS program no longer includes xml_io
+directly.
+
+** Proposed Solutions
+
+*** Solution 1 Include the XML I/O declarations used by bindings (Accepted)
+
+Emit the =xb/xml_io.hpp= include when a global element binding uses
+the simple XML helpers, even if the schema generates no type definitions.
+Verify that a consumer needs only the generated header.

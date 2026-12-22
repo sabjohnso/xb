@@ -1,0 +1,1273 @@
+#+TITLE: Potential Vulnerabilities in XML Signature Verification
+#+AUTHOR: Threat-modeling pass for xb's deferred Phase 3b
+#+DATE: 2026-04-28
+#+STARTUP: overview indent
+#+OPTIONS: toc:3
+
+* Purpose
+
+This document is the threat-modeling artefact that should sit on the
+desk of anyone implementing XML Signature verification in xb (Phase
+3b).  It is deliberately exhaustive: the goal is for the implementer
+to be unable to ship a verifier that overlooks a category of attack
+because the threat was not on the list.
+
+Each entry follows the same shape:
+
+- *Name* — short identifier.
+- *Mechanism* — how the attack works.
+- *Impact* — what an attacker gains.
+- *Defense* — implementation-level countermeasure.
+- *Detection / test* — how to verify the defense.
+- *References* — CVEs, academic papers, or spec sections.
+
+The list draws from W3C XML Signature, OASIS WS-Security, the academic
+literature on XML Signature Wrapping (Somorovsky, Jensen, Schwenk,
+McIntosh, Austel), historical CVEs in xmlsec / Apache Santuario /
+Apache CXF / Microsoft WSE / WCF, and OWASP's XML security guidance.
+Items the author considers *especially* easy to get wrong are tagged
+=:LANDMINE:=.
+
+This file is intentionally local-only (gitignored alongside =PLAN.org=
+and =SecurityReview.org=).  Material that should reach downstream
+users belongs in =SECURITY.md=.
+
+* Threat model summary
+
+** What signing is supposed to do
+
+A successful signature verification establishes:
+
+1. *Authenticity*: the signed bytes were produced by someone in
+   possession of the private key associated with the verifying public
+   key.
+2. *Integrity*: the signed bytes have not been altered in transit.
+
+A successful signature verification does *not* establish:
+
+3. *Authorization*: that the signer is allowed to perform the action
+   the message describes.
+4. *Freshness*: that the message is recent and has not been replayed.
+5. *Confidentiality*: that no one in the middle saw the bytes.
+6. *Trust in identity claims*: that =KeyInfo= or the embedded cert
+   actually identifies the asserted principal.
+
+Confusing (3-6) with (1-2) is the most common architectural failure
+above the signature layer.
+
+** The XML-specific complication
+
+XML Signature operates over a *canonicalised* serialisation of an
+XML document, not over the raw bytes.  This means an attacker who
+controls the XML around a signed element can sometimes:
+
+- Make the signed bytes and the consumed bytes diverge (XML signature
+  wrapping).
+- Make the canonical form identical between two semantically
+  different documents (canonicalisation flaws).
+- Change content that is "outside the signature" but still affects
+  application behaviour (transform abuse, unsigned headers).
+
+Almost every published XML signature vulnerability falls into one of
+those three categories.
+
+** xb's current position
+
+xb has *no* XML signature verification implementation today (commit
+=5373908= delivered structural WSS validation only — UsernameToken
+digest, Timestamp, replay caches).  Phase 3b is the implementation
+project this document threat-models for.
+
+* Specifications consulted
+
+- W3C: /XML Signature Syntax and Processing Version 1.1/ (xmldsig-core).
+- W3C: /Canonical XML Version 1.1/ (XML-C14N 1.1).
+- W3C: /Exclusive XML Canonicalization Version 1.0/ (xml-exc-c14n).
+- W3C: /XML Signature Best Practices/ (informative).
+- W3C: /XML Signature Properties/ and /XML Signature Streaming/.
+- OASIS: /Web Services Security: SOAP Message Security 1.1/ (WSS).
+- OASIS: /WS-SecurityPolicy 1.3/.
+- OASIS: /WS-SecurityPolicy Examples Version 1.5/.
+- IETF: RFC 3275 (xmldsig-core 1.0 history), RFC 3076 (XML-C14N 1.0).
+- IETF: RFC 2104 (HMAC), RFC 8017 (PKCS#1 v2.2 RSA).
+- IETF: RFC 5280 (X.509 PKI certificate validation).
+
+* Reference attack literature
+
+- McIntosh & Austel, "XML Signature Element Wrapping Attacks and
+  Countermeasures", SWS '05 — the original XSW paper.
+- Jensen, Liao, Schwenk, "Signature Wrapping Attack: Exploiting XML
+  Signature for Identity Theft", 2009.
+- Somorovsky, Heiderich, Jensen, Schwenk, Gruschka, Lo Iacono, "All
+  Your Clouds are Belong to Us — Security Analysis of Cloud
+  Management Interfaces", 2011.
+- Jensen, Meyer, Somorovsky, Schwenk, "On the Effectiveness of XML
+  Schema Validation for Countering XML Signature Wrapping Attacks",
+  2011.
+- Somorovsky, "On the Insecurity of XML Security", PhD thesis, Ruhr
+  University Bochum, 2013.
+- Mainka, Somorovsky, Schwenk, "Penetration Testing Tool for Web
+  Services Security", SERVICES 2012.
+- Bleichenbacher, "Chosen Ciphertext Attacks Against Protocols Based
+  on the RSA Encryption Standard PKCS #1", CRYPTO '98.
+
+* Reference CVEs
+
+Listed for orientation, not exhaustiveness.
+
+- CVE-2009-0217 — Truncated HMAC in xmldsig allowed forgery.  Spec
+  bug: HMACOutputLength of 1 bit was technically allowed.
+- CVE-2011-1411 — Apache CXF signature wrapping (XSW1).
+- CVE-2011-2487 — JBossWS / xmlsec-mscng signature wrapping.
+- CVE-2012-5611 — Apache CXF redirect signature wrapping.
+- CVE-2013-2156 — OpenAM XML signature wrapping.
+- CVE-2014-7810 — Apache Santuario reference resolution flaw
+  enabling XSW.
+- CVE-2015-1796 — Apache CXF signed body wrapping.
+- CVE-2017-1000061 — xmlsec memory bug during reference resolution.
+- CVE-2018-19362 — Apache Santuario integer overflow in C14N.
+- CVE-2019-1003049 — Jenkins SAML signature wrapping.
+- CVE-2020-13955 — Apache Calcite XSW via HTTP request signing.
+- CVE-2022-31129 — moment.js downstream of XML date parsing (related
+  category: spec interop).
+
+* Attack categories
+
+** XML Signature Wrapping (XSW)                                            :LANDMINE:
+
+The umbrella name for attacks where an attacker constructs a
+document in which the *signed* element is structurally different
+from the *consumed* element, even though the signature verifies
+correctly against the bytes the verifier was handed.
+
+XSW is a family, not a single attack.  Somorovsky's thesis
+catalogues eight named variants (XSW1–XSW8).  At least the first six
+have been weaponised against real implementations.
+
+*** XSW1 — Element duplication, ID re-use
+
+**** Mechanism
+- Original document: =<Body Id="body1">benign</Body>= signed via
+  =<Reference URI="#body1">=.
+- Attacker copies the signed body into a wrapper element above
+  =<Body>=, e.g. inside =<Header>= or a redundant ancestor.
+- Attacker replaces the *original* body content with malicious
+  payload but keeps the same =Id="body1"=.
+- Verifier resolves =#body1=, picks up the duplicate copy in the
+  wrapper, verifies the signature against THAT.  Application
+  consumes =<Body>= (the malicious one).
+
+**** Impact
+Full bypass of integrity check.  The application acts on attacker
+content under the impression that it was signed by the legitimate
+peer.
+
+**** Defense
+- *Strict reference resolution*: after Reference URI dereference,
+  verify that exactly ONE element in the document carries the
+  matching ID and that the same element is the one consumed
+  downstream.  Reject if multiple elements share the ID.
+- Reject duplicate ID attributes during XML parsing (xmldsig
+  technically forbids this but parsers do not always enforce).
+- Bind the signed element by *position* (e.g. "the soap:Body child
+  of soap:Envelope"), not by ID lookup, when the schema permits it.
+
+**** References
+- McIntosh & Austel 2005, original XSW.
+- CVE-2011-1411 (Apache CXF).
+
+*** XSW2 — Element relocation, single ID
+
+**** Mechanism
+Variant of XSW1 where the attacker relocates the signed element
+itself rather than duplicating it.  E.g. the original
+=<Body Id="b">= moves into =<Header>= as
+=<Wrapper><Body Id="b">benign</Body></Wrapper>=, and a new
+=<Body>malicious</Body>= (no Id) takes its place.  Verifier
+finds =#b= via ID, signature still verifies; application
+consumes the new Body.
+
+**** Defense
+Same as XSW1: position-based binding, not ID-based.
+
+*** XSW3 — Same-rank wrapper, attribute-only namespace
+
+**** Mechanism
+Attacker exploits the verifier's namespace-context handling
+during canonicalisation by placing the signed element as a child
+of a sibling that re-declares prefixes, hoping the verifier's
+canonical form excludes namespace declarations the application's
+consumer expects.
+
+**** Defense
+Use Exclusive C14N for SignedInfo and Reference content, with the
+=InclusiveNamespaces/PrefixList= attribute populated for any
+prefix used in the signed subtree (xs:, xsi:, etc.).
+
+*** XSW4-6 — SOAP Header / Body wrapping variants
+
+**** Mechanism
+Combinations involving the SOAP Header element: an attacker stuffs
+the signed Body into a security header child, then provides a new
+Body with malicious content.  Some verifiers happily verify the
+header copy and let the application read the new Body.
+
+**** Defense
+- Verify that the Reference URI points to a SOAP Body or a
+  whitelisted header element class — refuse references that point
+  into ad-hoc wrapper elements.
+- WS-SecurityPolicy assertions like =sp:RequireSignedBody= /
+  =sp:RequireSignedTimestamp= make this enforceable at policy
+  layer.
+
+*** XSW7-8 — Schema-aware variants (Somorovsky)
+
+**** Mechanism
+Same wrapping idea but constructed so that the resulting document
+remains valid against the application's XSD.  Schema validation
+alone cannot detect XSW; combining schema validation with strict
+reference resolution closes the loophole.
+
+**** Defense
+Strict reference + position-based binding.  Schema validation does
+NOT defend against XSW on its own.
+
+*** XSW general defenses
+
+- *Mandatory*: implement strict reference resolution.  After
+  verification, walk the document and confirm each signed
+  element's ID is unique and that the application consumes the
+  same element by direct pointer/iterator, not by re-querying for
+  the ID.
+- Validate against an XSD that forbids stray elements in the
+  positions XSW would exploit (less reliable; XSW7-8 work around
+  this).
+- Reject any element that carries an =Id= attribute outside the
+  small allowlist of types that legitimately need them
+  (Body, Timestamp, BinarySecurityToken, …).
+- Treat each =Reference= URI as an *attestation* about a single
+  element, not a token granting trust to its parent.
+
+** Canonicalisation (C14N) attacks                                          :LANDMINE:
+
+Canonicalisation is where almost every spec-aware attacker focuses.
+A wrong C14N implementation produces a different byte stream than
+the signer intended, and the signature verification fails or
+succeeds against the wrong content.  Worse, a *spec-divergent* C14N
+implementation can produce the same canonical form for two
+semantically different documents — letting the attacker substitute
+content under a still-valid signature.
+
+*** Choice of canonicalisation algorithm
+
+**** Mechanism
+xmldsig allows multiple C14N algorithms in =CanonicalizationMethod=.
+Inclusive C14N and Exclusive C14N differ in how inherited
+namespace declarations are emitted.  Choosing the wrong one for the
+context (e.g. Inclusive C14N inside a SOAP envelope where
+namespaces are inherited from the soap: ancestor) produces canonical
+forms that are not what the application thinks it signed.
+
+**** Defense
+- Always use Exclusive C14N (=http://www.w3.org/2001/10/xml-exc-c14n#=)
+  for WS-Security signed elements.  Reject =CanonicalizationMethod=
+  values that are not Exclusive C14N (or its WithComments variant)
+  unless explicitly opted in.
+- Refuse algorithms not on a whitelist.
+
+*** Comments-on vs comments-off variants
+
+**** Mechanism
+=xml-c14n11= and =xml-exc-c14n= each have a =WithComments= variant.
+Mismatched variants between signer and verifier produce different
+canonical forms.
+
+**** Defense
+Honour exactly the algorithm advertised in =CanonicalizationMethod=,
+and verify the algorithm is what =xb= or its policy expects.
+
+*** Namespace inheritance (Exclusive C14N)
+
+**** Mechanism :LANDMINE:
+Exclusive C14N must emit namespace declarations only for prefixes
+*visibly utilised* in the canonicalised subtree.  "Visibly
+utilised" means the prefix appears as a name component
+(=ns:elt=, =ns:attr=) somewhere inside.  Implementations
+historically miscount: emit declarations the spec forbids (changing
+the canonical form), or fail to emit declarations the spec
+requires (signing a form different from what the verifier sees).
+
+If the signer's implementation emits a different namespace set than
+the verifier's, the digest mismatches and verification (correctly)
+fails.  But if BOTH are wrong in compatible ways and the attacker
+controls one, the attacker can craft documents whose canonical form
+matches the signer's expectation but whose post-canonicalisation
+content differs from what the application consumes.
+
+**** Defense
+- Implement Exclusive C14N strictly to spec, with thorough test
+  vectors from the W3C interop suite.
+- Test against xmlsec1's C14N output; treat any divergence as a
+  bug.
+- Track the *visibly-utilised* set explicitly per element; do not
+  rely on "emit every namespace I've seen" or "emit every namespace
+  declared on the root".
+
+*** =InclusiveNamespaces/PrefixList=
+
+**** Mechanism
+Exclusive C14N's =InclusiveNamespaces= element lists prefixes that
+should be treated as if visibly utilised even if the canonicaliser
+cannot tell.  Ignoring this list, or honouring it without bounds,
+both break.
+
+**** Defense
+- Honour the list as documented.
+- Limit it to a hard cap (e.g. 32 entries) to bound DoS.
+
+*** Attribute ordering
+
+**** Mechanism
+xmldsig requires attributes ordered by namespace URI then by local
+name.  Implementations that order by source-document order, or by
+prefix then local name, produce different canonical forms.
+
+**** Defense
+- Sort by =(namespace_uri, local_name)= using a stable sort.
+- Test with attributes whose default namespace is the empty string
+  vs. inherited.
+
+*** Whitespace handling
+
+**** Mechanism
+- =xml:space="preserve"= must propagate via inheritance through
+  ancestors.  Forgetting this lets whitespace be silently
+  collapsed in canonicalisation but not at consumer time.
+- Whitespace inside attribute values must be normalised per
+  XML 1.0 §3.3.3.  This is *attribute value normalisation*, easy to
+  get wrong (newlines vs spaces, character references).
+- Whitespace outside the document element is not part of the
+  signed content but appears in some canonical-form variants.
+
+**** Defense
+- Implement attribute-value normalisation in the parser, not in
+  C14N.  Use the parser's normalised attribute values directly.
+- Track =xml:space= up the tree; do not assume "default".
+
+*** Character entities and numeric character references
+
+**** Mechanism
+- =&lt;= vs =<= in CDATA vs PCDATA: canonical form must encode the
+  character predictably (xmldsig uses =&lt; &gt; &amp; &quot; &#xD;=
+  in attribute values).
+- Numeric character references (=&#65;=) must expand to the
+  character then re-encode per the canonicalisation rules.
+- DTD-defined entities expand BEFORE canonicalisation; if the DTD
+  is external and not loaded, content silently differs.
+
+**** Defense
+- Run canonicalisation on the post-parse infoset, not the raw
+  source bytes.
+- Reject documents that contain external entity references at
+  parse time (xb already does this in the expat hardening).
+- Pre-expand internal entities in the parser.
+
+*** Unicode normalisation
+
+**** Mechanism
+xmldsig does NOT mandate Unicode normalisation.  An attacker can
+construct a document where the content under the signature contains
+combining characters or other Unicode quirks that look identical to
+a different Unicode sequence the application then consumes (e.g.
+NFC-normalised vs NFD-normalised).
+
+**** Defense
+- Document the assumption clearly: signed content is byte-identical
+  after C14N.  Application-level comparison is byte-comparison, not
+  Unicode-equivalence.
+- For high-stakes use cases, normalise to NFC at the application
+  layer before consuming, AND verify that the normalised form
+  matches the canonical form the signer used.
+
+*** =xml:lang=, =xml:base=, =xml:id= inheritance
+
+**** Mechanism
+Exclusive C14N strips =xml:*= attributes that aren't visibly
+utilised in the subtree.  But =xml:base= and =xml:lang= can change
+the meaning of relative URIs and language-sensitive content.  An
+attacker who controls the parent context can change the
+interpretation of signed content without changing the bytes
+canonicalised.
+
+**** Defense
+- Treat =xml:base= as ALWAYS visibly utilised (treat as if
+  =InclusiveNamespaces= included =xml=).
+- Resolve all relative URIs at signing time, not consumption time.
+
+*** Comments inside attribute values (impossible in well-formed XML, but…)
+
+**** Mechanism
+Some buggy XML parsers permit constructs that the spec forbids.
+The signer and verifier may use different parsers and disagree on
+whether the construct is well-formed.
+
+**** Defense
+Use the same parser implementation for signer and verifier
+end-to-end (libxml2 + xmlsec is the common pairing).  Or
+double-canonicalise: parse the canonical bytes again with a strict
+parser and verify the second canonical form matches the first.
+
+*** =DOCTYPE= and entity expansion in canonicalised content
+
+**** Mechanism
+A signed element may reference an internal entity from the
+=DOCTYPE=.  If the verifier strips =DOCTYPE= during processing
+but expands the entity at parse time, the canonical form of the
+verifier and the consumer can diverge.
+
+**** Defense
+- xb already refuses external entities by default.  Maintain that
+  for signed content.
+- Reject documents whose =DOCTYPE= contains entity declarations
+  used inside signed elements.
+
+*** xsi:type, xsi:nil
+
+**** Mechanism
+=xsi:type= changes the schema interpretation of an element's
+content without changing its serialisation.  An attacker can
+re-type an element after canonicalisation if the application
+re-validates against schema after consumption.
+
+**** Defense
+- Strip schema-interpretation steps from the post-verification path.
+- Re-validate AFTER signature verification, against the schema, and
+  fail if =xsi:type= differs from what was canonicalised.
+
+** Algorithm substitution / downgrade                                       :LANDMINE:
+
+xmldsig's =SignatureMethod= and =DigestMethod= elements are
+attacker-influenced (they live inside =SignedInfo= but the verifier
+must read them BEFORE knowing whether the signature is valid).  An
+attacker can advertise a weak algorithm hoping the verifier accepts
+it.
+
+*** =alg=none= equivalents
+
+**** Mechanism
+xmldsig has no literal =none= but has been bypassed via:
+- =SignatureMethod= pointing at an algorithm the verifier does not
+  understand → some libraries treat as success.
+- Empty =SignatureValue= → some libraries treat as "no signature
+  to verify, return ok".
+- Stripped =Signature= element → application bypass.
+
+**** Defense
+- Whitelist permitted =SignatureMethod= and =DigestMethod= URIs.
+  Reject anything else.
+- Refuse empty / missing =SignatureValue=.
+- Refuse documents that lack a =Signature= element when policy
+  requires one.
+
+*** Legacy hash algorithms
+
+**** Mechanism
+- MD5 (=http://www.w3.org/2001/04/xmldsig-more#rsa-md5=).
+- SHA-1 (=http://www.w3.org/2000/09/xmldsig#rsa-sha1=,
+  =http://www.w3.org/2000/09/xmldsig#sha1=).
+Both have practical collisions for some workflows.
+
+**** Defense
+- Whitelist =rsa-sha256= and stronger only.  Refuse SHA-1 entirely
+  for new content.  SHA-1 may be retained ONLY for signature
+  verification of historical archives, behind an explicit opt-in
+  flag, with a documented sunset date.
+- Refuse MD5 unconditionally.
+
+*** RSA key size / curve
+
+**** Mechanism
+- 1024-bit RSA is factorable today by well-resourced attackers.
+- =KeyInfo= can carry an arbitrarily small modulus.
+- ECDSA curves like P-192 are deprecated.
+
+**** Defense
+- Enforce RSA modulus ≥ 2048 bits.
+- Whitelist ECDSA curves: P-256, P-384, P-521.  Refuse P-192,
+  brainpool variants by default.
+- Refuse =RSAKeyValue= modulus that does not pass a primality
+  sanity check (no obvious low factors).
+
+*** Signature value length attacks
+
+**** Mechanism
+RFC 2104 HMAC defines an =HMACOutputLength= parameter; xmldsig
+inherited this.  CVE-2009-0217 was the discovery that an attacker
+could specify =HMACOutputLength=1=, reducing brute force to 50%
+chance of forgery.
+
+**** Defense
+- Refuse =HMACOutputLength= less than 128 bits.
+- Refuse =HMACOutputLength= less than 50% of the underlying hash's
+  output size.
+
+*** Symmetric vs. asymmetric confusion
+
+**** Mechanism
+A verifier configured with an RSA public key in its trust store
+may, on receipt of an =hmac-sha256= signature, accept the RSA
+public key bytes as the HMAC key.  Result: anyone with knowledge
+of the (public!) RSA key can forge signatures.
+
+**** Defense
+- Bind each trust anchor to a specific algorithm class.  An RSA
+  cert must not be used to verify HMAC signatures.
+- Refuse =SignatureMethod= that does not match the
+  =KeyInfo= type.
+
+** Reference URI manipulation
+
+*** Empty / fragment-empty Reference
+
+**** Mechanism
+=<Reference URI="">= or =<Reference URI="#">= references the entire
+document.  Combined with an enveloped-signature transform, this is
+the standard way to sign a SOAP envelope.  But empty URIs can also
+be exploited:
+- Document is mutated post-canonicalisation by an unsigned
+  ancestor's modification → see XSW.
+- Empty URI bypasses ID lookup, so XSW7-8 cannot use ID-based
+  defenses against this style.
+
+**** Defense
+- For empty / "#" Reference, require the canonicalisation algorithm
+  to be Exclusive C14N AND the transform list to include the
+  enveloped-signature transform.
+- Apply XSW position-binding defenses to the entire document, not
+  just to ID-anchored references.
+
+*** External Reference URIs
+
+**** Mechanism
+=<Reference URI="http://attacker/x">= asks the verifier to fetch
+=http://attacker/x= and verify the signature against its bytes.
+Even if the bytes match, the verifier has just performed an
+attacker-directed HTTP request — SSRF, plus a side channel for
+network-position attacks.
+
+**** Defense
+- Refuse any =Reference URI= whose scheme is not =""=, =#=, or
+  =cid:= (for MTOM).
+- If an external reference is genuinely needed, gate it through the
+  same SSRF protections as schema fetching (allowlist + IP filter).
+
+*** =cid:= references and MTOM/XOP
+
+**** Mechanism
+=cid:= references point at MIME attachments.  An attacker who can
+inject an attachment with a chosen Content-ID can satisfy the
+reference even if no original attachment exists.
+
+**** Defense
+- Resolve =cid:= references against ONLY the message's own
+  attachments, with case-insensitive Content-ID matching (RFC
+  2392).  Verify exactly one attachment matches.
+- Refuse attachments whose Content-ID is duplicated within the
+  message.
+
+*** Transform pipeline abuse
+
+**** Mechanism
+xmldsig allows a chain of =<Transform>= elements before
+canonicalisation.  Standard transforms: enveloped-signature,
+xpath, xpath2, xslt, base64.  Each is a vector:
+- *XSLT*: arbitrary computation, file-system access via
+  =document()=.
+- *XPath*: complex evaluation, function-based attacks.
+- *enveloped-signature*: the only mandatory transform; can be
+  dropped to make the signature cover itself.
+
+**** Defense
+- Whitelist transforms.  Default allowlist:
+  - =http://www.w3.org/2000/09/xmldsig#enveloped-signature=
+  - =http://www.w3.org/TR/2001/REC-xml-c14n-20010315= (deprecated
+    but sometimes seen)
+  - =http://www.w3.org/2001/10/xml-exc-c14n#= (Exclusive C14N as
+    the final transform)
+- Refuse XSLT and XPath transforms unconditionally unless an
+  application explicitly opts in for a specific narrow use case.
+- Refuse documents with more than 2 transforms per Reference.
+
+*** Transform input/output type confusion
+
+**** Mechanism
+Some transforms produce *node-sets*, others produce *octet
+streams*.  A spec-conformant pipeline must serialise node-sets
+through a final canonicalisation transform; pipelines that skip
+that step or apply transforms in the wrong order yield a different
+canonical form than the signer intended.
+
+**** Defense
+- Require the final transform to be a canonicalisation algorithm.
+- Reject any pipeline whose intermediate types do not match.
+
+** Reference resolution → application binding (strict reference)
+
+The structural defense against XSW.  Easy to omit because once the
+crypto says "ok", the temptation is to stop.
+
+*** Same-ID attack (post-verification)
+
+**** Mechanism
+After =Reference URI="#body1"= verifies, the application looks up
+=#body1= a SECOND time (e.g. via XPath, or by re-parsing) and uses
+the wrong element.
+
+**** Defense
+- After verification, hand the application a *pointer* to the
+  verified element.  Never let the application re-resolve by ID.
+- Enforce uniqueness of every ID in the document (XML spec already
+  requires this; not all parsers enforce).
+
+*** Trust-bleeding
+
+**** Mechanism
+The application reasons: "the signed element is inside =<Header>=,
+therefore the entire =<Header>= is signed".  Wrong: only the
+specific element listed in a =Reference= is signed.
+
+**** Defense
+- API surface should expose only the signed element.  An accessor
+  like "signed_security_token()" should return the verified
+  =BinarySecurityToken= element, not the entire =<Security>=
+  header.
+- Document the trust scope at every accessor.
+
+** =KeyInfo= and certificate validation
+
+*** Trusting =KeyInfo= without anchoring
+
+**** Mechanism :LANDMINE:
+=KeyInfo= can carry a self-signed cert, an =RSAKeyValue= with the
+attacker's public key, or a =KeyName= claim.  A naive verifier:
+
+1. Reads =KeyInfo=.
+2. Verifies the signature against the cert in =KeyInfo=.
+3. Returns "valid".
+
+This is the equivalent of "I signed the document with my key, and
+the document also says 'trust my key'".  Anyone can forge such a
+message.
+
+**** Defense
+- =KeyInfo= is a *hint*, not a trust statement.  The verifier must
+  match the cert/key in =KeyInfo= against a trust anchor it
+  obtained out-of-band.
+- For X.509: build a chain from the leaf to a trusted CA in the
+  application's trust store.  Use OpenSSL =X509_verify_cert= or
+  equivalent.
+- For raw-key flows: refuse unless the key fingerprint is in a
+  caller-supplied allowlist.
+
+*** Cert chain not validated
+
+**** Mechanism
+The leaf cert in =KeyInfo= is signed by an intermediate; the
+intermediate by a CA.  A verifier that checks only the leaf-to-
+intermediate link, or only the leaf signature, accepts certs from
+unrelated CAs.
+
+**** Defense
+Use a full PKIX chain validation: leaf → intermediate(s) → trusted
+root, with name constraints, key-usage extensions, basic-
+constraints CA flag, and path-length checks.
+
+*** Cert revocation
+
+**** Mechanism
+Revoked certs continue to be cryptographically valid until their
+expiry.  Signed messages from a stolen key remain accepted unless
+revocation is checked.
+
+**** Defense
+- Check CRLs (=CRLDistributionPoints=) at validation time.
+- Or use OCSP (=AuthorityInfoAccess=) for a real-time check.
+- Or use OCSP stapling embedded in =KeyInfo=
+  (=ds11:OCSPResponse=).
+- Refuse to verify signatures whose cert lacks a CRL/OCSP
+  reference unless the application explicitly opts out (e.g. for
+  air-gapped use).
+
+*** Cert validity period
+
+**** Mechanism
+Cert expired or not-yet-valid certs accepted.  Mostly an
+implementation oversight.
+
+**** Defense
+- Compare =notBefore=/=notAfter= to current time, with the same
+  skew window as Timestamp validation.
+- Refuse if the message's =Created= is outside the cert's validity
+  window.
+
+*** Wrong key-usage extension
+
+**** Mechanism
+A cert intended for TLS server authentication is reused for XML
+signing because the verifier doesn't check Extended Key Usage.
+
+**** Defense
+- Require =digitalSignature= in =KeyUsage=.
+- Optionally require an EKU OID specific to the application.
+
+*** Cert subject not bound to context
+
+**** Mechanism
+The verifier checks that the signature is cryptographically valid
+and the cert chains to a trusted CA, but does not check that the
+cert's subject (CN/SAN/email) corresponds to the principal the
+application expects.  Any valid cert from the same CA satisfies the
+check.
+
+**** Defense
+- After PKIX validation, verify the cert's subject matches the
+  application's expected principal.  This is the analogue of TLS
+  hostname verification.
+
+*** =RetrievalMethod= indirection
+
+**** Mechanism
+=KeyInfo= can contain =<RetrievalMethod URI="..."/>= which directs
+the verifier to fetch the actual key material from another
+location.  External URLs are SSRF; same-document references are
+indirection that complicates audit.
+
+**** Defense
+- Refuse =RetrievalMethod= with non-empty / non-=#= URIs.
+- For same-document =RetrievalMethod=, follow once and treat the
+  target as if it had been embedded directly.  Refuse cycles.
+
+*** =SecurityTokenReference= chains (WS-Security specific)
+
+**** Mechanism
+WSS uses =wsse:SecurityTokenReference= to point from a signature
+to a token.  References can chain (KeyIdentifier →
+ThumbprintSHA1 → reference to a remote token store).  Each link
+is an opportunity to substitute keys.
+
+**** Defense
+- Resolve STR references against ONLY the same message's
+  =Security= header.
+- Refuse STR types beyond a small allowlist (Direct Reference,
+  KeyIdentifier with X509SubjectKeyIdentifier).
+- Refuse =RemoteReference=, =Embedded= with =URI=, and any other
+  vector that pulls keys from outside the message.
+
+** Replay attacks
+
+*** Message replay
+
+**** Mechanism
+Attacker records a valid signed message and replays it later.  The
+signature still verifies.  The application acts on it twice.
+
+**** Defense
+- WSS Timestamp with bounded =Created=/=Expires= and the
+  replay-cache pattern xb already implements (Phase 3 §3.6).
+- The Timestamp itself MUST be inside the signature, otherwise an
+  attacker can rewrite it.
+
+*** Signed-element replay (cross-message)
+
+**** Mechanism
+Attacker extracts a signed =BinarySecurityToken= or signed
+=Assertion= from one message and embeds it in a new message.  The
+crypto verifies.  Defense layer above must reject the cross-message
+context.
+
+**** Defense
+- Bind every signed element to its enclosing message via the
+  =MessageID= and =Created= timestamp, AND require those to also
+  be inside the signature.
+- Replay caches keyed on (signature_value, MessageID) reject
+  exact duplicates.
+
+*** Sub-message replay
+
+**** Mechanism
+Mid-stream attacker replays an authenticated request part-way
+through a session, hoping to be re-authorised by token validity
+alone.
+
+**** Defense
+- TLS channel binding: include the TLS exporter into the signed
+  content (=tls-unique= or =tls-exporter=).  RFC 5929 / RFC 9266.
+
+** Denial of service
+
+*** Algorithm complexity
+
+**** Mechanism
+A signed document can include 10 000 =<Reference>= elements,
+each with a deeply nested transform pipeline.  Each Reference
+requires canonicalisation + digest, multiplying CPU cost.
+
+**** Defense
+- Cap Reference count per Signature (e.g. 10).
+- Cap Transform count per Reference (e.g. 2).
+
+*** Billion-laughs / quadratic blowup inside signed content
+
+**** Mechanism
+Internal-entity expansion happens BEFORE canonicalisation.  A
+billion-laughs payload inside a signed element exhausts memory
+during canonicalisation.
+
+**** Defense
+- xb's expat hardening already caps amplification.  Maintain it
+  through the verifier's parser configuration.
+
+*** Large RSA modulus
+
+**** Mechanism
+A =KeyInfo= cert with a 32 768-bit RSA modulus takes seconds to
+verify.  A Reference can re-trigger this many times.
+
+**** Defense
+- Cap RSA modulus at a sane upper bound (e.g. 8192 bits).
+- Cap signature verification CPU time per request.
+
+*** Recursive transform pipelines
+
+**** Mechanism
+An XSLT transform invokes another XSLT transform recursively;
+each level allocates stack and heap.
+
+**** Defense
+- Reject XSLT transforms by default.
+- If allowed, run with a bounded sandbox (CPU + memory + time
+  limits, no I/O, no document() function).
+
+** Crypto-primitive attacks
+
+*** Bleichenbacher PKCS#1 v1.5 padding oracle
+
+**** Mechanism
+RSA-PKCS#1 v1.5 has a known padding oracle.  Verifiers that return
+distinguishable error messages for "padding wrong" vs "signature
+wrong" leak bits.
+
+**** Defense
+- Use RSA-PSS for new signatures (=rsa-pss-sha256=).
+- For verification, return a SINGLE generic error for any failure;
+  do not distinguish padding errors from signature errors at the
+  API.
+
+*** Signature malleability
+
+**** Mechanism
+Some signature schemes (ECDSA without low-S enforcement) admit
+multiple valid signatures for the same message.  An attacker who
+captures one can produce another, creating a uniqueness violation
+in replay caches keyed on the signature value.
+
+**** Defense
+- For ECDSA, enforce low-S form (=BIP-62= rules).
+- For replay caches, key on =(MessageID, Created)= rather than
+  signature value.
+
+*** ECDSA k-reuse
+
+**** Mechanism
+If the signer uses the same nonce =k= for two distinct messages,
+the private key can be recovered from the two signatures.  This is
+a SIGNER-side bug, but a verifier seeing such a pair MUST detect
+and refuse the second signature.
+
+**** Defense
+Implement RFC 6979 deterministic ECDSA on the signer side.
+Verifier-side: there is no way to detect k-reuse from a single
+signature, but logging signature pairs to allow offline analysis
+is reasonable.
+
+*** Timing side channels
+
+**** Mechanism
+Non-constant-time signature comparison or modular exponentiation
+leaks key material to an attacker measuring response time.
+
+**** Defense
+- Use OpenSSL's =EVP_DigestVerifyFinal= which is constant-time on
+  the comparison.
+- For HMAC verification, use =CRYPTO_memcmp= (xb already does
+  this for UsernameToken digest).
+
+** WS-Security specific attacks
+
+*** Multiple =Security= headers
+
+**** Mechanism
+WSS allows multiple =Security= headers, each targeted at a
+different role.  A verifier processing the wrong one validates a
+signature that doesn't apply to this node.
+
+**** Defense
+- Only the =Security= header whose =role=/=actor= matches this
+  node is in scope.  xb's Phase 3 mustUnderstand role filter
+  applies here too.
+
+*** =UsernameToken= as signing token
+
+**** Mechanism
+WSS allows deriving a key from a =UsernameToken= for signing.
+This hashes the password with a salt → a low-entropy key that
+permits offline brute-force.
+
+**** Defense
+- Refuse signed messages whose =SecurityTokenReference= points to
+  a =UsernameToken=.  Use only X.509 or Kerberos tokens for
+  signing.
+
+*** =BinarySecurityToken= ValueType / EncodingType mismatch
+
+**** Mechanism
+A token claims =ValueType= "X509v3" but the bytes are some other
+format.  The verifier may parse the bytes as X.509 anyway and
+extract a public key from a non-cert structure, leading to
+misverification.
+
+**** Defense
+- Verify =ValueType= matches the actual bytes.  Refuse mismatched
+  tokens.
+
+*** =DerivedKeyToken= attacks
+
+**** Mechanism
+WS-SecureConversation derives keys from a session token.  If the
+nonce / generation parameters are short, derivable keys collide.
+
+**** Defense
+- Refuse =DerivedKeyToken= with =Length= < 128 bits or
+  =Generation= cycle that exceeds a small cap.
+
+*** Multiple signatures over the same content
+
+**** Mechanism
+Two =Signature= elements, both pointing at the same Body, with
+different keys.  Application picks "the first one" or "any one".
+An attacker who controls one key wins by stripping the other.
+
+**** Defense
+- Define policy: which signature is authoritative?  Reject if
+  multiple signatures over the same Reference are present unless
+  the application explicitly handles multi-signature.
+
+** Cross-spec confusion: signature + encryption
+
+*** Sign-then-encrypt vs encrypt-then-sign
+
+**** Mechanism
+When both signature and encryption are applied, order matters.
+Sign-then-encrypt: an attacker who decrypts can re-encrypt to
+themselves and re-sign with their own key.  Encrypt-then-sign:
+an attacker who has the symmetric key can sign new content as
+the original signer.
+
+**** Defense
+- Specify and enforce the order in WS-SecurityPolicy.
+- Refuse messages whose order does not match policy.
+
+*** Adaptive chosen-ciphertext on signed-and-encrypted messages
+
+**** Mechanism
+WS-Security's RSA-OAEP / RSA-1.5 in =EncryptedKey= is vulnerable
+to Bleichenbacher-style attacks even when the message is signed,
+because the verifier processes the signature only AFTER
+decrypting.  The decrypt failure reveals plaintext bits.
+
+**** Defense
+- Always validate the signature BEFORE decrypting (when sign-
+  then-encrypt) or refuse to surface decryption errors with
+  distinguishable timings.
+- Use RSA-OAEP (=http://www.w3.org/2009/xmlenc11#rsa-oaep=) instead
+  of RSA-1.5.  Refuse RSA-1.5 by default.
+
+** Implementation pitfalls (C++ specific)
+
+*** Memory ownership across canonicalisation
+
+A C14N implementation walks the parsed XML tree and emits bytes.
+Lifetime confusion between the parse buffer and the emit buffer
+leads to dangling references — typically as use-after-free in
+namespace-stack frames.  Concrete failure modes:
+
+- =std::string_view= into the parse buffer outliving the parse
+  callback.
+- Recursive descent with iterator invalidation on
+  =std::vector<namespace_decl>= push_back during a child's recurse.
+- Move-semantics surprises when the namespace stack is moved
+  rather than copied across recursion levels.
+
+**Mitigation**: always copy strings out of the parse buffer into
+owned storage before recursion.  Treat the namespace stack as
+immutable per recursion level.
+
+*** Integer overflow in canonical-length computation
+
+**** Mechanism
+=size_t total = sum of attribute_count * average_attribute_size= can
+overflow on adversarial input.
+
+**** Defense
+- =checked_add= / =checked_mul= via
+  =__builtin_add_overflow= / =__builtin_mul_overflow=
+  for every length / count summation.
+
+*** Stack overflow in recursive descent
+
+**** Mechanism
+A deeply nested XML document recurses through canonicalisation
+until the stack overflows.  No SIGSEGV → silent UB.
+
+**** Defense
+- Iterative C14N rather than recursive, OR
+- Recursion-depth check (e.g. 1024) at every recurse boundary.
+
+*** Locale-dependent comparisons
+
+**** Mechanism
+=std::tolower= and =std::sort='s default comparator are locale-
+sensitive.  Two implementations on different locales produce
+different canonical orders.
+
+**** Defense
+- Use locale-independent ASCII helpers.  xb already has these in
+  several places.
+- Use =std::ranges::sort= with explicit comparators that don't go
+  through locale.
+
+*** Floating-point in cert-validity arithmetic
+
+**** Mechanism
+Some cert-time libraries do their arithmetic in =double=, losing
+sub-second precision and rounding edge cases.
+
+**** Defense
+- Use =std::chrono::sys_seconds= integer arithmetic for all time
+  comparisons.  xb's wss_validate already does this.
+
+*** Exception-safety in OpenSSL callbacks
+
+**** Mechanism
+OpenSSL is a C library; callbacks set via =ENGINE_set_*= or
+=X509_STORE_set_verify_cb= MUST NOT throw — exceptions through
+extern "C" boundaries are UB in most ABIs.
+
+**** Defense
+- Wrap every callback body in =try { ... } catch (...) { return
+  failure; }=.
+
+*** RAII for OpenSSL handles
+
+**** Mechanism
+OpenSSL handles (=EVP_PKEY=, =X509=, =EVP_MD_CTX=) leak on early
+returns.  Long verifier flows have many early returns.
+
+**** Defense
+- =std::unique_ptr= with custom deleter for every OpenSSL handle.
+  xb already has =md_ctx_ptr= in =wss_crypto.cpp= as the pattern.
+
+** Spec-ambiguity / interop bugs
+
+*** =Id= vs =id= vs =ID= attribute
+
+**** Mechanism
+xmldsig allows multiple attribute names for the ID role:
+=wsu:Id= (WSS), =Id= (xmldsig), =ID= (DTD-declared), =xml:id=
+(XML-ID Recommendation).  Implementations differ on which to honour
+during =Reference URI="#id"= resolution.
+
+**** Defense
+- Implement a documented allowlist of ID-bearing attributes.  WSS
+  uses =wsu:Id=; xmldsig uses =Id=; the verifier should accept
+  both and refuse all others by default.
+- Maintain a strict mapping in the resolver — do not silently fall
+  through to any attribute named "id" / "ID".
+
+*** Default namespace propagation
+
+**** Mechanism
+=<root xmlns="urn:foo">=:  child elements live in =urn:foo= unless
+they re-declare.  An Exclusive C14N implementation that strips
+the default namespace declaration from a sub-tree changes the
+sub-tree's element namespaces silently.
+
+**** Defense
+- Track the default namespace separately from prefixed namespaces.
+  Always emit the default namespace declaration in the
+  canonical-form output if it is in scope.
+
+*** Trailing whitespace in base64 =SignatureValue=
+
+**** Mechanism
+Some serialisers add a trailing newline; some strip it; some
+embed soft line breaks inside the base64 body.  xmldsig says
+implementations SHOULD ignore whitespace but MAY refuse it.
+Mismatches cause spurious "signature mismatch" failures or, worse,
+attacker-controllable canonicalisation differences.
+
+**** Defense
+- Strip ASCII whitespace from base64 input before decode.
+- Reject base64 input with non-base64 / non-whitespace characters.
+
+*** =xs:dateTime= comparison precision
+
+**** Mechanism
+=Created= timestamps may have microsecond / nanosecond precision.
+A verifier using second-precision comparison may accept a stale
+token that is technically expired by 0.9 seconds.
+
+**** Defense
+- Normalise to seconds via floor() consistently between sign and
+  verify.  xb's wss_validate already uses second-precision.
+
+** Test-corpus-quality concerns
+
+*** Lack of negative test vectors
+
+**** Mechanism
+A verifier developed against only "good signatures pass" tests
+silently accepts bad signatures (the worst possible failure).
+
+**** Defense
+- The W3C Interop test suite plus Apache Santuario's interop suite
+  should be the baseline.
+- Add a *negative* corpus: each entry should fail verification with
+  a documented reason.  Tests verify that the documented reason is
+  in fact reported.
+- Add the academic XSW test vectors (Somorovsky's PhD thesis
+  ships these).
+
+*** Fuzz coverage
+
+**** Mechanism
+Hand-written tests find bugs the developer thought of.  Coverage-
+guided fuzzing finds bugs nobody thought of.
+
+**** Defense
+- libFuzzer harness for the verifier with a seed corpus of valid
+  WS-Security messages.  xb's expat fuzzer is the template.
+- Differential fuzzing against xmlsec1: any input where xb and
+  xmlsec1 disagree on validity is a bug in one of them.
+
+* Defense layers (recommended ordering)
+
+For a Phase 3b implementation, the following ordering puts the
+high-impact, low-cost defenses first:
+
+1. *Algorithm whitelist* — refuse anything not in
+   ={rsa-sha256, rsa-pss-sha256, ecdsa-sha256, ecdsa-sha384,
+   ecdsa-sha512, hmac-sha256}=, ={Exclusive C14N (with/without
+   comments)}=, ={enveloped-signature}=.
+2. *Structural defenses* (XSW): strict reference resolution,
+   ID-uniqueness checks, position-binding for Body / Timestamp /
+   BinarySecurityToken.
+3. *KeyInfo discipline*: never trust =KeyInfo= as authority; bind to
+   external trust anchor.
+4. *PKIX chain validation* via OpenSSL =X509_verify_cert=.
+5. *Time-bounded acceptance*: refuse certs outside their validity
+   window AND refuse messages outside the WSS Timestamp window.
+6. *Replay caches* on =(MessageID, Created)= and signature value.
+7. *Constant-time compare* for any signature byte comparison
+   (=CRYPTO_memcmp=).
+8. *Exclusive C14N* implementation with thorough W3C interop
+   coverage AND differential testing against xmlsec1.
+9. *Transform whitelist*: enveloped-signature only by default;
+   refuse XSLT and XPath unless an opt-in flag is set per
+   handler.
+10. *Reference URI restrictions*: empty / =#id= / =cid:= only;
+    refuse remote URIs.
+
+Items 1–7 are achievable independent of canonicalisation.  Items
+8–10 require the C14N work.
+
+* Open research questions
+
+These are concerns where the literature does not have a
+consensus answer.  An xb implementation should pick a position and
+document it.
+
+** Should the verifier ever fall back to =KeyInfo='s embedded cert?
+
+If the application's trust store does not contain a matching
+anchor, should the verifier accept the embedded cert and report
+"unverified, but cryptographically consistent"?  That signal is
+useful for some deployments (e.g. peer-cert pinning) but
+misleadingly named.
+
+** Should the verifier reject TODAY's SHA-1 signatures?
+
+NIST deprecated SHA-1 for digital signatures in 2011.  But large
+deployments (banks, telcos, government) still produce SHA-1-signed
+WSS messages.  Refusing them outright forces consumers to disable
+verification.  Recommended position: accept SHA-1 only behind an
+explicit opt-in =allow_sha1_for_legacy_interop=true= flag, with a
+documented sunset.
+
+** What is the canonical form of an =xs:dateTime= for replay-cache
+   keys?
+
+The replay cache must key on a value the attacker cannot vary
+without triggering verification failure.  =Created= is in the
+signature, so it's safe — but its lexical form may vary
+(=2026-04-28T07:00:00Z= vs =2026-04-28T07:00:00.000Z=).  Cache
+keys must compare on the parsed value, not the lexical form.
+
+** Should we surface the verifier's intermediate error reasons?
+
+A verifier that returns "signature does not verify against this
+cert chain because of a mismatched algorithm" leaks information
+useful for downgrade attacks.  But the same information is
+diagnostically useful for legitimate operators.  Recommended
+position: log detailed errors at the application layer; expose
+only a single generic =verification_failed= error to the network
+peer.
+
+* Summary checklist
+
+Before merging Phase 3b, the implementation must demonstrate:
+
+- [ ] Algorithm whitelist enforced; SHA-1 / MD5 / RSA-1.5 padding
+      refused by default.
+- [ ] Strict reference resolution: each verified Reference yields a
+      single, unique element pointer that the application accessor
+      consumes.
+- [ ] ID-uniqueness check: parser refuses or verifier refuses
+      duplicate IDs anywhere in the document.
+- [ ] Position-binding for SOAP =Body=, WSU =Timestamp=, WSSE
+      =BinarySecurityToken= verified by sample input.
+- [ ] =KeyInfo= validated against an externally-supplied trust
+      anchor; never trusted by itself.
+- [ ] Full PKIX chain validation via OpenSSL with name constraints,
+      basic-constraints, key-usage, EKU, expiry, and revocation
+      (CRL or OCSP) checked.
+- [ ] Cert subject bound to the application's expected principal.
+- [ ] Exclusive C14N implementation passes the W3C interop suite
+      AND differential-fuzzes clean against xmlsec1.
+- [ ] Transform pipeline whitelist enforced; XSLT and XPath
+      transforms refused by default.
+- [ ] Reference URIs restricted to empty / =#id= / =cid:= by
+      default.
+- [ ] Constant-time signature compare, OpenSSL handles RAII-managed.
+- [ ] Replay cache keyed on =(MessageID, Created, signature_value)=
+      with TTL bounded.
+- [ ] WSS Timestamp validation pre-condition verified before any
+      crypto.
+- [ ] Test corpus: W3C interop + Santuario interop + Somorovsky
+      XSW vectors + xb-specific negative cases.
+- [ ] libFuzzer harness running both =fuzzer,address,undefined=
+      AND a differential mode against xmlsec1.
+- [ ] =SECURITY.md= updated to remove the "Phase 3b deferred" note
+      once the defenses above are in place.
+- [ ] PLAN.org's "Phase 3b" subtree converted to "Phase 3b LANDED"
+      with per-checklist status.
