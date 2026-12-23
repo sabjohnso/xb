@@ -216,7 +216,10 @@ function(xb_generate_cpp)
   endif()
 
   # --- Collect dependencies for the custom command ---
-  set(xb_deps ${XB_GEN_SCHEMAS})
+  # An executable target in DEPENDS tracks the active configuration's binary.
+  # TARGET_FILE here makes CMake 3.31 look for xb_jcmd_model.hpp without
+  # its configuration directory when generating Ninja Multi-Config builds.
+  set(xb_deps ${xb_exe} ${XB_GEN_SCHEMAS})
   if(XB_GEN_WSDL)
     list(APPEND xb_deps "${XB_GEN_WSDL}")
   endif()
@@ -370,9 +373,7 @@ function(xb_generate_cpp)
 
     add_custom_target(${XB_GEN_TARGET}_generate DEPENDS "${stamp}")
 
-    # Build-order dependency: ensure the generator binary is built
-    # before the custom command runs (but don't re-trigger on binary
-    # timestamp changes across configs).
+    # Keep target ordering alongside the per-config file dependency.
     add_dependencies(${XB_GEN_TARGET}_generate ${xb_exe})
 
     add_library(${XB_GEN_TARGET} INTERFACE)
@@ -400,7 +401,7 @@ function(xb_generate_cpp)
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${xsd_tmp}" "${XB_GEN_XSD_OUTPUT}"
       COMMAND "${CMAKE_COMMAND}" -E touch "${xsd_stamp}"
-      DEPENDS "${XB_GEN_ENCODING}"
+      DEPENDS ${xb_exe} "${XB_GEN_ENCODING}"
       COMMENT "Generating XSD from BES for ${XB_GEN_TARGET}"
       VERBATIM)
 

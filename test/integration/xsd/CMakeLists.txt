@@ -21,9 +21,9 @@ xb_generate_cpp(
   GENERATE_DOCS)
 
 # --- XSD Translation Test ---
-# Use a proper custom_command with OUTPUT so Ninja can track the dependency
-# across all configs.
-set(XSD_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/xsd_generated)
+# Ninja tracks a command hash for every declared output. Keep these
+# files config-specific too, so switching back does not regenerate them.
+set(XSD_GEN_DIR ${CMAKE_CURRENT_BINARY_DIR}/xsd_generated/$<CONFIG>)
 set(XSD_GEN_HPP ${XSD_GEN_DIR}/xml_schema.hpp)
 set(XSD_GEN_CPP ${XSD_GEN_DIR}/xml_schema.cpp)
 set(XSD_GEN_NS_HPP ${XSD_GEN_DIR}/namespace.hpp)
@@ -50,6 +50,7 @@ add_custom_command(
     -P ${PROJECT_SOURCE_DIR}/cmake/xbCopyIfDifferent.cmake
   COMMAND ${CMAKE_COMMAND} -E touch ${XSD_GEN_STAMP}
   DEPENDS
+    xb::cli
     ${CMAKE_CURRENT_SOURCE_DIR}/XMLSchema.xsd
     ${CMAKE_CURRENT_SOURCE_DIR}/xml.xsd
   COMMENT "Generating XSD types for translation test"

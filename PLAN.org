@@ -1831,7 +1831,7 @@ parsers and element bindings by type identity without rebuilding keys.
 Pass the writer name to every emitter. Verify cross-namespace union
 references and compile generated bindings with a nondefault writer name.
 
-* TODO Incremental builds of generated code
+* DONE Incremental builds of generated code
 :PROPERTIES:
 :CUSTOM_ID: epic-incremental-builds-of-generated-code
 :END:
@@ -1839,7 +1839,7 @@ Incremental builds keep generated files current with their inputs and
 the generator. Tests verify that changes trigger regeneration and that
 unchanged builds skip it.
 
-** TODO Track the generator executable in CMake generation rules
+** DONE Track the generator executable in CMake generation rules
 :PROPERTIES:
 :CUSTOM_ID: feature-track-the-generator-executable-in-cmake-generation-rules
 :CLOSES: [[file:ISSUES.org::#issue-53][53 Stale output after generator changes]]

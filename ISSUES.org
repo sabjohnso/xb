@@ -1772,14 +1772,14 @@ declarations before any body uses them and order complete-type
 dependencies separately. Compile and run both input orders and include a
 recursive case. Sorting filenames alone cannot guarantee dependency order.
 
-* PLANNED 53 Stale output after generator changes
+* RESOLVED 53 Stale output after generator changes
 :PROPERTIES:
 :CUSTOM_ID: issue-53
 :PLAN-REF: [[file:PLAN.org::#feature-track-the-generator-executable-in-cmake-generation-rules][Track the generator executable in CMake generation rules]]
 :END:
 ** Description
 The custom command of [[file:test/integration/xsd/CMakeLists.txt::add_custom_command(][test/integration/xsd/CMakeLists.txt]] and the
-rules of [[file:cmake/xbGenerateCpp.cmake::Build-order dependency: ensure the generator binary is built][xbGenerateCpp.cmake]] depend on the schema files only.  The
+rules of [[file:cmake/xbGenerateCpp.cmake::Collect dependencies for the custom command][xbGenerateCpp.cmake]] depend on the schema files only.  The
 comment in xbGenerateCpp.cmake says that a change of the generator
 binary must not start the rule again.  Thus an incremental build keeps
 generated code from an old generator.
