@@ -15,7 +15,7 @@ TEST_CASE("rnc: empty grammar", "[rng_compact_parser]") {
   REQUIRE(pat.holds<grammar_pattern>());
   auto& g = pat.get<grammar_pattern>();
   REQUIRE(g.start);
-  CHECK(g.start->holds<ref_pattern>());
+  CHECK(g.start->holds<empty_pattern>());
 }
 
 TEST_CASE("rnc: namespace declaration", "[rng_compact_parser]") {
@@ -26,17 +26,13 @@ TEST_CASE("rnc: namespace declaration", "[rng_compact_parser]") {
   )");
   REQUIRE(pat.holds<grammar_pattern>());
   auto& g = pat.get<grammar_pattern>();
-  // start should reference the implicit define
-  // find define with element having ns = urn:test
   bool found = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>()) {
-        auto& sn = e.name.get<specific_name>();
-        if (sn.ns == "urn:test" && sn.local_name == "doc") { found = true; }
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>()) {
+    auto& sn = e.name.get<specific_name>();
+    if (sn.ns == "urn:test" && sn.local_name == "doc") { found = true; }
   }
   CHECK(found);
 }
@@ -49,14 +45,12 @@ TEST_CASE("rnc: default namespace", "[rng_compact_parser]") {
   )");
   auto& g = pat.get<grammar_pattern>();
   bool found = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>()) {
-        CHECK(e.name.get<specific_name>().ns == "urn:default");
-        found = true;
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>()) {
+    CHECK(e.name.get<specific_name>().ns == "urn:default");
+    found = true;
   }
   CHECK(found);
 }
@@ -69,15 +63,13 @@ TEST_CASE("rnc: datatypes declaration", "[rng_compact_parser]") {
   )");
   auto& g = pat.get<grammar_pattern>();
   // The element content should be a data_pattern with xsd datatypes library
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<data_pattern>()) {
-        auto& dp = e.content->get<data_pattern>();
-        CHECK(dp.datatype_library == xsd_dt);
-        CHECK(dp.type == "integer");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<data_pattern>()) {
+    auto& dp = e.content->get<data_pattern>();
+    CHECK(dp.datatype_library == xsd_dt);
+    CHECK(dp.type == "integer");
   }
 }
 
@@ -88,12 +80,10 @@ TEST_CASE("rnc: text pattern", "[rng_compact_parser]") {
   auto pat = p.parse("start = element doc { text }");
   auto& g = pat.get<grammar_pattern>();
   bool found_text = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<text_pattern>()) found_text = true;
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<text_pattern>()) found_text = true;
   CHECK(found_text);
 }
 
@@ -101,24 +91,19 @@ TEST_CASE("rnc: empty pattern", "[rng_compact_parser]") {
   rng_compact_parser p;
   auto pat = p.parse("start = element doc { empty }");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      CHECK(e.content->holds<empty_pattern>());
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  CHECK(e.content->holds<empty_pattern>());
 }
 
 TEST_CASE("rnc: notAllowed pattern", "[rng_compact_parser]") {
   rng_compact_parser p;
   auto pat = p.parse("start = element doc { notAllowed }");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      CHECK(
-          d.body->get<element_pattern>().content->holds<not_allowed_pattern>());
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  CHECK(g.start->get<element_pattern>().content->holds<not_allowed_pattern>());
 }
 
 // == Element and attribute ===================================================
@@ -130,19 +115,13 @@ TEST_CASE("rnc: element with text", "[rng_compact_parser]") {
     start = element doc { text }
   )");
   auto& g = pat.get<grammar_pattern>();
-  REQUIRE(!g.defines.empty());
-  bool found = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      REQUIRE(e.name.holds<specific_name>());
-      CHECK(e.name.get<specific_name>().local_name == "doc");
-      REQUIRE(e.content);
-      CHECK(e.content->holds<text_pattern>());
-      found = true;
-    }
-  }
-  CHECK(found);
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  REQUIRE(e.name.holds<specific_name>());
+  CHECK(e.name.get<specific_name>().local_name == "doc");
+  REQUIRE(e.content);
+  CHECK(e.content->holds<text_pattern>());
 }
 
 TEST_CASE("rnc: attribute pattern", "[rng_compact_parser]") {
@@ -152,18 +131,16 @@ TEST_CASE("rnc: attribute pattern", "[rng_compact_parser]") {
   )");
   auto& g = pat.get<grammar_pattern>();
   bool found_attr = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<attribute_pattern>()) {
-        auto& a = e.content->get<attribute_pattern>();
-        REQUIRE(a.name.holds<specific_name>());
-        CHECK(a.name.get<specific_name>().local_name == "type");
-        // Attribute names have empty namespace by default
-        CHECK(a.name.get<specific_name>().ns.empty());
-        found_attr = true;
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<attribute_pattern>()) {
+    auto& a = e.content->get<attribute_pattern>();
+    REQUIRE(a.name.holds<specific_name>());
+    CHECK(a.name.get<specific_name>().local_name == "type");
+    // Attribute names have empty namespace by default
+    CHECK(a.name.get<specific_name>().ns.empty());
+    found_attr = true;
   }
   CHECK(found_attr);
 }
@@ -177,15 +154,13 @@ TEST_CASE("rnc: group (comma) combinator", "[rng_compact_parser]") {
     start = element doc { element a { text }, element b { text } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<group_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<group_pattern>());
   }
 }
 
@@ -196,15 +171,13 @@ TEST_CASE("rnc: choice (pipe) combinator", "[rng_compact_parser]") {
     start = element doc { element a { text } | element b { text } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<choice_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<choice_pattern>());
   }
 }
 
@@ -215,15 +188,13 @@ TEST_CASE("rnc: interleave (ampersand) combinator", "[rng_compact_parser]") {
     start = element doc { element a { text } & element b { text } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<interleave_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<interleave_pattern>());
   }
 }
 
@@ -236,15 +207,13 @@ TEST_CASE("rnc: oneOrMore (+)", "[rng_compact_parser]") {
     start = element doc { element item { text }+ }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<one_or_more_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<one_or_more_pattern>());
   }
 }
 
@@ -255,15 +224,13 @@ TEST_CASE("rnc: zeroOrMore (*)", "[rng_compact_parser]") {
     start = element doc { element item { text }* }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<zero_or_more_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<zero_or_more_pattern>());
   }
 }
 
@@ -274,15 +241,13 @@ TEST_CASE("rnc: optional (?)", "[rng_compact_parser]") {
     start = element doc { element item { text }? }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        CHECK(e.content->holds<optional_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    CHECK(e.content->holds<optional_pattern>());
   }
 }
 
@@ -294,15 +259,13 @@ TEST_CASE("rnc: builtin string type", "[rng_compact_parser]") {
     start = element doc { string }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<data_pattern>()) {
-        auto& dp = e.content->get<data_pattern>();
-        CHECK(dp.datatype_library.empty());
-        CHECK(dp.type == "string");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<data_pattern>()) {
+    auto& dp = e.content->get<data_pattern>();
+    CHECK(dp.datatype_library.empty());
+    CHECK(dp.type == "string");
   }
 }
 
@@ -312,15 +275,13 @@ TEST_CASE("rnc: builtin token type", "[rng_compact_parser]") {
     start = element doc { token }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<data_pattern>()) {
-        auto& dp = e.content->get<data_pattern>();
-        CHECK(dp.datatype_library.empty());
-        CHECK(dp.type == "token");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<data_pattern>()) {
+    auto& dp = e.content->get<data_pattern>();
+    CHECK(dp.datatype_library.empty());
+    CHECK(dp.type == "token");
   }
 }
 
@@ -331,15 +292,13 @@ TEST_CASE("rnc: qualified data type (CName)", "[rng_compact_parser]") {
     start = element doc { xsd:integer }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<data_pattern>()) {
-        auto& dp = e.content->get<data_pattern>();
-        CHECK(dp.datatype_library == xsd_dt);
-        CHECK(dp.type == "integer");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<data_pattern>()) {
+    auto& dp = e.content->get<data_pattern>();
+    CHECK(dp.datatype_library == xsd_dt);
+    CHECK(dp.type == "integer");
   }
 }
 
@@ -350,20 +309,18 @@ TEST_CASE("rnc: data type with params", "[rng_compact_parser]") {
     start = element doc { xsd:string { minLength = "1" maxLength = "100" } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<data_pattern>()) {
-        auto& dp = e.content->get<data_pattern>();
-        CHECK(dp.datatype_library == xsd_dt);
-        CHECK(dp.type == "string");
-        REQUIRE(dp.params.size() == 2);
-        CHECK(dp.params[0].name == "minLength");
-        CHECK(dp.params[0].value == "1");
-        CHECK(dp.params[1].name == "maxLength");
-        CHECK(dp.params[1].value == "100");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<data_pattern>()) {
+    auto& dp = e.content->get<data_pattern>();
+    CHECK(dp.datatype_library == xsd_dt);
+    CHECK(dp.type == "string");
+    REQUIRE(dp.params.size() == 2);
+    CHECK(dp.params[0].name == "minLength");
+    CHECK(dp.params[0].value == "1");
+    CHECK(dp.params[1].name == "maxLength");
+    CHECK(dp.params[1].value == "100");
   }
 }
 
@@ -373,13 +330,11 @@ TEST_CASE("rnc: value pattern", "[rng_compact_parser]") {
     start = element doc { "hello" }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content && e.content->holds<value_pattern>()) {
-        CHECK(e.content->get<value_pattern>().value == "hello");
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content && e.content->holds<value_pattern>()) {
+    CHECK(e.content->get<value_pattern>().value == "hello");
   }
 }
 
@@ -393,7 +348,7 @@ TEST_CASE("rnc: named definitions with ref", "[rng_compact_parser]") {
     item = element item { text }
   )");
   auto& g = pat.get<grammar_pattern>();
-  // Should have defines for both the start element and "item"
+  REQUIRE(g.start->holds<element_pattern>());
   bool found_item_define = false;
   for (auto& d : g.defines) {
     if (d.name == "item") {
@@ -452,12 +407,10 @@ TEST_CASE("rnc: mixed pattern", "[rng_compact_parser]") {
     start = element doc { mixed { element b { text } } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content) { CHECK(e.content->holds<mixed_pattern>()); }
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content) { CHECK(e.content->holds<mixed_pattern>()); }
 }
 
 TEST_CASE("rnc: list pattern", "[rng_compact_parser]") {
@@ -467,12 +420,10 @@ TEST_CASE("rnc: list pattern", "[rng_compact_parser]") {
     start = element doc { list { xsd:integer+ } }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.content) { CHECK(e.content->holds<list_pattern>()); }
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.content) { CHECK(e.content->holds<list_pattern>()); }
 }
 
 // == Name classes =============================================================
@@ -483,11 +434,9 @@ TEST_CASE("rnc: anyName wildcard (*)", "[rng_compact_parser]") {
     start = element * { text }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      CHECK(d.body->get<element_pattern>().name.holds<any_name_nc>());
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  CHECK(g.start->get<element_pattern>().name.holds<any_name_nc>());
 }
 
 TEST_CASE("rnc: nsName wildcard (prefix:*)", "[rng_compact_parser]") {
@@ -497,13 +446,11 @@ TEST_CASE("rnc: nsName wildcard (prefix:*)", "[rng_compact_parser]") {
     start = element html:* { text }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& nc = d.body->get<element_pattern>().name;
-      REQUIRE(nc.holds<ns_name_nc>());
-      CHECK(nc.get<ns_name_nc>().ns == "http://www.w3.org/1999/xhtml");
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& nc = g.start->get<element_pattern>().name;
+  REQUIRE(nc.holds<ns_name_nc>());
+  CHECK(nc.get<ns_name_nc>().ns == "http://www.w3.org/1999/xhtml");
 }
 
 TEST_CASE("rnc: anyName with except", "[rng_compact_parser]") {
@@ -513,13 +460,11 @@ TEST_CASE("rnc: anyName with except", "[rng_compact_parser]") {
     start = element * - foo { text }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& nc = d.body->get<element_pattern>().name;
-      REQUIRE(nc.holds<any_name_nc>());
-      CHECK(nc.get<any_name_nc>().except != nullptr);
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& nc = g.start->get<element_pattern>().name;
+  REQUIRE(nc.holds<any_name_nc>());
+  CHECK(nc.get<any_name_nc>().except != nullptr);
 }
 
 // == Parenthesized patterns ==================================================
@@ -534,22 +479,20 @@ TEST_CASE("rnc: parenthesized pattern", "[rng_compact_parser]") {
     }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        // Top level should be group (comma)
-        CHECK(e.content->holds<group_pattern>());
-        if (e.content->holds<group_pattern>()) {
-          auto& grp = e.content->get<group_pattern>();
-          // Left should be choice (the parenthesized part)
-          CHECK(grp.left->holds<choice_pattern>());
-          // Right should be element c
-          CHECK(grp.right->holds<element_pattern>());
-        }
-      }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    // Top level should be group (comma)
+    CHECK(e.content->holds<group_pattern>());
+    if (e.content->holds<group_pattern>()) {
+      auto& grp = e.content->get<group_pattern>();
+      // Left should be choice (the parenthesized part)
+      CHECK(grp.left->holds<choice_pattern>());
+      // Right should be element c
+      CHECK(grp.right->holds<element_pattern>());
     }
   }
 }
@@ -563,7 +506,7 @@ TEST_CASE("rnc: line comments", "[rng_compact_parser]") {
     start = element doc { text } # inline comment
   )");
   auto& g = pat.get<grammar_pattern>();
-  CHECK(!g.defines.empty());
+  CHECK(g.start->holds<element_pattern>());
 }
 
 // == external and parent ref =================================================
@@ -574,13 +517,9 @@ TEST_CASE("rnc: external ref", "[rng_compact_parser]") {
     start = external "other.rnc"
   )");
   auto& g = pat.get<grammar_pattern>();
-  // start should reference or contain external_ref_pattern
-  // The start define body should be external_ref
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<external_ref_pattern>()) {
-      CHECK(d.body->get<external_ref_pattern>().href == "other.rnc");
-    }
-  }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<external_ref_pattern>());
+  CHECK(g.start->get<external_ref_pattern>().href == "other.rnc");
 }
 
 TEST_CASE("rnc: parent ref", "[rng_compact_parser]") {
@@ -593,10 +532,11 @@ TEST_CASE("rnc: parent ref", "[rng_compact_parser]") {
     }
   )");
   auto& g = pat.get<grammar_pattern>();
-  // Somewhere in the nested grammar there should be a parent_ref_pattern
-  // The outer grammar start → grammar_pattern → inner defines → element →
-  // parent_ref This is a nested grammar test
-  CHECK(!g.defines.empty());
+  auto& nested = g.start->get<grammar_pattern>();
+  REQUIRE(nested.start);
+  CHECK(nested.start->get<element_pattern>()
+            .content->get<parent_ref_pattern>()
+            .name == "foo");
 }
 
 // == Multi-element sequence ==================================================
@@ -612,16 +552,14 @@ TEST_CASE("rnc: three-element sequence", "[rng_compact_parser]") {
     }
   )");
   auto& g = pat.get<grammar_pattern>();
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "doc") {
-        REQUIRE(e.content);
-        // Should be a nested group(group(a,b), c) or group(a, group(b,c))
-        CHECK(e.content->holds<group_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "doc") {
+    REQUIRE(e.content);
+    // Should be a nested group(group(a,b), c) or group(a, group(b,c))
+    CHECK(e.content->holds<group_pattern>());
   }
 }
 
@@ -695,24 +633,21 @@ TEST_CASE("rnc: equivalent to simple XML schema", "[rng_compact_parser]") {
   // Verify structural properties rather than exact equality
   // (since representation may differ slightly between parsers)
 
-  // Should have defines
-  CHECK(!g.defines.empty());
+  CHECK(g.defines.empty());
   // Should have a start
   CHECK(g.start != nullptr);
 
   // Find the addressBook element
   bool found_addr_book = false;
-  for (auto& d : g.defines) {
-    if (d.body && d.body->holds<element_pattern>()) {
-      auto& e = d.body->get<element_pattern>();
-      if (e.name.holds<specific_name>() &&
-          e.name.get<specific_name>().local_name == "addressBook") {
-        found_addr_book = true;
-        // Its content should contain a oneOrMore of card element
-        REQUIRE(e.content);
-        CHECK(e.content->holds<one_or_more_pattern>());
-      }
-    }
+  REQUIRE(g.start);
+  REQUIRE(g.start->holds<element_pattern>());
+  auto& e = g.start->get<element_pattern>();
+  if (e.name.holds<specific_name>() &&
+      e.name.get<specific_name>().local_name == "addressBook") {
+    found_addr_book = true;
+    // Its content should contain a oneOrMore of card element
+    REQUIRE(e.content);
+    CHECK(e.content->holds<one_or_more_pattern>());
   }
   CHECK(found_addr_book);
 }
@@ -725,19 +660,18 @@ TEST_CASE("rnc: equivalent to simple XML schema", "[rng_compact_parser]") {
 
 namespace {
 
-  // The local name of the element of the first define that has one.
+  // The local name of the start element.
   std::string
   first_element_name(const std::string& source) {
     rng_compact_parser p;
     auto pat = p.parse(source);
     REQUIRE(pat.holds<grammar_pattern>());
-    for (auto& d : pat.get<grammar_pattern>().defines) {
-      if (d.body && d.body->holds<element_pattern>()) {
-        auto& e = d.body->get<element_pattern>();
-        if (e.name.holds<specific_name>()) {
-          return e.name.get<specific_name>().local_name;
-        }
-      }
+    auto& g = pat.get<grammar_pattern>();
+    REQUIRE(g.start);
+    REQUIRE(g.start->holds<element_pattern>());
+    auto& e = g.start->get<element_pattern>();
+    if (e.name.holds<specific_name>()) {
+      return e.name.get<specific_name>().local_name;
     }
     return {};
   }

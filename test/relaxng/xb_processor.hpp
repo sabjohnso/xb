@@ -14,10 +14,8 @@
 ///   - load: not_checked, with the detail "xb cannot load the schema: ...",
 ///     when a step throws another error: an unsupported construct or an
 ///     error of xb itself is not a correct refusal of an incorrect schema.
-///   - load: not_checked, for a schema with an externalRef or an include
-///     element of RELAX NG (ISSUES.org, issue 57: rng_simplify has no
-///     resolver).  RELAX NG section 8 permits that a validator that cannot
-///     retrieve a resource does not give a result.
+///   - External schemas come exclusively from the supplied resource map.
+///     A missing resource is not_checked (RELAX NG section 8).
 ///   - load: not_checked when the file cannot be read.
 ///   - check: valid or invalid as check_document gives it.  A document that
 ///     is not well-formed is invalid.
@@ -34,8 +32,8 @@ namespace xb::relaxng_suite {
   /// parser, the translator, the resolver and the compiler of xb throw the
   /// same exception types for both, so the rule reads the beginning of the
   /// message of a std::runtime_error: "XML parse error" (the schema is not
-  /// well-formed XML), "rng_parser: " (it is not RELAX NG syntax) and
-  /// "schema_set: unresolved" (a reference has no definition).  Any other
+  /// well-formed XML), "rng_parser: " (syntax) and "rng_schema: " (a
+  /// simplification constraint or a structural restriction). Any other
   /// message, and any other exception type, is not an error of the schema.
   bool
   is_schema_error(const std::exception& error);
@@ -48,7 +46,8 @@ namespace xb::relaxng_suite {
   class xb_processor final : public processor {
   public:
     load_outcome
-    load(const std::filesystem::path& schema_file) const override;
+    load(const std::filesystem::path& schema_file,
+         const resource_map& resources = {}) const override;
   };
 
   /// The text of a schema in the RELAX NG compact syntax, written by xb from
@@ -87,7 +86,8 @@ namespace xb::relaxng_suite {
     explicit xb_compact_processor(compact_text_filter between);
 
     load_outcome
-    load(const std::filesystem::path& schema_file) const override;
+    load(const std::filesystem::path& schema_file,
+         const resource_map& resources = {}) const override;
 
   private:
     compact_text_filter between_;

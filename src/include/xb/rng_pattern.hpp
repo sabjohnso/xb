@@ -192,17 +192,30 @@ namespace xb::rng {
     std::unique_ptr<pattern> body;
   };
 
+  struct source_location {
+    std::string uri;
+    std::size_t line = 0;
+    std::size_t column = 0;
+  };
+
+  struct start_combination {
+    combine_method method = combine_method::none;
+    bool plain = false;
+  };
+
   struct include_directive {
     std::string href;
     std::string ns;
     std::vector<define> overrides;
     std::unique_ptr<pattern> start_override;
+    start_combination combination{};
   };
 
   struct grammar_pattern {
     std::unique_ptr<pattern> start;
     std::vector<define> defines;
     std::vector<include_directive> includes;
+    start_combination combination{};
   };
 
   // ---------------------------------------------------------------------------
@@ -217,6 +230,8 @@ namespace xb::rng {
         optional_pattern, mixed_pattern, ref_pattern, parent_ref_pattern,
         empty_pattern, text_pattern, not_allowed_pattern, data_pattern,
         value_pattern, list_pattern, external_ref_pattern, grammar_pattern>;
+
+    source_location location{};
 
     pattern(variant_type v) : data_(std::move(v)) {}
 

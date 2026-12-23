@@ -81,14 +81,10 @@ TEST_CASE("rng_writer: anyName with except", "[rng_writer]") {
   auto result = canonical(
       R"(<element xmlns=")" + rng_ns +
       R"("><anyName><except><name>foo</name></except></anyName><text/></element>)");
-  // Parser gives element with no explicit content -> empty, so text above
-  // becomes content. Actually, content is text here from the <text/> child.
-  // But <anyName> with <except> consumes the first child as name class,
-  // then subsequent children are content. Let's check actual output.
   CHECK(
       result ==
       xml_decl + R"(<element xmlns=")" + rng_ns +
-          R"("><anyName><except><name>foo</name></except></anyName><empty/></element>)");
+          R"("><anyName><except><name>foo</name></except></anyName><text/></element>)");
 }
 
 TEST_CASE("rng_writer: nsName", "[rng_writer]") {
@@ -197,10 +193,11 @@ TEST_CASE("rng_writer: data with except", "[rng_writer]") {
   auto result = canonical(
       R"(<data xmlns=")" + rng_ns + R"(" datatypeLibrary=")" + xsd_dt +
       R"(" type="string"><except><value>bad</value></except></data>)");
-  CHECK(result == xml_decl + R"(<data xmlns=")" + rng_ns +
-                      R"(" datatypeLibrary=")" + xsd_dt +
-                      R"(" type="string"><except><value datatypeLibrary=")" +
-                      xsd_dt + R"(" type="token">bad</value></except></data>)");
+  CHECK(
+      result ==
+      xml_decl + R"(<data xmlns=")" + rng_ns + R"(" datatypeLibrary=")" +
+          xsd_dt +
+          R"(" type="string"><except><value type="token">bad</value></except></data>)");
 }
 
 TEST_CASE("rng_writer: value", "[rng_writer]") {

@@ -89,9 +89,7 @@ TEST_CASE("a schema that is not well formed is invalid",
   CHECK(out.outcome.result == verdict::invalid);
 }
 
-TEST_CASE("a schema with externalRef is not checked, whether the file exists "
-          "or not",
-          "[relaxng][processor]") {
+TEST_CASE("externalRef uses only supplied resources", "[relaxng][processor]") {
   scratch_directory scratch;
   const std::string text =
       "<externalRef xmlns=\"http://relaxng.org/ns/structure/1.0\" "
@@ -99,15 +97,18 @@ TEST_CASE("a schema with externalRef is not checked, whether the file exists "
   const auto missing = xb_processor().load(scratch.write("s.rng", text));
   CHECK(missing.outcome.result == verdict::not_checked);
   CHECK(missing.schema == nullptr);
-  CHECK(missing.outcome.detail ==
-        "xb does not read the files of externalRef and include (ISSUES.org, "
-        "issue 57)");
+  CHECK(missing.outcome.detail.find("missing resource other.rng") !=
+        std::string::npos);
+  auto loaded = xb_processor().load(scratch.path() / "s.rng",
+                                    {{"other.rng", foo_schema}});
+  REQUIRE(loaded.schema);
+  CHECK(loaded.schema->check("<foo/>").result == verdict::valid);
   scratch.write("other.rng", foo_schema);
   const auto present = xb_processor().load(scratch.path() / "s.rng");
   CHECK(present.outcome.result == verdict::not_checked);
 }
 
-TEST_CASE("a schema with include is not checked", "[relaxng][processor]") {
+TEST_CASE("include never reads adjacent files", "[relaxng][processor]") {
   scratch_directory scratch;
   scratch.write("base.rng", foo_schema);
   const auto out = xb_processor().load(scratch.write(
@@ -137,7 +138,8 @@ TEST_CASE("only an error in the schema is a refusal: an error that is not "
   // definition.
   CHECK(is_schema_error(std::runtime_error("XML parse error at line 1: x")));
   CHECK(is_schema_error(std::runtime_error("rng_parser: unknown element <x>")));
-  CHECK(is_schema_error(
+  CHECK(is_schema_error(std::runtime_error("rng_schema: undefined ref a")));
+  CHECK_FALSE(is_schema_error(
       std::runtime_error("schema_set: unresolved type reference 'a'")));
   // An unsupported construct or an error of xb itself.
   CHECK_FALSE(is_schema_error(std::runtime_error("rng_translate: expected a")));

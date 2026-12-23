@@ -33,19 +33,19 @@ namespace xb::relaxng_suite {
 
     // The steps of "xb validate" after the parser (xb_commands.cpp).
     validation::grammar
-    compile_pattern(rng::pattern pattern) {
-      auto simplified = rng_simplify(std::move(pattern));
+    compile_pattern(rng::pattern pattern, const resource_map& resources) {
+      auto resolve = [&](const std::string& path) {
+        auto it = resources.find(path);
+        if (it != resources.end()) return it->second;
+        throw std::runtime_error("missing resource " + path);
+      };
+      auto simplified = rng_simplify(std::move(pattern), resolve, "schema.rng");
       auto translated = rng_translate(simplified);
       schema_set schemas;
       for (auto& s : translated.take_schemas())
         schemas.add(std::move(s));
       schemas.resolve();
       return validation::grammar::compile(schemas);
-    }
-
-    validation::grammar
-    compile(const std::string& schema_text) {
-      return compile_pattern(parse_xml(schema_text));
     }
 
     // The pattern of a schema that goes through the compact syntax.  The
@@ -82,7 +82,8 @@ namespace xb::relaxng_suite {
 
     bool
     is_readable(const fs::path& file) {
-      return fs::is_regular_file(file);
+      std::error_code ec;
+      return fs::is_regular_file(file, ec);
     }
 
     bool
@@ -90,50 +91,17 @@ namespace xb::relaxng_suite {
       return text.rfind(prefix, 0) == 0;
     }
 
-    constexpr const char* relaxng_namespace =
-        "http://relaxng.org/ns/structure/1.0";
-
-    // True when the schema has an externalRef or an include element of
-    // RELAX NG.  A text that is not well-formed has none.
-    bool
-    uses_other_files(const std::string& schema_text) {
-      try {
-        expat_reader reader(schema_text);
-        while (reader.read()) {
-          const auto& name = reader.name();
-          if (reader.node_type() == xml_node_type::start_element &&
-              name.namespace_uri() == relaxng_namespace &&
-              (name.local_name() == "externalRef" ||
-               name.local_name() == "include"))
-            return true;
-        }
-        return false;
-      } catch (const std::exception&) { return false; }
-    }
-
     load_outcome
-    load_text(const std::string& schema_text,
-              const compact_text_filter* between) {
-      if (uses_other_files(schema_text)) {
-        return {{verdict::not_checked,
-                 "xb does not read the files of externalRef and include "
-                 "(ISSUES.org, issue 57)"},
-                nullptr};
-      } else {
-        auto grammar =
-            between != nullptr
-                ? compile_pattern(through_compact_syntax(schema_text, *between))
-                : compile(schema_text);
-        return {{verdict::valid, ""},
-                std::make_unique<xb_loaded_schema>(std::move(grammar))};
-      }
-    }
-
-    load_outcome
-    load_file(const fs::path& schema_file, const compact_text_filter* between) {
+    load_file(const fs::path& schema_file, const compact_text_filter* between,
+              const resource_map& resources) {
       if (is_readable(schema_file)) {
         try {
-          return load_text(suite::read_file(schema_file), between);
+          auto text = suite::read_file(schema_file);
+          auto p = between ? through_compact_syntax(text, *between)
+                           : parse_xml(text);
+          auto grammar = compile_pattern(std::move(p), resources);
+          return {{verdict::valid, ""},
+                  std::make_unique<xb_loaded_schema>(std::move(grammar))};
         } catch (const round_trip_error& e) {
           return compact_round_trip_failure(e);
         } catch (const std::exception& e) { return load_failure(e); }
@@ -164,7 +132,7 @@ namespace xb::relaxng_suite {
       const std::string message = runtime->what();
       return starts_with(message, "XML parse error") ||
              starts_with(message, "rng_parser: ") ||
-             starts_with(message, "schema_set: unresolved");
+             starts_with(message, "rng_schema: ");
     } else {
       return false;
     }
@@ -186,8 +154,9 @@ namespace xb::relaxng_suite {
   // xb throw the same exception types for a schema that is not valid and for
   // a construct that they do not support, so load_failure reads the message.
   load_outcome
-  xb_processor::load(const fs::path& schema_file) const {
-    return load_file(schema_file, nullptr);
+  xb_processor::load(const fs::path& schema_file,
+                     const resource_map& resources) const {
+    return load_file(schema_file, nullptr, resources);
   }
 
   xb_compact_processor::xb_compact_processor()
@@ -197,8 +166,9 @@ namespace xb::relaxng_suite {
       : between_(std::move(between)) {}
 
   load_outcome
-  xb_compact_processor::load(const fs::path& schema_file) const {
-    return load_file(schema_file, &between_);
+  xb_compact_processor::load(const fs::path& schema_file,
+                             const resource_map& resources) const {
+    return load_file(schema_file, &between_, resources);
   }
 
 } // namespace xb::relaxng_suite

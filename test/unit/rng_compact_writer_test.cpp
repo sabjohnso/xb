@@ -81,13 +81,13 @@ TEST_CASE("rnc_writer: element with anyName", "[rng_compact_writer]") {
 }
 
 TEST_CASE("rnc_writer: nsName", "[rng_compact_writer]") {
-  // When nsName's URI is the only namespace, it becomes default
+  // A namespace wildcard needs a prefix even in the default namespace.
   auto result =
       to_rnc(R"(<element xmlns=")" + rng_ns +
              R"("><nsName ns="http://example.com"/><empty/></element>)");
   CHECK(result == "default namespace = \"http://example.com\"\n"
-                  "\n"
-                  "element * { empty }\n");
+                  "namespace ns1 = \"http://example.com\"\n\n"
+                  "element ns1:* { empty }\n");
 }
 
 TEST_CASE("rnc_writer: anyName with except", "[rng_compact_writer]") {
@@ -390,4 +390,10 @@ TEST_CASE("rnc_writer: indent with indent 4", "[rng_compact_writer]") {
                   "    attribute a { text },\n"
                   "    text\n"
                   "}\n");
+}
+
+TEST_CASE("indented compact output preserves interleave") {
+  auto text = to_rnc(
+      "<interleave xmlns='" + rng_ns + "'><empty/><text/></interleave>", 2);
+  CHECK(text == "empty &\ntext\n");
 }

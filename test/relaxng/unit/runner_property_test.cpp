@@ -26,7 +26,7 @@ namespace {
 
     // A schema exactly when the verdict is valid (processor.hpp).
     load_outcome
-    load(const std::filesystem::path&) const override {
+    load(const std::filesystem::path&, const resource_map&) const override {
       load_outcome out;
       out.outcome = {load_verdict_, load_verdict_ == verdict::valid ? "" : "x"};
       if (load_verdict_ == verdict::valid)

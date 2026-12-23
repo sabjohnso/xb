@@ -1,6 +1,8 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/rng_compact_parser.hpp>
 
 #include "feature_log.hpp"
+#include "rng_internal.hpp"
 #include "xml_names.hpp"
 
 #include <cctype>
@@ -128,17 +130,24 @@ namespace xb {
         return pos_;
       }
 
-      int
+      std::size_t
       line_number() const {
-        int line = 1;
-        for (std::size_t i = 0; i < pos_ && i < src_.size(); ++i)
-          if (src_[i] == '\n') ++line;
-        return line;
+        return line_;
+      }
+
+      rng::source_location
+      location(const std::string& uri) const {
+        return {uri, line_, token_start_ - line_start_};
       }
 
       token
       next() {
         skip_whitespace_and_comments();
+        for (; token_start_ < pos_; ++token_start_)
+          if (src_[token_start_] == '\n') {
+            ++line_;
+            line_start_ = token_start_ + 1;
+          }
         if (pos_ >= src_.size()) return {token_kind::eof, ""};
 
         char c = src_[pos_];
@@ -212,15 +221,14 @@ namespace xb {
 
       token
       peek() {
-        auto saved = pos_;
-        auto tok = next();
-        pos_ = saved;
-        return tok;
+        auto copy = *this;
+        return copy.next();
       }
 
     private:
       const std::string& src_;
       std::size_t pos_;
+      std::size_t token_start_ = 0, line_ = 1, line_start_ = 0;
 
       void
       skip_whitespace_and_comments() {
@@ -248,18 +256,10 @@ namespace xb {
       }
 
     public:
-      // Skip a balanced [ ... ] annotation block at the current position.
-      // Returns true if an annotation was found and consumed.
       bool
-      skip_annotation_if_present() {
-        auto saved = pos_;
-        skip_whitespace_and_comments();
-        if (pos_ < src_.size() && src_[pos_] == '[') {
-          skip_annotation_block();
-          return true;
-        }
-        pos_ = saved;
-        return false;
+      annotation_follows() const {
+        auto pos = src_.find_first_not_of(" \r\n\t", pos_);
+        return pos != std::string::npos && src_[pos] == '[';
       }
 
     private:
@@ -385,11 +385,25 @@ namespace xb {
 
     class parser {
     public:
-      explicit parser(const std::string& source) : lex_(source) { advance(); }
+      parser(const std::string& source, const std::string& uri,
+             const std::string& ns)
+          : lex_(source), uri_(uri), default_ns_(ns) {
+        advance();
+      }
 
       rng::pattern
       parse_top_level() {
         parse_preamble();
+        auto loc = lex_.location(uri_);
+        auto result = parse_schema();
+        if (current_.kind != token_kind::eof)
+          error("unexpected trailing input " + current_.value);
+        result.location = std::move(loc);
+        return result;
+      }
+
+      rng::pattern
+      parse_schema() {
 
         // Check if this is an implicit grammar (definitions at top level)
         // or an explicit pattern
@@ -405,9 +419,12 @@ namespace xb {
     private:
       lexer lex_;
       token current_;
+      std::string uri_;
       std::string default_ns_;
-      std::unordered_map<std::string, std::string> ns_map_;
-      std::unordered_map<std::string, std::string> dt_map_;
+      std::unordered_map<std::string, std::string> ns_map_{
+          {"xml", namespace_uri::xml}};
+      std::unordered_map<std::string, std::string> dt_map_{
+          {"xsd", namespace_uri::xsd_datatypes}};
 
       void
       advance() {
@@ -481,7 +498,8 @@ namespace xb {
             parse_default_decl();
           } else if (current_.kind == token_kind::kw_datatypes) {
             parse_datatypes_decl();
-          } else if (current_.kind == token_kind::cname) {
+          } else if (current_.kind == token_kind::cname &&
+                     lex_.annotation_follows()) {
             // Annotation element (CName [ ... ]). The bracket content
             // was already consumed by the lexer's whitespace skipper.
             // Discard the orphaned CName prefix.
@@ -525,7 +543,9 @@ namespace xb {
         auto prefix = expect_identifier();
         expect(token_kind::eq, "'='");
         auto uri = expect_literal();
-        dt_map_[prefix] = uri;
+        auto [it, inserted] = dt_map_.emplace(prefix, uri);
+        if (!inserted && it->second != uri)
+          error("conflicting datatype prefix " + prefix);
       }
 
       // -------------------------------------------------------------------
@@ -568,7 +588,8 @@ namespace xb {
             parse_div(gp);
           } else if (current_.kind == token_kind::identifier) {
             parse_define(gp);
-          } else if (current_.kind == token_kind::cname) {
+          } else if (current_.kind == token_kind::cname &&
+                     lex_.annotation_follows()) {
             // Annotation element (CName [ ... ]). The bracket content
             // was already consumed by the lexer. Discard the prefix.
             advance();
@@ -584,40 +605,12 @@ namespace xb {
         auto assign_kind = parse_assign_op();
         auto body = parse_pattern();
 
-        if (assign_kind == token_kind::eq) {
-          // If start pattern is an element, create a synthetic define
-          // and set start as a ref to it
-          if (body.holds<rng::element_pattern>()) {
-            auto& elem = body.get<rng::element_pattern>();
-            std::string def_name;
-            if (elem.name.holds<rng::specific_name>()) {
-              def_name = elem.name.get<rng::specific_name>().local_name;
-            } else {
-              def_name = "__start__";
-            }
-            gp.start = rng::make_pattern(rng::ref_pattern{def_name});
-            gp.defines.push_back(
-                rng::define{def_name, rng::combine_method::none,
-                            std::make_unique<rng::pattern>(std::move(body))});
-          } else {
-            // For non-element patterns, wrap in a synthetic define
-            std::string def_name = "__start__";
-            gp.start = rng::make_pattern(rng::ref_pattern{def_name});
-            gp.defines.push_back(
-                rng::define{def_name, rng::combine_method::none,
-                            std::make_unique<rng::pattern>(std::move(body))});
-          }
-        } else {
-          // Combine start: |= or &=
-          auto cm = (assign_kind == token_kind::pipe_eq)
-                        ? rng::combine_method::choice
-                        : rng::combine_method::interleave;
-          gp.defines.push_back(
-              rng::define{"__start__", cm,
-                          std::make_unique<rng::pattern>(std::move(body))});
-          if (!gp.start)
-            gp.start = rng::make_pattern(rng::ref_pattern{"__start__"});
-        }
+        auto method = assign_kind == token_kind::eq ? rng::combine_method::none
+                      : assign_kind == token_kind::pipe_eq
+                          ? rng::combine_method::choice
+                          : rng::combine_method::interleave;
+        rng::add_start(gp, rng::make_pattern(std::move(body)),
+                       {method, method == rng::combine_method::none});
       }
 
       token_kind
@@ -657,6 +650,7 @@ namespace xb {
 
         rng::include_directive inc;
         inc.href = href;
+        inc.ns = default_ns_;
 
         // Optional inherit
         if (current_.kind == token_kind::kw_inherit) {
@@ -674,31 +668,12 @@ namespace xb {
         // Optional override body
         if (current_.kind == token_kind::lbrace) {
           advance(); // consume '{'
-          // Parse overrides (start and define statements)
-          while (current_.kind != token_kind::rbrace &&
-                 current_.kind != token_kind::eof) {
-            if (current_.kind == token_kind::kw_start) {
-              advance();
-              parse_assign_op(); // consume =
-              auto body = parse_pattern();
-              inc.start_override =
-                  std::make_unique<rng::pattern>(std::move(body));
-            } else if (current_.kind == token_kind::identifier) {
-              auto name = current_.value;
-              advance();
-              auto ak = parse_assign_op();
-              auto body = parse_pattern();
-              rng::combine_method cm = rng::combine_method::none;
-              if (ak == token_kind::pipe_eq)
-                cm = rng::combine_method::choice;
-              else if (ak == token_kind::amp_eq)
-                cm = rng::combine_method::interleave;
-              inc.overrides.push_back(rng::define{
-                  name, cm, std::make_unique<rng::pattern>(std::move(body))});
-            } else {
-              break;
-            }
-          }
+          rng::grammar_pattern overrides;
+          parse_grammar_content(overrides);
+          if (!overrides.includes.empty()) error("nested include override");
+          inc.start_override = std::move(overrides.start);
+          inc.overrides = std::move(overrides.defines);
+          inc.combination = overrides.combination;
           expect(token_kind::rbrace, "'}'");
         }
 
@@ -738,6 +713,7 @@ namespace xb {
 
       rng::pattern
       parse_binary_chain(rng::pattern left, token_kind op) {
+        auto loc = left.location;
         while (current_.kind == op) {
           // Check for operator mixing
           if (current_.kind != op && (current_.kind == token_kind::comma ||
@@ -768,13 +744,24 @@ namespace xb {
             default:
               break;
           }
+          left.location = loc;
         }
         return left;
       }
 
       rng::pattern
       parse_particle() {
+        auto location = lex_.location(uri_);
+        auto p = parse_quantified();
+        if (!p.location.line) p.location = std::move(location);
+        return p;
+      }
+
+      rng::pattern
+      parse_quantified() {
+        auto loc = lex_.location(uri_);
         auto p = parse_primary();
+        if (!p.location.line) p.location = std::move(loc);
 
         // Postfix repetition operators
         if (current_.kind == token_kind::star) {
@@ -861,7 +848,7 @@ namespace xb {
       rng::pattern
       parse_attribute() {
         advance(); // consume 'attribute'
-        auto nc = parse_name_class_for_attr();
+        auto nc = parse_name_class(false);
         expect(token_kind::lbrace, "'{'");
         auto content = parse_pattern();
         expect(token_kind::rbrace, "'}'");
@@ -903,7 +890,7 @@ namespace xb {
       parse_external() {
         advance(); // consume 'external'
         auto href = expect_literal();
-        std::string ns;
+        std::string ns = default_ns_;
         if (current_.kind == token_kind::kw_inherit) {
           advance();
           expect(token_kind::eq, "'='");
@@ -936,27 +923,12 @@ namespace xb {
                              const std::string& library) {
         advance(); // consume 'string' or 'token'
 
-        // Check for params
-        if (current_.kind == token_kind::lbrace) {
-          auto params = parse_params();
-          return rng::pattern(
-              rng::data_pattern{library, type, std::move(params), nullptr});
-        }
-
-        // Check for value (literal following builtin type)
-        if (current_.kind == token_kind::literal) {
-          auto val = expect_literal();
-          return rng::pattern(
-              rng::value_pattern{library, type, val, default_ns_});
-        }
-
-        return rng::pattern(rng::data_pattern{library, type, {}, nullptr});
+        return parse_datatype(type, library);
       }
 
       rng::pattern
       parse_cname_datatype() {
         auto cname = current_.value;
-        advance();
 
         // Split CName into prefix:local
         auto colon = cname.find(':');
@@ -966,39 +938,26 @@ namespace xb {
         // Resolve datatype library
         std::string dt_lib;
         auto it = dt_map_.find(prefix);
-        if (it != dt_map_.end()) { dt_lib = it->second; }
+        if (it != dt_map_.end()) {
+          dt_lib = it->second;
+        } else
+          error("undeclared datatype prefix " + prefix);
 
-        // Check for params
-        if (current_.kind == token_kind::lbrace) {
-          auto params = parse_params();
-          // Check for except
-          std::unique_ptr<rng::pattern> except;
-          if (current_.kind == token_kind::minus) {
-            advance();
-            auto ep = parse_particle();
-            except = rng::make_pattern(std::move(ep));
-          }
-          return rng::pattern(rng::data_pattern{
-              dt_lib, local, std::move(params), std::move(except)});
-        }
+        advance();
+        return parse_datatype(local, dt_lib);
+      }
 
-        // Check for value (literal following datatype name)
-        if (current_.kind == token_kind::literal) {
-          auto val = expect_literal();
-          return rng::pattern(
-              rng::value_pattern{dt_lib, local, val, default_ns_});
-        }
-
-        // Check for except
-        std::unique_ptr<rng::pattern> except;
+      rng::pattern
+      parse_datatype(const std::string& type, const std::string& lib) {
+        if (current_.kind == token_kind::literal)
+          return rng::value_pattern{lib, type, expect_literal(), default_ns_};
+        rng::data_pattern data{lib, type, {}, nullptr};
+        if (current_.kind == token_kind::lbrace) data.params = parse_params();
         if (current_.kind == token_kind::minus) {
           advance();
-          auto ep = parse_particle();
-          except = rng::make_pattern(std::move(ep));
+          data.except = rng::make_pattern(parse_particle());
         }
-
-        return rng::pattern(
-            rng::data_pattern{dt_lib, local, {}, std::move(except)});
+        return rng::pattern(std::move(data));
       }
 
       rng::pattern
@@ -1035,19 +994,16 @@ namespace xb {
       // -------------------------------------------------------------------
 
       rng::name_class
-      parse_name_class() {
-        auto nc = parse_simple_name_class(true);
-
-        // Check for name class choice (|)
-        if (current_.kind == token_kind::pipe) {
-          return parse_name_class_choice(std::move(nc));
+      parse_name_class(bool use_default_ns = true) {
+        auto nc = parse_name_class_primary(use_default_ns);
+        if (current_.kind == token_kind::minus)
+          return parse_name_class_except(std::move(nc), use_default_ns);
+        while (current_.kind == token_kind::pipe) {
+          advance();
+          nc = rng::choice_name_class{
+              rng::make_name_class(std::move(nc)),
+              rng::make_name_class(parse_name_class_primary(use_default_ns))};
         }
-
-        // Check for except (-)
-        if (current_.kind == token_kind::minus) {
-          return parse_name_class_except(std::move(nc));
-        }
-
         return nc;
       }
 
@@ -1080,37 +1036,6 @@ namespace xb {
           default:
             return false;
         }
-      }
-
-      // Attributes: unqualified names have empty namespace (not default)
-      rng::name_class
-      parse_name_class_for_attr() {
-        if (current_.kind == token_kind::star) {
-          advance();
-          if (current_.kind == token_kind::minus) {
-            auto nc = rng::name_class(rng::any_name_nc{nullptr});
-            return parse_name_class_except(std::move(nc));
-          }
-          return rng::name_class(rng::any_name_nc{nullptr});
-        }
-        if (current_.kind == token_kind::ns_name) {
-          auto prefix = current_.value;
-          advance();
-          std::string ns;
-          auto it = ns_map_.find(prefix);
-          if (it != ns_map_.end()) ns = it->second;
-          return rng::name_class(rng::ns_name_nc{ns, nullptr});
-        }
-        if (current_.kind == token_kind::cname) {
-          return parse_cname_as_name_class();
-        }
-        if (current_.kind == token_kind::identifier || is_keyword_as_name()) {
-          auto local = current_.value;
-          advance();
-          // Attribute names: empty namespace (not default)
-          return rng::name_class(rng::specific_name{"", local});
-        }
-        error("expected name class for attribute");
       }
 
       rng::name_class
@@ -1153,21 +1078,9 @@ namespace xb {
       }
 
       rng::name_class
-      parse_name_class_choice(rng::name_class left) {
-        while (current_.kind == token_kind::pipe) {
-          advance();
-          auto right = parse_simple_name_class(true);
-          left = rng::name_class(
-              rng::choice_name_class{rng::make_name_class(std::move(left)),
-                                     rng::make_name_class(std::move(right))});
-        }
-        return left;
-      }
-
-      rng::name_class
-      parse_name_class_except(rng::name_class base) {
+      parse_name_class_except(rng::name_class base, bool use_default_ns) {
         advance(); // consume '-'
-        auto exc = parse_name_class_primary(true);
+        auto exc = parse_name_class_primary(use_default_ns);
         if (base.holds<rng::any_name_nc>()) {
           return rng::name_class(
               rng::any_name_nc{rng::make_name_class(std::move(exc))});
@@ -1186,11 +1099,7 @@ namespace xb {
       parse_name_class_primary(bool use_default_ns) {
         if (current_.kind == token_kind::lparen) {
           advance(); // consume '('
-          auto nc = parse_simple_name_class(use_default_ns);
-          if (current_.kind == token_kind::pipe)
-            nc = parse_name_class_choice(std::move(nc));
-          if (current_.kind == token_kind::minus)
-            nc = parse_name_class_except(std::move(nc));
+          auto nc = parse_name_class(use_default_ns);
           expect(token_kind::rparen, "')'");
           return nc;
         }
@@ -1205,9 +1114,11 @@ namespace xb {
   // -----------------------------------------------------------------------
 
   rng::pattern
-  rng_compact_parser::parse(const std::string& source) {
+  rng_compact_parser::parse(const std::string& source,
+                            const std::string& base_uri,
+                            const std::string& inherited_ns) {
     feature_log::record_compact(source);
-    parser p(source);
+    parser p(source, base_uri, inherited_ns);
     return p.parse_top_level();
   }
 

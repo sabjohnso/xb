@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 namespace xb::relaxng_suite {
 
@@ -35,14 +36,17 @@ namespace xb::relaxng_suite {
     std::unique_ptr<const loaded_schema> schema; ///< Null unless valid.
   };
 
+  using resource_map = std::unordered_map<std::string, std::string>;
+
   class processor {
   public:
     virtual ~processor() = default;
 
-    /// Loads the schema in `schema_file`.  The files that it names with
-    /// externalRef and include are relative to its directory.
+    /// Loads the schema in `schema_file`.  External references resolve only
+    /// against the case’s in-memory resources.
     virtual load_outcome
-    load(const std::filesystem::path& schema_file) const = 0;
+    load(const std::filesystem::path& schema_file,
+         const resource_map& resources = {}) const = 0;
   };
 
 } // namespace xb::relaxng_suite

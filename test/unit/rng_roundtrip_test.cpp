@@ -168,19 +168,9 @@ TEST_CASE("roundtrip: RNC -> RNG XML parseable (repetitions)",
 
 TEST_CASE("roundtrip: RNG and RNC grammar produce same canonical XML",
           "[rng_roundtrip]") {
-  // Same schema described in both formats; since both start with a grammar
-  // using ref, no __start__ synthetic define is created by the compact parser
-  // when the start body is an element (it extracts the element name as define).
-  std::string xml = R"(<grammar xmlns=")" + rng_ns +
-                    R"(">)"
-                    R"(<start><ref name="doc"/></start>)"
-                    R"(<define name="doc">)"
-                    R"(<element name="doc"><text/></element>)"
-                    R"(</define></grammar>)";
-
-  // The compact parser for `start = element doc { text }` creates:
-  //   start -> ref "doc", define "doc" -> element doc { text }
-  // which matches the XML grammar above.
+  std::string xml =
+      R"(<grammar xmlns=")" + rng_ns +
+      R"("><start><element name="doc"><text/></element></start></grammar>)";
   std::string rnc = "start = element doc { text }";
 
   expat_reader reader(xml);

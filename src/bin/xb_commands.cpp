@@ -146,7 +146,7 @@ namespace {
     switch (schema_format_of(file)) {
       case schema_format::rnc: {
         xb::rng_compact_parser parser;
-        auto pattern = parser.parse(content);
+        auto pattern = parser.parse(content, file);
         auto simplified = xb::rng_simplify(std::move(pattern));
         auto ss = xb::rng_translate(simplified);
         for (auto& s : ss.take_schemas())
@@ -156,7 +156,7 @@ namespace {
       case schema_format::rng: {
         xb::expat_reader reader(content);
         xb::rng_xml_parser parser;
-        auto pattern = parser.parse(reader);
+        auto pattern = parser.parse(reader, file);
         auto simplified = xb::rng_simplify(std::move(pattern));
         auto ss = xb::rng_translate(simplified);
         for (auto& s : ss.take_schemas())
@@ -1230,11 +1230,11 @@ namespace {
         xb::rng::pattern pat = [&]() -> xb::rng::pattern {
           if (input_is_rnc) {
             xb::rng_compact_parser parser;
-            return parser.parse(content);
+            return parser.parse(content, input_file);
           }
           xb::expat_reader reader(content);
           xb::rng_xml_parser parser;
-          return parser.parse(reader);
+          return parser.parse(reader, input_file);
         }();
         auto simplified = xb::rng_simplify(std::move(pat));
         return xb::rng_translate(simplified);
@@ -1272,11 +1272,11 @@ namespace {
         xb::rng::pattern pat = [&]() -> xb::rng::pattern {
           if (input_is_rnc) {
             xb::rng_compact_parser parser;
-            return parser.parse(content);
+            return parser.parse(content, input_file);
           }
           xb::expat_reader reader(content);
           xb::rng_xml_parser parser;
-          return parser.parse(reader);
+          return parser.parse(reader, input_file);
         }();
         auto simplified = xb::rng_simplify(std::move(pat));
         return xb::rng_translate(simplified);
@@ -1302,11 +1302,11 @@ namespace {
       }
       if (input_is_rnc) {
         xb::rng_compact_parser parser;
-        return parser.parse(content);
+        return parser.parse(content, input_file);
       }
       xb::expat_reader reader(content);
       xb::rng_xml_parser parser;
-      return parser.parse(reader);
+      return parser.parse(reader, input_file);
     }();
 
     // Determine indent: explicit --indent, or default 2 for RNC

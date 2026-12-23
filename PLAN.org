@@ -1608,7 +1608,7 @@ emitting XML. Omit optional recursion as needed and select a terminating
 choice when available. Validate samples for both cases and verify that
 a required cycle produces a clear error without partial output.
 
-* TODO RELAX NG parsing and translation
+* DONE RELAX NG parsing and translation
 :PROPERTIES:
 :CUSTOM_ID: epic-relax-ng-parsing-and-translation
 :END:
@@ -1616,7 +1616,7 @@ The parser and translator preserve the meaning of RELAX NG schemas.
 Conversion and validation tests verify the supported constructs in
 each syntax and check diagnostics for invalid schemas.
 
-** TODO Resolve datatype prefixes in RELAX NG compact schemas
+** DONE Resolve datatype prefixes in RELAX NG compact schemas
 :PROPERTIES:
 :CUSTOM_ID: feature-resolve-datatype-prefixes-in-relax-ng-compact-schemas
 :CLOSES: [[file:ISSUES.org::#issue-23][23 RELAX NG datatype fallback to strings]]
@@ -1626,7 +1626,7 @@ Report conflicting bindings and undeclared datatype prefixes during
 parsing. With an explicit start, verify that both binding forms produce
 =xs:int= for =xsd:int=, accept integers and reject nonnumeric text.
 
-** TODO Derive document roots from the RELAX NG start pattern
+** DONE Derive document roots from the RELAX NG start pattern
 :PROPERTIES:
 :CUSTOM_ID: feature-derive-document-roots-from-the-relax-ng-start-pattern
 :CLOSES: [[file:ISSUES.org::#issue-24][24 Missing RELAX NG root declarations]]
@@ -1637,7 +1637,7 @@ those elements globally. Verify that a bare compact pattern, an explicit
 compact start, an inline XML start and a named reference all accept
 =list= as the root and reject its child =n= as a standalone document.
 
-*** TODO Verify equivalent inline and referenced RELAX NG start patterns
+*** DONE Verify equivalent inline and referenced RELAX NG start patterns
 :PROPERTIES:
 :CUSTOM_ID: task-verify-equivalent-inline-and-referenced-relax-ng-start-patterns
 :CLOSES: [[file:ISSUES.org::#issue-56][56 Undeclared inline RELAX NG start elements]]
@@ -1647,7 +1647,7 @@ Test that both accept a list containing one required =n= and reject
 =n= as a standalone root. Verify that an empty list fails specifically
 because =n= is missing.
 
-*** TODO Derive roots from compact start patterns
+*** DONE Derive roots from compact start patterns
 :PROPERTIES:
 :CUSTOM_ID: task-derive-roots-from-compact-start-patterns
 :END:
@@ -1655,14 +1655,14 @@ Check bare and explicit compact starts through conversion and
 validation. Accept the declared root and reject a nested element as a
 document.
 
-*** TODO Follow start choices and references without exposing nested elements
+*** DONE Follow start choices and references without exposing nested elements
 :PROPERTIES:
 :CUSTOM_ID: task-follow-start-choices-and-references-without-exposing-nested-elements
 :END:
 Follow named definitions with cycle detection. Test alternatives,
 recursive references and a named definition unreachable from start.
 
-** TODO Normalize RELAX NG grammars before translation
+** DONE Normalize RELAX NG grammars before translation
 :PROPERTIES:
 :CUSTOM_ID: feature-normalize-relax-ng-grammars-before-translation
 :CLOSES: [[file:ISSUES.org::#issue-55][55 Missing RELAX NG grammar wrapper]]
@@ -1673,7 +1673,7 @@ Preserve source locations. Extend the [[file:ISSUES.org::#issue-24][issue 24]] t
 a bare XML element, an inline start and a named reference yield the
 same document roots and validation results.
 
-** TODO Resolve RELAX NG external references and includes
+** DONE Resolve RELAX NG external references and includes
 :PROPERTIES:
 :CUSTOM_ID: feature-resolve-relax-ng-external-references-and-includes
 :CLOSES: [[file:ISSUES.org::#issue-57][57 Unresolved RELAX NG external schemas]]
@@ -1684,7 +1684,7 @@ detect cycles along active reference paths. Run resource-dependent suite
 cases against an in-memory fixture map with no implicit filesystem or
 network access.
 
-** TODO Reject invalid RELAX NG schemas at the appropriate processing phase
+** DONE Reject invalid RELAX NG schemas at the appropriate processing phase
 :PROPERTIES:
 :CUSTOM_ID: feature-reject-invalid-relax-ng-schemas-at-the-appropriate-processing-phase
 :CLOSES: [[file:ISSUES.org::#issue-58][58 Invalid RELAX NG schemas accepted]]

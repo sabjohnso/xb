@@ -27,19 +27,8 @@ namespace {
   using namespace xb;
   const std::string docbook_ns = "http://docbook.org/ns/docbook";
 
-  // The test checks the validator against the schema_set that the
-  // translation of docbook.rng gives.  It does not check DocBook itself.
-  //
-  // Known defects of the translation (not of the validator):
-  //   - The schema_set declares only the global elements title, set, col,
-  //     colgroup and tr.  The start pattern of docbook.rng allows other
-  //     elements as the root (para, book, article, ...), and it does not
-  //     allow title, col, colgroup and tr.  So the validator rejects each
-  //     real DocBook document, and it accepts the samples below, which
-  //     libxml2 rejects with RELAXNG_ERR_ELEMWRONG.
-  //   - The generator does not write the whole content of a recursive type
-  //     (set in set).  So "set" is not in the list.
-  const std::vector<std::string> roots = {"title", "col", "colgroup", "tr"};
+  // The element names come from the start choice of DocBook 5.0.
+  const std::vector<std::string> roots = {"para", "book", "article", "section"};
 
   const integration::loaded_schemas&
   docbook() {
@@ -61,14 +50,21 @@ TEST_CASE("DocBook grammar compiles", "[docbook][integration][validation]") {
   CHECK_NOTHROW(docbook());
 }
 
-TEST_CASE("DocBook samples are valid and their mutants are not",
+TEST_CASE("DocBook declares only start elements as document roots",
           "[docbook][integration][validation]") {
   const auto& [schemas, grammar] = docbook();
   for (const auto& name : roots) {
-    DYNAMIC_SECTION(name) {
-      const qname element{docbook_ns, name};
-      REQUIRE(schemas.find_element(element) != nullptr);
-      integration::check_sample_and_mutants(grammar, schemas, element);
-    }
+    CAPTURE(name);
+    CHECK(schemas.find_element({docbook_ns, name}) != nullptr);
+  }
+  integration::check_tree_and_mutants(
+      grammar, {{docbook_ns, "para"}, {}, {}, "Hello", {}});
+  for (const std::string name : {"title", "col", "colgroup", "tr"}) {
+    CAPTURE(name);
+    CHECK(schemas.find_element({docbook_ns, name}) == nullptr);
+    auto errors = integration::errors_of(grammar, "<" + name + " xmlns='" +
+                                                      docbook_ns + "'/>");
+    REQUIRE(!errors.empty());
+    CHECK(errors.front().message == "The element is not declared.");
   }
 }

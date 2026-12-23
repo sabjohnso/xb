@@ -50,15 +50,15 @@ namespace xb {
     // -----------------------------------------------------------------------
 
     struct ns_context {
+      const pattern* root = nullptr;
       std::string default_ns;
       std::unordered_map<std::string, std::string> ns_prefixes; // uri -> prefix
       std::unordered_map<std::string, std::string> dt_prefixes; // uri -> prefix
       int ns_counter = 0;
 
       std::string
-      get_ns_prefix(const std::string& uri) {
-        if (uri.empty()) return "";
-        if (uri == default_ns) return "";
+      get_ns_prefix(const std::string& uri, bool force = false) {
+        if (!force && uri == default_ns) return "";
         auto it = ns_prefixes.find(uri);
         if (it != ns_prefixes.end()) return it->second;
         auto prefix = "ns" + std::to_string(++ns_counter);
@@ -167,12 +167,19 @@ namespace xb {
       return name;
     }
 
+    std::string
+    start_operator(start_combination c) {
+      if (c.plain || c.method == combine_method::none) return " =";
+      return c.method == combine_method::choice ? " |=" : " &=";
+    }
+
     // Forward declarations
     void
     write_rnc(const pattern& p, std::ostream& os, ns_context& ctx,
               prec parent_prec, int indent, int depth);
     void
-    write_nc(const name_class& nc, std::ostream& os, ns_context& ctx);
+    write_nc(const name_class& nc, std::ostream& os, ns_context& ctx,
+             bool attribute = false);
 
     // Determine whether a pattern renders as a single inline token
     // (no braces, no line breaks needed).
@@ -210,23 +217,30 @@ namespace xb {
     }
 
     void
-    write_nc(const name_class& nc, std::ostream& os, ns_context& ctx) {
+    write_nc(const name_class& nc, std::ostream& os, ns_context& ctx,
+             bool attribute) {
       std::visit(
           [&](const auto& n) {
             using T = std::decay_t<decltype(n)>;
 
             if constexpr (std::is_same_v<T, specific_name>) {
-              auto prefix = ctx.get_ns_prefix(n.ns);
+              auto prefix = attribute && n.ns.empty()
+                                ? std::string{}
+                                : ctx.get_ns_prefix(n.ns, attribute);
               if (!prefix.empty()) { os << prefix << ":"; }
               os << n.local_name;
             } else if constexpr (std::is_same_v<T, any_name_nc>) {
               os << "*";
               if (n.except) {
                 os << " - ";
-                write_nc(*n.except, os, ctx);
+                bool wrap = n.except->template holds<ns_name_nc>() &&
+                            n.except->template get<ns_name_nc>().except;
+                if (wrap) os << "(";
+                write_nc(*n.except, os, ctx, attribute);
+                if (wrap) os << ")";
               }
             } else if constexpr (std::is_same_v<T, ns_name_nc>) {
-              auto prefix = ctx.get_ns_prefix(n.ns);
+              auto prefix = ctx.get_ns_prefix(n.ns, true);
               if (!prefix.empty()) {
                 os << prefix << ":*";
               } else {
@@ -234,7 +248,11 @@ namespace xb {
               }
               if (n.except) {
                 os << " - ";
-                write_nc(*n.except, os, ctx);
+                bool wrap = n.except->template holds<ns_name_nc>() &&
+                            n.except->template get<ns_name_nc>().except;
+                if (wrap) os << "(";
+                write_nc(*n.except, os, ctx, attribute);
+                if (wrap) os << ")";
               }
             } else if constexpr (std::is_same_v<T, choice_name_class>) {
               // Flatten the choice tree
@@ -254,20 +272,12 @@ namespace xb {
               os << "(";
               for (std::size_t i = 0; i < children.size(); ++i) {
                 if (i > 0) os << " | ";
-                write_nc(*children[i], os, ctx);
+                write_nc(*children[i], os, ctx, attribute);
               }
               os << ")";
             }
           },
           nc.data());
-    }
-
-    // Write the name class for an element or attribute pattern.
-    // For element, unqualified names use default namespace.
-    // For attribute, unqualified names have empty namespace.
-    void
-    write_element_nc(const name_class& nc, std::ostream& os, ns_context& ctx) {
-      write_nc(nc, os, ctx);
     }
 
     bool
@@ -283,7 +293,7 @@ namespace xb {
       std::vector<const pattern*> children;
       collect_flat<BinaryT>(p, children);
 
-      bool need_parens = parent_prec > my_prec;
+      bool need_parens = parent_prec != prec::none && parent_prec != my_prec;
       if (need_parens) os << "(";
 
       // Choice with indent: leading-pipe format
@@ -303,7 +313,7 @@ namespace xb {
         for (std::size_t i = 0; i < children.size(); ++i) {
           if (i > 0) {
             if (indent > 0 && !need_parens) {
-              os << ",\n";
+              os << (op == "," ? "," : " &") << "\n";
               write_indent(os, indent, depth);
             } else {
               if (op == ",")
@@ -356,11 +366,11 @@ namespace xb {
             // Element / attribute
             else if constexpr (std::is_same_v<T, element_pattern>) {
               os << "element ";
-              write_element_nc(node.name, os, ctx);
+              write_nc(node.name, os, ctx);
               write_braced(node.content.get(), os, ctx, indent, depth);
             } else if constexpr (std::is_same_v<T, attribute_pattern>) {
               os << "attribute ";
-              write_element_nc(node.name, os, ctx);
+              write_nc(node.name, os, ctx, true);
               write_braced(node.content.get(), os, ctx, indent, depth);
             }
 
@@ -402,6 +412,8 @@ namespace xb {
               os << "parent " << escape_name(node.name);
             } else if constexpr (std::is_same_v<T, external_ref_pattern>) {
               os << "external \"" << node.href << "\"";
+              if (node.ns != ctx.default_ns)
+                os << " inherit = " << ctx.get_ns_prefix(node.ns, true);
             }
 
             // Data types
@@ -438,13 +450,15 @@ namespace xb {
 
             // Grammar
             else if constexpr (std::is_same_v<T, grammar_pattern>) {
+              if (&p != ctx.root) os << "grammar {\n";
               if (node.start) {
+                os << "start" << start_operator(node.combination);
                 if (indent > 0 && !is_inline(*node.start)) {
-                  os << "start =\n";
+                  os << "\n";
                   write_indent(os, indent, 1);
                   write_rnc(*node.start, os, ctx, prec::none, indent, 1);
                 } else {
-                  os << "start = ";
+                  os << " ";
                   write_rnc(*node.start, os, ctx, prec::none, indent, 0);
                 }
                 os << "\n";
@@ -477,11 +491,13 @@ namespace xb {
 
               for (const auto& inc : node.includes) {
                 os << "include \"" << inc.href << "\"";
+                if (inc.ns != ctx.default_ns)
+                  os << " inherit = " << ctx.get_ns_prefix(inc.ns, true);
                 if (!inc.overrides.empty() || inc.start_override) {
                   os << " {\n";
                   if (inc.start_override) {
                     write_indent(os, indent > 0 ? indent : 2, 1);
-                    os << "start = ";
+                    os << "start" << start_operator(inc.combination) << " ";
                     write_rnc(*inc.start_override, os, ctx, prec::none, indent,
                               1);
                     os << "\n";
@@ -504,6 +520,7 @@ namespace xb {
                 }
                 os << "\n";
               }
+              if (&p != ctx.root) os << "}";
             }
           },
           p.data());
@@ -517,9 +534,9 @@ namespace xb {
       collect_namespaces(p, ns_uris, dt_uris);
 
       ns_context ctx;
+      ctx.root = &p;
 
-      // Determine default namespace (most common element namespace)
-      // For simplicity, pick the first non-empty one
+      // Pick the first non-empty namespace as the default.
       for (const auto& uri : ns_uris) {
         if (!uri.empty()) {
           ctx.default_ns = uri;
@@ -537,6 +554,10 @@ namespace xb {
         if (!uri.empty() && uri != ctx.default_ns) { ctx.get_ns_prefix(uri); }
       }
 
+      // Build body
+      std::ostringstream body;
+      write_rnc(p, body, ctx, prec::none, indent, 0);
+
       // Build preamble
       std::ostringstream preamble;
       if (!ctx.default_ns.empty()) {
@@ -550,10 +571,6 @@ namespace xb {
       }
 
       std::string preamble_str = preamble.str();
-
-      // Build body
-      std::ostringstream body;
-      write_rnc(p, body, ctx, prec::none, indent, 0);
 
       // For non-grammar patterns, add trailing newline
       if (!p.holds<rng::grammar_pattern>()) { body << "\n"; }

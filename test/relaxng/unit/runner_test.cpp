@@ -117,8 +117,7 @@ TEST_CASE("a schema that does not load leaves its documents not checked",
   CHECK(results[2].actual == verdict::not_checked);
 }
 
-TEST_CASE("the schema and the resources are files before the load",
-          "[relaxng][runner]") {
+TEST_CASE("the runner passes resources in memory", "[relaxng][runner]") {
   scratch_directory scratch;
   auto test = make_case(7, true, "ok");
   test.resources = {{"x", "one"}, {"sub/y", "two"}};
@@ -127,8 +126,9 @@ TEST_CASE("the schema and the resources are files before the load",
   const auto dir = scratch.path() / "case-7";
   REQUIRE(proc.loads.size() == 1);
   CHECK(proc.loads[0] == dir / "schema.rng");
-  CHECK(read_file(dir / "x") == "one");
-  CHECK(read_file(dir / "sub" / "y") == "two");
+  CHECK(proc.resources.at("x") == "one");
+  CHECK(proc.resources.at("sub/y") == "two");
+  CHECK_FALSE(fs::exists(dir / "sub"));
 }
 
 TEST_CASE("a file that cannot be written is an error", "[relaxng][runner]") {

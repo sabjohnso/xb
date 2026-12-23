@@ -141,9 +141,6 @@ TEST_CASE("RNG and RNC parsers produce the same define names",
   auto rng_names = define_names(rng_result.get<grammar_pattern>());
   auto rnc_names = define_names(rnc_result.get<grammar_pattern>());
 
-  // Filter out __start__ synthetic define (RNC parser implementation detail)
-  rnc_names.erase("__start__");
-
   CHECK(rng_names == rnc_names);
 
   if (rng_names != rnc_names) {
@@ -192,10 +189,6 @@ TEST_CASE("DocBook RNG translates to schema_set",
   }
 
   SECTION("Has element declarations") {
-    // The translator generates elements from RNG defines. Due to
-    // context-sensitive content models (OBSTACLES.org), many RNG defines
-    // collapse when deduplicated by name. DocBook 5.0 currently produces
-    // a small number of top-level elements through the RNG translator.
     int element_count = 0;
     for (const auto& s : ss.schemas())
       element_count += static_cast<int>(s.elements().size());

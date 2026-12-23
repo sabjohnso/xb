@@ -8,11 +8,13 @@ namespace xb::relaxng_suite {
 
     namespace fs = std::filesystem;
 
-    void
-    write_case_files(const test_case& test, const fs::path& dir) {
+    resource_map
+    case_files(const test_case& test, const fs::path& dir) {
       suite::write_file(dir / "schema.rng", test.schema);
+      resource_map files;
       for (const auto& resource : test.resources)
-        suite::write_file(dir / resource.path, resource.text);
+        files.emplace(resource.path, resource.text);
+      return files;
     }
 
     test_result
@@ -49,8 +51,7 @@ namespace xb::relaxng_suite {
     void
     run_case(const test_case& test, const processor& proc, const fs::path& dir,
              std::vector<test_result>& results) {
-      write_case_files(test, dir);
-      const auto loaded = proc.load(dir / "schema.rng");
+      const auto loaded = proc.load(dir / "schema.rng", case_files(test, dir));
       results.push_back(schema_result(test, loaded));
       for (std::size_t i = 0; i < test.valid.size(); ++i)
         results.push_back(

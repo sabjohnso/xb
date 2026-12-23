@@ -920,7 +920,7 @@ exists, return an explicit generation error before emitting an incomplete
 document. Test optional recursion, a terminating choice and a required
 cycle.
 
-* PLANNED 23 RELAX NG datatype fallback to strings
+* RESOLVED 23 RELAX NG datatype fallback to strings
   :PROPERTIES:
   :CUSTOM_ID: issue-23
   :PLAN-REF: [[file:PLAN.org::#feature-resolve-datatype-prefixes-in-relax-ng-compact-schemas][Resolve datatype prefixes in RELAX NG compact schemas]]
@@ -960,7 +960,7 @@ Allow an explicit declaration of the same binding and reject a
 Test that both forms of the standard binding accept an integer and
 reject nonnumeric text, and that an unknown prefix fails during parsing.
 
-* PLANNED 24 Missing RELAX NG root declarations
+* RESOLVED 24 Missing RELAX NG root declarations
   :PROPERTIES:
   :CUSTOM_ID: issue-24
   :PLAN-REF: [[file:PLAN.org::#feature-derive-document-roots-from-the-relax-ng-start-pattern][Derive document roots from the RELAX NG start pattern]]
@@ -1804,7 +1804,7 @@ to every generation rule, including BES conversion. Keep copy-if-different
 and per-configuration stamps. In a scratch build verify that replacing the
 generator reruns the rule once and an unchanged rebuild does nothing.
 
-* PLANNED 55 Missing RELAX NG grammar wrapper
+* RESOLVED 55 Missing RELAX NG grammar wrapper
 :PROPERTIES:
 :CUSTOM_ID: issue-55
 :PLAN-REF: [[file:PLAN.org::#feature-normalize-relax-ng-grammars-before-translation][Normalize RELAX NG grammars before translation]]
@@ -1833,7 +1833,7 @@ nested grammar scopes and parent references before flattening. Preserve
 source locations. Test the same root as a bare element, inline start and
 named reference alongside issue 24.
 
-* PLANNED 56 Undeclared inline RELAX NG start elements
+* RESOLVED 56 Undeclared inline RELAX NG start elements
 :PROPERTIES:
 :CUSTOM_ID: issue-56
 :PLAN-REF: [[file:PLAN.org::#task-verify-equivalent-inline-and-referenced-relax-ng-start-patterns][Verify equivalent inline and referenced RELAX NG start patterns]]
@@ -1865,7 +1865,7 @@ reject =<n>abc</n>= as an undeclared root and reject =<list/>= for
 missing =n=. Check the reason for the last rejection because an
 undeclared =list= also returns exit 5.
 
-* PLANNED 57 Unresolved RELAX NG external schemas
+* RESOLVED 57 Unresolved RELAX NG external schemas
 :PROPERTIES:
 :CUSTOM_ID: issue-57
 :PLAN-REF: [[file:PLAN.org::#feature-resolve-relax-ng-external-references-and-includes][Resolve RELAX NG external references and includes]]
@@ -1890,7 +1890,7 @@ externalRef as a pattern and apply include overrides in grammar scope.
 Track active references for cycles. Use an in-memory fixture map for the
 suite and keep ambient network and file access disabled.
 
-* PLANNED 58 Invalid RELAX NG schemas accepted
+* RESOLVED 58 Invalid RELAX NG schemas accepted
 :PROPERTIES:
 :CUSTOM_ID: issue-58
 :PLAN-REF: [[file:PLAN.org::#feature-reject-invalid-relax-ng-schemas-at-the-appropriate-processing-phase][Reject invalid RELAX NG schemas at the appropriate processing phase]]

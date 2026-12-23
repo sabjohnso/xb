@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace xb {
 
@@ -21,8 +22,8 @@ namespace xb {
     struct translator {
       schema result;
       std::unordered_map<std::string, const rng::define*> define_map;
-      // Track which defines have been translated to avoid duplicates
-      std::unordered_map<std::string, qname> translated_types;
+      // A local type may be visited before its global root declaration.
+      std::unordered_set<qname> translated_types;
 
       void
       build_define_map(const rng::grammar_pattern& g) {
@@ -31,19 +32,20 @@ namespace xb {
         }
       }
 
-      // Determine the target namespace from element names in the grammar
-      std::string
-      infer_namespace(const rng::grammar_pattern& g) {
-        for (const auto& d : g.defines) {
-          if (d.body && d.body->holds<rng::element_pattern>()) {
-            auto& elem = d.body->get<rng::element_pattern>();
-            if (elem.name.holds<rng::specific_name>()) {
-              auto& ns = elem.name.get<rng::specific_name>().ns;
-              if (!ns.empty()) return ns;
-            }
-          }
+      // Follow aliases, stopping at the first non-reference pattern.
+      const rng::pattern&
+      dereference(const rng::pattern& input) const {
+        auto p = &input;
+        for (std::size_t i = 0; p->holds<rng::ref_pattern>(); ++i) {
+          auto& name = p->get<rng::ref_pattern>().name;
+          auto it = define_map.find(name);
+          if (it == define_map.end() || !it->second->body ||
+              i >= define_map.size())
+            throw std::runtime_error("rng_translate: invalid reference " +
+                                     name);
+          p = it->second->body.get();
         }
-        return "";
+        return *p;
       }
 
       // Map a RELAX NG data type to an XSD qname
@@ -58,31 +60,20 @@ namespace xb {
           if (dp.type == "string") return qname(namespace_uri::xsd, "string");
           if (dp.type == "token") return qname(namespace_uri::xsd, "token");
         }
-        return qname(namespace_uri::xsd, "string"); // fallback
+        throw std::runtime_error("rng_translate: unsupported datatype " +
+                                 dp.type);
       }
 
       // Determine the XSD type for a content pattern
       // Returns the type qname, or empty qname if it needs a complex type
       qname
-      content_type_name(const rng::pattern& p, const std::string& ns) {
+      content_type_name(const rng::pattern& input) {
+        auto& p = dereference(input);
         if (p.holds<rng::text_pattern>()) {
           return qname(namespace_uri::xsd, "string");
         }
         if (p.holds<rng::data_pattern>()) {
           return data_type_qname(p.get<rng::data_pattern>());
-        }
-        if (p.holds<rng::empty_pattern>()) {
-          return qname(); // empty content
-        }
-        if (p.holds<rng::ref_pattern>()) {
-          auto& ref = p.get<rng::ref_pattern>();
-          auto it = define_map.find(ref.name);
-          if (it != define_map.end() && it->second->body) {
-            // If the referenced define is an element, translate it
-            translate_define(*it->second, ns);
-            auto tt = translated_types.find(ref.name);
-            if (tt != translated_types.end()) return tt->second;
-          }
         }
         return qname(); // needs inline complex type
       }
@@ -107,34 +98,11 @@ namespace xb {
         }
       }
 
-      // Detect if a pattern is the desugared form of RELAX NG mixed content:
-      // interleave(content, text). The simplifier turns mixed { p } into
-      // interleave(p, text), so we check for an interleave where either
-      // child is a text_pattern.
-      bool
-      has_interleaved_text(const rng::pattern& p) {
-        if (p.holds<rng::interleave_pattern>()) {
-          auto& il = p.get<rng::interleave_pattern>();
-          if ((il.left && il.left->holds<rng::text_pattern>()) ||
-              (il.right && il.right->holds<rng::text_pattern>()))
-            return true;
-          // Also check nested interleaves
-          if (il.left && has_interleaved_text(*il.left)) return true;
-          if (il.right && has_interleaved_text(*il.right)) return true;
-        }
-        if (p.holds<rng::group_pattern>()) {
-          auto& g = p.get<rng::group_pattern>();
-          if (g.left && has_interleaved_text(*g.left)) return true;
-          if (g.right && has_interleaved_text(*g.right)) return true;
-        }
-        return false;
-      }
-
       // Translate a content pattern into particles for a model_group.
       // Sets found_text=true if a text_pattern is encountered (indicates
       // mixed content when it appears alongside element particles).
       void
-      translate_content_particles(const rng::pattern& p, const std::string& ns,
+      translate_content_particles(const rng::pattern& p,
                                   std::vector<particle>& particles,
                                   std::vector<attribute_use>& attrs,
                                   bool& found_text) {
@@ -143,17 +111,7 @@ namespace xb {
           if (elem.name.holds<rng::specific_name>()) {
             auto& sn = elem.name.get<rng::specific_name>();
             qname elem_name(sn.ns, sn.local_name);
-            qname type_name;
-            if (elem.content) {
-              type_name = content_type_name(*elem.content, ns);
-              if (type_name == qname()) {
-                type_name = qname(ns.empty() ? sn.ns : ns, sn.local_name);
-                translate_element_body(elem_name, *elem.content, ns);
-              }
-            } else {
-              type_name = qname(namespace_uri::xsd, "string");
-            }
-            particles.emplace_back(element_decl(elem_name, type_name));
+            particles.emplace_back(declaration(elem, elem_name));
           }
         } else if (p.holds<rng::attribute_pattern>()) {
           auto& attr = p.get<rng::attribute_pattern>();
@@ -162,7 +120,7 @@ namespace xb {
             qname attr_name(sn.ns, sn.local_name);
             qname type_name(namespace_uri::xsd, "string");
             if (attr.content) {
-              auto tn = content_type_name(*attr.content, ns);
+              auto tn = content_type_name(*attr.content);
               if (tn != qname()) type_name = tn;
             }
             attrs.push_back(attribute_use{attr_name, type_name, true,
@@ -173,25 +131,22 @@ namespace xb {
         } else if (p.holds<rng::group_pattern>()) {
           auto& g = p.get<rng::group_pattern>();
           if (g.left)
-            translate_content_particles(*g.left, ns, particles, attrs,
-                                        found_text);
+            translate_content_particles(*g.left, particles, attrs, found_text);
           if (g.right)
-            translate_content_particles(*g.right, ns, particles, attrs,
-                                        found_text);
+            translate_content_particles(*g.right, particles, attrs, found_text);
         } else if (p.holds<rng::interleave_pattern>()) {
           auto& il = p.get<rng::interleave_pattern>();
           if (il.left)
-            translate_content_particles(*il.left, ns, particles, attrs,
-                                        found_text);
+            translate_content_particles(*il.left, particles, attrs, found_text);
           if (il.right)
-            translate_content_particles(*il.right, ns, particles, attrs,
+            translate_content_particles(*il.right, particles, attrs,
                                         found_text);
         } else if (p.holds<rng::one_or_more_pattern>()) {
           auto& om = p.get<rng::one_or_more_pattern>();
           if (om.content) {
             std::vector<particle> inner;
             std::vector<attribute_use> inner_attrs;
-            translate_content_particles(*om.content, ns, inner, inner_attrs,
+            translate_content_particles(*om.content, inner, inner_attrs,
                                         found_text);
             for (auto& ip : inner) {
               ip.occurs = occurrence{1, unbounded};
@@ -205,29 +160,29 @@ namespace xb {
           if (ch.right && ch.right->holds<rng::empty_pattern>() && ch.left) {
             std::vector<particle> inner;
             std::vector<attribute_use> inner_attrs;
-            translate_content_particles(*ch.left, ns, inner, inner_attrs,
+            translate_content_particles(*ch.left, inner, inner_attrs,
                                         found_text);
             make_optional(inner, inner_attrs, particles, attrs);
           } else if (ch.left && ch.left->holds<rng::empty_pattern>() &&
                      ch.right) {
             std::vector<particle> inner;
             std::vector<attribute_use> inner_attrs;
-            translate_content_particles(*ch.right, ns, inner, inner_attrs,
+            translate_content_particles(*ch.right, inner, inner_attrs,
                                         found_text);
             make_optional(inner, inner_attrs, particles, attrs);
           } else {
             if (ch.left)
-              translate_content_particles(*ch.left, ns, particles, attrs,
+              translate_content_particles(*ch.left, particles, attrs,
                                           found_text);
             if (ch.right)
-              translate_content_particles(*ch.right, ns, particles, attrs,
+              translate_content_particles(*ch.right, particles, attrs,
                                           found_text);
           }
         } else if (p.holds<rng::ref_pattern>()) {
           auto& ref = p.get<rng::ref_pattern>();
           auto it = define_map.find(ref.name);
           if (it != define_map.end() && it->second->body)
-            translate_content_particles(*it->second->body, ns, particles, attrs,
+            translate_content_particles(*it->second->body, particles, attrs,
                                         found_text);
         }
         // empty, data, value: no particles in complex content
@@ -250,11 +205,24 @@ namespace xb {
         return compositor_kind::sequence;
       }
 
+      // Flattening can hide choices and interleaves under a group. Counts
+      // add only when every particle is a required member of a sequence.
+      bool
+      required_sequence(const rng::pattern& input) const {
+        const auto& p = dereference(input);
+        if (p.holds<rng::group_pattern>()) {
+          auto& g = p.get<rng::group_pattern>();
+          return required_sequence(*g.left) && required_sequence(*g.right);
+        }
+        return p.holds<rng::element_pattern>() ||
+               p.holds<rng::attribute_pattern>();
+      }
+
       // Deduplicate particles by element qname, keeping the most permissive
       // occurrence (min of min_occurs, max of max_occurs). RELAX NG interleave
       // flattening can produce the same element multiple times.
       void
-      deduplicate_particles(std::vector<particle>& particles) {
+      deduplicate_particles(std::vector<particle>& particles, bool sequence) {
         std::unordered_map<std::string, std::size_t> seen;
         std::vector<particle> result;
         for (auto& p : particles) {
@@ -270,8 +238,18 @@ namespace xb {
             seen[key] = result.size();
             result.push_back(std::move(p));
           } else {
-            // Multiple copies of the same element → widen to unbounded
             auto& existing = result[it->second];
+            // Adjacent, required particles in a sequence add their counts.
+            // A repeated name in a flattened alternative is a different case.
+            if (sequence && it->second + 1 == result.size() &&
+                existing.occurs.min_occurs == existing.occurs.max_occurs &&
+                p.occurs == occurrence{} &&
+                std::get<element_decl>(existing.term).type_name() ==
+                    ed->type_name()) {
+              ++existing.occurs.min_occurs;
+              ++existing.occurs.max_occurs;
+              continue;
+            }
             existing.occurs.min_occurs =
                 std::min(existing.occurs.min_occurs, p.occurs.min_occurs);
             existing.occurs.max_occurs = unbounded;
@@ -299,22 +277,16 @@ namespace xb {
 
       // Translate an element body into a complex type
       void
-      translate_element_body(const qname& elem_name, const rng::pattern& body,
-                             const std::string& ns) {
-        // Check if already translated
-        std::string key =
-            elem_name.namespace_uri() + "#" + elem_name.local_name();
-        if (translated_types.count(key)) return;
-        translated_types[key] = elem_name;
+      translate_element_body(const qname& elem_name, const rng::pattern& body) {
+        if (!translated_types.insert(elem_name).second) return;
 
         std::vector<particle> particles;
         std::vector<attribute_use> attrs;
         bool is_mixed = false;
-        translate_content_particles(body, ns, particles, attrs, is_mixed);
-        deduplicate_particles(particles);
+        translate_content_particles(body, particles, attrs, is_mixed);
+        compositor_kind compositor = pattern_compositor(dereference(body));
+        deduplicate_particles(particles, required_sequence(body));
         deduplicate_attributes(attrs);
-
-        compositor_kind compositor = pattern_compositor(body);
 
         if (particles.empty() && attrs.empty()) {
           // Empty content type (text-only mixed becomes empty content)
@@ -343,50 +315,57 @@ namespace xb {
                                              std::move(ct), std::move(attrs)));
       }
 
-      // Translate a single define
+      element_decl
+      declaration(const rng::element_pattern& elem, const qname& name) {
+        auto type = elem.content ? content_type_name(*elem.content)
+                                 : qname(namespace_uri::xsd, "string");
+        if (type == qname()) {
+          type = name;
+          translate_element_body(name, *elem.content);
+        }
+        return element_decl(name, type);
+      }
+
+      std::unordered_set<const rng::pattern*> visited;
+      std::unordered_set<qname> roots;
+
       void
-      translate_define(const rng::define& d, const std::string& ns) {
-        if (!d.body) return;
-
-        if (d.body->holds<rng::element_pattern>()) {
-          auto& elem = d.body->get<rng::element_pattern>();
-          if (elem.name.holds<rng::specific_name>()) {
-            auto& sn = elem.name.get<rng::specific_name>();
-            qname elem_name(sn.ns, sn.local_name);
-
-            std::string key =
-                elem_name.namespace_uri() + "#" + elem_name.local_name();
-            if (translated_types.count(key)) return;
-
-            // Determine element type
-            qname type_name;
-            if (elem.content) {
-              type_name = content_type_name(*elem.content, ns);
-              if (type_name == qname()) {
-                type_name = elem_name;
-                translate_element_body(elem_name, *elem.content, ns);
-              }
-            } else {
-              type_name = qname(namespace_uri::xsd, "string");
-            }
-
-            result.add_element(element_decl(elem_name, type_name));
-            translated_types[key] = type_name;
-          }
+      translate_roots(const rng::pattern& input) {
+        const auto& p = dereference(input);
+        if (!visited.insert(&p).second) return;
+        if (p.holds<rng::choice_pattern>()) {
+          auto& choice = p.get<rng::choice_pattern>();
+          translate_roots(*choice.left);
+          translate_roots(*choice.right);
+        } else if (p.holds<rng::element_pattern>()) {
+          const auto& elem = p.get<rng::element_pattern>();
+          declare_names(elem, elem.name);
         }
       }
 
       void
+      declare_names(const rng::element_pattern& elem,
+                    const rng::name_class& nc) {
+        if (nc.holds<rng::specific_name>()) {
+          auto& sn = nc.get<rng::specific_name>();
+          qname name(sn.ns, sn.local_name);
+          if (roots.insert(name).second) {
+            if (roots.size() == 1) result.set_target_namespace(sn.ns);
+            result.add_element(declaration(elem, name));
+          }
+        } else if (nc.holds<rng::choice_name_class>()) {
+          auto& choice = nc.get<rng::choice_name_class>();
+          declare_names(elem, *choice.left);
+          declare_names(elem, *choice.right);
+        } else
+          throw std::runtime_error(
+              "rng_translate: wildcard document root is unsupported");
+      }
+
+      void
       translate_grammar(const rng::grammar_pattern& g) {
-        auto ns = infer_namespace(g);
-        result.set_target_namespace(ns);
-
         build_define_map(g);
-
-        // Translate all defines that are reachable from start
-        for (const auto& d : g.defines) {
-          translate_define(d, ns);
-        }
+        if (g.start) translate_roots(*g.start);
       }
     };
 

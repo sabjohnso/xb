@@ -13,7 +13,7 @@
 ///     verdict of a document is the verdict of check on the loaded schema.
 ///     It is not_checked when the schema did not load.
 ///   - run_cases writes the schema of case n to "<work>/case-<n>/schema.rng"
-///     and each resource to "<work>/case-<n>/<path>", before load.
+///     and passes resources to load in memory, without writing them to disk.
 ///   - run_cases throws std::runtime_error, with the path in what(), for a
 ///     file that it cannot write.
 

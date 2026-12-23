@@ -185,7 +185,7 @@ namespace {
         : table_(std::move(table)) {}
 
     load_outcome
-    load(const fs::path& schema_file) const override {
+    load(const fs::path& schema_file, const resource_map&) const override {
       load_outcome out;
       out.outcome = pick(read_file(schema_file));
       if (out.outcome.result == verdict::valid)

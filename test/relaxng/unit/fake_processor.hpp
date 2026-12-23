@@ -19,7 +19,9 @@ namespace xb::relaxng_suite::testing {
   class fake_processor final : public processor {
   public:
     load_outcome
-    load(const std::filesystem::path& schema_file) const override {
+    load(const std::filesystem::path& schema_file,
+         const resource_map& files) const override {
+      resources = files;
       loads.push_back(schema_file);
       const auto text = suite::read_file(schema_file);
       load_outcome out;
@@ -32,6 +34,7 @@ namespace xb::relaxng_suite::testing {
       return out;
     }
 
+    mutable resource_map resources;
     mutable std::vector<std::filesystem::path> loads;
 
   private:

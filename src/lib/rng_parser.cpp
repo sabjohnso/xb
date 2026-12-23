@@ -1,565 +1,384 @@
+#include <xb/expat_reader.hpp>
 #include <xb/namespace_uri.hpp>
 #include <xb/rng_parser.hpp>
 
-#include <optional>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <vector>
+#include "rng_internal.hpp"
+#include "xml_names.hpp"
+
+#include <algorithm>
+#include <cctype>
 
 namespace xb {
-
   namespace {
-
-    bool
-    is_whitespace_only(std::string_view sv) {
-      return !sv.empty() &&
-             sv.find_first_not_of(" \n\r\t") == std::string_view::npos;
-    }
-
-    bool
-    read_skip_ws(xml_reader& reader) {
-      while (reader.read()) {
-        if (reader.node_type() == xml_node_type::characters &&
-            is_whitespace_only(reader.text()))
-          continue;
-        return true;
-      }
-      return false;
-    }
-
-    bool
-    is_rng(const qname& name, const std::string& local) {
-      return name.namespace_uri() == namespace_uri::rng &&
-             name.local_name() == local;
-    }
-
-    std::optional<std::string>
-    opt_attr(xml_reader& reader, const std::string& local) {
-      for (std::size_t i = 0; i < reader.attribute_count(); ++i) {
-        if (reader.attribute_name(i).local_name() == local &&
-            reader.attribute_name(i).namespace_uri().empty()) {
-          return std::string(reader.attribute_value(i));
-        }
-      }
-      return std::nullopt;
-    }
+    using namespace rng;
 
     std::string
-    req_attr(xml_reader& reader, const std::string& local) {
-      auto val = opt_attr(reader, local);
-      if (!val.has_value()) {
-        throw std::runtime_error("rng_parser: missing required attribute '" +
-                                 local + "' on <" + reader.name().local_name() +
-                                 ">");
-      }
-      return val.value();
+    trim(std::string text) {
+      text.erase(text.find_last_not_of(" \t\r\n") + 1);
+      return text.erase(0, text.find_first_not_of(" \t\r\n"));
     }
 
-    void
-    skip_element(xml_reader& reader) {
-      std::size_t depth = reader.depth();
-      while (read_skip_ws(reader)) {
-        if (reader.node_type() == xml_node_type::end_element &&
-            reader.depth() == depth) {
-          return;
-        }
-      }
+    // RELAX NG 3, 4.1-4.10. Context is inherited only along the XML tree.
+    struct context {
+      std::string ns, library, base;
+    };
+
+    bool
+    valid_library(const std::string& uri) {
+      if (uri.empty()) return true;
+      auto colon = uri.find(':');
+      if (colon == std::string::npos || colon + 1 == uri.size() ||
+          !std::isalpha(static_cast<unsigned char>(uri.front())) ||
+          uri.find('#') != std::string::npos)
+        return false;
+      for (std::size_t i = 0; i < colon; ++i)
+        if (!std::isalnum(static_cast<unsigned char>(uri[i])) &&
+            std::string_view("+.-").find(uri[i]) == std::string_view::npos)
+          return false;
+      for (auto i = uri.find('%'); i != std::string::npos;
+           i = uri.find('%', i + 3))
+        if (i + 2 >= uri.size() ||
+            !std::isxdigit(static_cast<unsigned char>(uri[i + 1])) ||
+            !std::isxdigit(static_cast<unsigned char>(uri[i + 2])))
+          return false;
+      return true;
     }
 
-    // Read all text content of the current element (handles multiple text
-    // nodes interleaved with whitespace).
-    std::string
-    read_text_content(xml_reader& reader) {
-      std::string result;
-      std::size_t depth = reader.depth();
-      while (reader.read()) {
-        if (reader.node_type() == xml_node_type::end_element &&
-            reader.depth() == depth) {
-          return result;
-        }
-        if (reader.node_type() == xml_node_type::characters) {
-          result += std::string(reader.text());
-        }
-      }
-      return result;
-    }
+    struct parser {
+      xml_reader& r;
+      std::string uri;
 
-    // Forward declarations
-    rng::pattern
-    parse_pattern(xml_reader& reader, const std::string& datatype_library,
-                  const std::string& ns);
-    rng::name_class
-    parse_name_class(xml_reader& reader, const std::string& ns);
-
-    // Parse a name class from the current element position
-    rng::name_class
-    parse_name_class(xml_reader& reader, const std::string& ns) {
-      const auto& name = reader.name();
-
-      if (is_rng(name, "name")) {
-        auto text = read_text_content(reader);
-        // resolve ns from context
-        return rng::name_class(rng::specific_name{ns, std::move(text)});
+      [[noreturn]] void
+      error(const std::string& message) const {
+        throw std::runtime_error(
+            "rng_parser: " + position({uri, r.line(), r.column()}) + message);
       }
 
-      if (is_rng(name, "anyName")) {
-        std::unique_ptr<rng::name_class> except;
-        std::size_t depth = reader.depth();
-        while (read_skip_ws(reader)) {
-          if (reader.node_type() == xml_node_type::end_element &&
-              reader.depth() == depth)
-            break;
-          if (reader.node_type() == xml_node_type::start_element) {
-            if (is_rng(reader.name(), "except")) {
-              // Parse the first name class inside except
-              if (read_skip_ws(reader) &&
-                  reader.node_type() == xml_node_type::start_element) {
-                auto inner_ns = opt_attr(reader, "ns").value_or(ns);
-                except =
-                    rng::make_name_class(parse_name_class(reader, inner_ns));
-              }
-              // Skip to end of except
-              skip_element(reader);
-            } else {
-              skip_element(reader);
-            }
-          }
-        }
-        return rng::name_class(rng::any_name_nc{std::move(except)});
+      std::optional<std::string>
+      attr(const std::string& key) const {
+        auto v = find_attribute(r, qname("", key));
+        if (v) return std::string(*v);
+        return {};
       }
 
-      if (is_rng(name, "nsName")) {
-        auto ns_attr = opt_attr(reader, "ns").value_or(ns);
-        std::unique_ptr<rng::name_class> except;
-        std::size_t depth = reader.depth();
-        while (read_skip_ws(reader)) {
-          if (reader.node_type() == xml_node_type::end_element &&
-              reader.depth() == depth)
-            break;
-          if (reader.node_type() == xml_node_type::start_element) {
-            if (is_rng(reader.name(), "except")) {
-              if (read_skip_ws(reader) &&
-                  reader.node_type() == xml_node_type::start_element) {
-                auto inner_ns = opt_attr(reader, "ns").value_or(ns);
-                except =
-                    rng::make_name_class(parse_name_class(reader, inner_ns));
-              }
-              skip_element(reader);
-            } else {
-              skip_element(reader);
-            }
-          }
-        }
-        return rng::name_class(
-            rng::ns_name_nc{std::move(ns_attr), std::move(except)});
+      std::string
+      required(const std::string& key) const {
+        auto v = attr(key);
+        if (v) return *v;
+        error("missing required attribute " + key + " on " +
+              r.name().local_name());
       }
 
-      if (is_rng(name, "choice")) {
-        std::vector<std::unique_ptr<rng::name_class>> children;
-        std::size_t depth = reader.depth();
-        while (read_skip_ws(reader)) {
-          if (reader.node_type() == xml_node_type::end_element &&
-              reader.depth() == depth)
-            break;
-          if (reader.node_type() == xml_node_type::start_element) {
-            auto child_ns = opt_attr(reader, "ns").value_or(ns);
-            children.push_back(
-                rng::make_name_class(parse_name_class(reader, child_ns)));
-          }
-        }
-        if (children.size() < 2) {
-          throw std::runtime_error(
-              "rng_parser: name class choice requires at least 2 children");
-        }
-        // Right-fold into binary tree
-        auto result = std::move(children.back());
-        for (int i = static_cast<int>(children.size()) - 2; i >= 0; --i) {
-          result = rng::make_name_class(rng::choice_name_class{
-              std::move(children[i]), std::move(result)});
-        }
-        return rng::name_class(std::move(*result));
-      }
-
-      throw std::runtime_error("rng_parser: unknown name class <" +
-                               std::string(name.local_name()) + ">");
-    }
-
-    // Fold a vector of child patterns into a single binary pattern using the
-    // given combinator constructor.
-    template <typename MakeBinary>
-    std::unique_ptr<rng::pattern>
-    fold_children(std::vector<std::unique_ptr<rng::pattern>>& children,
-                  MakeBinary make) {
-      if (children.empty()) {
-        throw std::runtime_error("rng_parser: combinator with no children");
-      }
-      if (children.size() == 1) return std::move(children[0]);
-
-      auto result = std::move(children.back());
-      for (int i = static_cast<int>(children.size()) - 2; i >= 0; --i) {
-        result =
-            rng::make_pattern(make(std::move(children[i]), std::move(result)));
-      }
-      return result;
-    }
-
-    // Parse children of a combinator element (group, interleave, choice, etc.)
-    std::vector<std::unique_ptr<rng::pattern>>
-    parse_children(xml_reader& reader, const std::string& dtlib,
-                   const std::string& ns) {
-      std::vector<std::unique_ptr<rng::pattern>> children;
-      std::size_t depth = reader.depth();
-      while (read_skip_ws(reader)) {
-        if (reader.node_type() == xml_node_type::end_element &&
-            reader.depth() == depth)
-          break;
-        if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() != namespace_uri::rng) {
-            // Annotation — skip
-            skip_element(reader);
-            continue;
-          }
-          children.push_back(
-              rng::make_pattern(parse_pattern(reader, dtlib, ns)));
-        }
-      }
-      return children;
-    }
-
-    // Parse a single child pattern (for oneOrMore, zeroOrMore, etc.)
-    std::unique_ptr<rng::pattern>
-    parse_single_or_group(xml_reader& reader, const std::string& dtlib,
-                          const std::string& ns) {
-      auto children = parse_children(reader, dtlib, ns);
-      if (children.empty()) return rng::make_pattern(rng::empty_pattern{});
-      if (children.size() == 1) return std::move(children[0]);
-      // Implicit group
-      return fold_children(children, [](std::unique_ptr<rng::pattern> l,
-                                        std::unique_ptr<rng::pattern> r) {
-        return rng::group_pattern{std::move(l), std::move(r)};
-      });
-    }
-
-    // Parse element or attribute pattern
-    rng::pattern
-    parse_element_or_attribute(xml_reader& reader, bool is_element,
-                               const std::string& dtlib,
-                               const std::string& ns) {
-      auto name_attr = opt_attr(reader, "name");
-      auto ns_attr = opt_attr(reader, "ns").value_or(ns);
-      auto local_dtlib = opt_attr(reader, "datatypeLibrary").value_or(dtlib);
-
-      std::unique_ptr<rng::name_class> nc_ptr;
-      std::vector<std::unique_ptr<rng::pattern>> content_children;
-      std::size_t depth = reader.depth();
-
-      while (read_skip_ws(reader)) {
-        if (reader.node_type() == xml_node_type::end_element &&
-            reader.depth() == depth)
-          break;
-        if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() != namespace_uri::rng) {
-            // Annotation — skip
-            skip_element(reader);
-            continue;
-          }
-          const auto& child_name = reader.name().local_name();
-          // Name class children
-          if (!name_attr.has_value() && !nc_ptr &&
-              (child_name == "name" || child_name == "anyName" ||
-               child_name == "nsName" || child_name == "choice")) {
-            // Check if this is a name class or a pattern choice
-            // If we haven't set name yet and it's a name class element
-            if (child_name == "choice" && !name_attr.has_value() && !nc_ptr) {
-              // Peek ahead — if children are name classes, it's a name
-              // class choice. Otherwise it's a pattern choice. But we
-              // can't really peek, so use a heuristic: if no name_attr
-              // and first child element of element/attribute, treat as
-              // name class.
-              nc_ptr = rng::make_name_class(parse_name_class(reader, ns_attr));
-            } else {
-              nc_ptr = rng::make_name_class(parse_name_class(reader, ns_attr));
-            }
-          } else {
-            content_children.push_back(
-                rng::make_pattern(parse_pattern(reader, local_dtlib, ns_attr)));
+      // The XML syntax of RELAX NG 3 references XML 1.0 Second Edition.
+      // The shared NCName check follows Fifth Edition. For non-ASCII names
+      // also require the XML reader to accept the name as markup.
+      void
+      check_xml_name(std::string_view name) const {
+        if (std::ranges::any_of(name,
+                                [](unsigned char c) { return c >= 128; })) {
+          try {
+            expat_reader probe("<" + std::string(name) + "/>");
+            probe.read();
+          } catch (const std::runtime_error&) {
+            error("invalid XML 1.0 Second Edition name " + std::string(name));
           }
         }
       }
 
-      // Build the name class
-      rng::name_class nc = name_attr.has_value()
-                               ? rng::name_class(rng::specific_name{
-                                     ns_attr, std::move(name_attr.value())})
-                               : (nc_ptr ? rng::name_class(std::move(*nc_ptr))
-                                         : rng::name_class(rng::any_name_nc{}));
-
-      // Build content
-      std::unique_ptr<rng::pattern> content;
-      if (content_children.empty()) {
-        // Default: attribute defaults to text, element defaults to empty
-        // Actually per RELAX NG spec, both default to <empty/> when no
-        // content is specified. But attribute with no content means text.
-        if (!is_element) {
-          content = rng::make_pattern(rng::text_pattern{});
-        } else {
-          content = rng::make_pattern(rng::empty_pattern{});
+      std::string
+      ncname(const std::string& key) const {
+        auto name = trim(required(key));
+        if (is_ncname(name)) {
+          check_xml_name(name);
+          return name;
         }
-      } else if (content_children.size() == 1) {
-        content = std::move(content_children[0]);
-      } else {
-        content = fold_children(
-            content_children, [](std::unique_ptr<rng::pattern> l,
-                                 std::unique_ptr<rng::pattern> r) {
-              return rng::group_pattern{std::move(l), std::move(r)};
-            });
+        error("invalid NCName " + name);
       }
 
-      if (is_element) {
-        return rng::pattern(
-            rng::element_pattern{std::move(nc), std::move(content)});
+      std::string
+      href(const context& ctx) const {
+        auto value = required("href");
+        if (value.find('#') != std::string::npos) error("fragment in href");
+        return resolve_href(ctx.base, value);
       }
-      return rng::pattern(
-          rng::attribute_pattern{std::move(nc), std::move(content)});
-    }
 
-    // Parse grammar components (start, define, include, div)
-    void
-    parse_grammar_content(xml_reader& reader, const std::string& dtlib,
-                          const std::string& ns,
-                          std::unique_ptr<rng::pattern>& start,
-                          std::vector<rng::define>& defines,
-                          std::vector<rng::include_directive>& includes) {
-      std::size_t depth = reader.depth();
-      while (read_skip_ws(reader)) {
-        if (reader.node_type() == xml_node_type::end_element &&
-            reader.depth() == depth)
-          break;
-        if (reader.node_type() != xml_node_type::start_element) continue;
-
-        if (reader.name().namespace_uri() != namespace_uri::rng) {
-          skip_element(reader);
-          continue;
+      context
+      enter(context c) const {
+        const auto& tag = r.name().local_name();
+        for (std::size_t i = 0; i < r.attribute_count(); ++i) {
+          const auto& name = r.attribute_name(i);
+          auto& key = name.local_name();
+          auto value = std::string(r.attribute_value(i));
+          if (name.namespace_uri() == namespace_uri::rng)
+            error("unexpected attribute " + key);
+          if (!name.namespace_uri().empty()) {
+            if (name.namespace_uri() == namespace_uri::xml && key == "base")
+              c.base = resolve_href(c.base, value);
+          } else if (key == "ns")
+            c.ns = value;
+          else if (key == "datatypeLibrary") {
+            if (!valid_library(value)) error("invalid datatypeLibrary URI");
+            c.library = value;
+          } else if (!((key == "name" &&
+                        (tag == "element" || tag == "attribute" ||
+                         tag == "ref" || tag == "parentRef" ||
+                         tag == "define" || tag == "param")) ||
+                       (key == "type" && (tag == "data" || tag == "value")) ||
+                       (key == "combine" &&
+                        (tag == "start" || tag == "define")) ||
+                       (key == "href" &&
+                        (tag == "externalRef" || tag == "include"))))
+            error("unexpected attribute " + key + " on " + tag);
         }
-
-        const auto& child_name = reader.name().local_name();
-        auto local_dtlib = opt_attr(reader, "datatypeLibrary").value_or(dtlib);
-        auto local_ns = opt_attr(reader, "ns").value_or(ns);
-
-        if (child_name == "start") {
-          auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-          auto combine_attr = opt_attr(reader, "combine");
-          // For simplicity, just store the start pattern (last one wins
-          // for non-combine, or merge at simplification time)
-          start = std::move(content);
-        } else if (child_name == "define") {
-          auto name = req_attr(reader, "name");
-          auto combine_attr = opt_attr(reader, "combine");
-          rng::combine_method cm = rng::combine_method::none;
-          if (combine_attr.has_value()) {
-            if (combine_attr.value() == "choice")
-              cm = rng::combine_method::choice;
-            else if (combine_attr.value() == "interleave")
-              cm = rng::combine_method::interleave;
-          }
-          auto body = parse_single_or_group(reader, local_dtlib, local_ns);
-          defines.push_back(rng::define{std::move(name), cm, std::move(body)});
-        } else if (child_name == "include") {
-          auto href = req_attr(reader, "href");
-          auto inc_ns = opt_attr(reader, "ns").value_or(ns);
-
-          // Parse override definitions inside include
-          std::vector<rng::define> overrides;
-          std::unique_ptr<rng::pattern> start_override;
-          std::vector<rng::include_directive> nested_includes;
-          parse_grammar_content(reader, local_dtlib, inc_ns, start_override,
-                                overrides, nested_includes);
-
-          includes.push_back(rng::include_directive{
-              std::move(href), std::move(inc_ns), std::move(overrides),
-              std::move(start_override)});
-        } else if (child_name == "div") {
-          // div is purely organizational — recurse to gather its children
-          parse_grammar_content(reader, local_dtlib, local_ns, start, defines,
-                                includes);
-        } else {
-          skip_element(reader);
-        }
-      }
-    }
-
-    rng::pattern
-    parse_pattern(xml_reader& reader, const std::string& dtlib,
-                  const std::string& ns) {
-      const auto& name = reader.name();
-
-      if (name.namespace_uri() != namespace_uri::rng) {
-        throw std::runtime_error("rng_parser: unexpected element <" +
-                                 std::string(name.local_name()) +
-                                 "> in namespace " + name.namespace_uri());
+        return c;
       }
 
-      const auto& local = name.local_name();
-      auto local_dtlib = opt_attr(reader, "datatypeLibrary").value_or(dtlib);
-      auto local_ns = opt_attr(reader, "ns").value_or(ns);
-
-      // Leaf patterns
-      if (local == "empty") {
-        skip_element(reader);
-        return rng::pattern(rng::empty_pattern{});
-      }
-      if (local == "text") {
-        skip_element(reader);
-        return rng::pattern(rng::text_pattern{});
-      }
-      if (local == "notAllowed") {
-        skip_element(reader);
-        return rng::pattern(rng::not_allowed_pattern{});
-      }
-
-      // References
-      if (local == "ref") {
-        auto ref_name = req_attr(reader, "name");
-        skip_element(reader);
-        return rng::pattern(rng::ref_pattern{std::move(ref_name)});
-      }
-      if (local == "parentRef") {
-        auto ref_name = req_attr(reader, "name");
-        skip_element(reader);
-        return rng::pattern(rng::parent_ref_pattern{std::move(ref_name)});
-      }
-
-      // Element / attribute
-      if (local == "element") {
-        return parse_element_or_attribute(reader, true, local_dtlib, local_ns);
-      }
-      if (local == "attribute") {
-        return parse_element_or_attribute(reader, false, local_dtlib, local_ns);
-      }
-
-      // Combinators
-      if (local == "group") {
-        auto children = parse_children(reader, local_dtlib, local_ns);
-        return rng::pattern(std::move(
-            *fold_children(children, [](std::unique_ptr<rng::pattern> l,
-                                        std::unique_ptr<rng::pattern> r) {
-              return rng::group_pattern{std::move(l), std::move(r)};
-            })));
-      }
-      if (local == "interleave") {
-        auto children = parse_children(reader, local_dtlib, local_ns);
-        return rng::pattern(std::move(
-            *fold_children(children, [](std::unique_ptr<rng::pattern> l,
-                                        std::unique_ptr<rng::pattern> r) {
-              return rng::interleave_pattern{std::move(l), std::move(r)};
-            })));
-      }
-      if (local == "choice") {
-        auto children = parse_children(reader, local_dtlib, local_ns);
-        return rng::pattern(std::move(
-            *fold_children(children, [](std::unique_ptr<rng::pattern> l,
-                                        std::unique_ptr<rng::pattern> r) {
-              return rng::choice_pattern{std::move(l), std::move(r)};
-            })));
-      }
-
-      // Occurrence
-      if (local == "oneOrMore") {
-        auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-        return rng::pattern(rng::one_or_more_pattern{std::move(content)});
-      }
-      if (local == "zeroOrMore") {
-        auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-        return rng::pattern(rng::zero_or_more_pattern{std::move(content)});
-      }
-      if (local == "optional") {
-        auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-        return rng::pattern(rng::optional_pattern{std::move(content)});
-      }
-      if (local == "mixed") {
-        auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-        return rng::pattern(rng::mixed_pattern{std::move(content)});
-      }
-
-      // Data / value / list
-      if (local == "data") {
-        auto type = req_attr(reader, "type");
-        std::vector<rng::data_param> params;
-        std::unique_ptr<rng::pattern> except;
-
-        std::size_t depth = reader.depth();
-        while (read_skip_ws(reader)) {
-          if (reader.node_type() == xml_node_type::end_element &&
-              reader.depth() == depth)
-            break;
-          if (reader.node_type() == xml_node_type::start_element) {
-            if (is_rng(reader.name(), "param")) {
-              auto pname = req_attr(reader, "name");
-              auto pvalue = read_text_content(reader);
-              params.push_back(
-                  rng::data_param{std::move(pname), std::move(pvalue)});
-            } else if (is_rng(reader.name(), "except")) {
-              auto children = parse_children(reader, local_dtlib, local_ns);
-              if (!children.empty()) { except = std::move(children[0]); }
-            } else {
-              skip_element(reader);
-            }
+      // Every child parser leaves the cursor at its own end tag.
+      bool
+      child() {
+        while (r.read()) {
+          if (r.node_type() == xml_node_type::end_element) return false;
+          if (r.node_type() == xml_node_type::characters) {
+            if (r.text().find_first_not_of(" \t\r\n") != std::string_view::npos)
+              error("unexpected text");
+          } else if (r.name().namespace_uri() == namespace_uri::rng)
+            return true;
+          else {
+            auto depth = r.depth();
+            while (r.read() && !(r.node_type() == xml_node_type::end_element &&
+                                 r.depth() == depth)) {}
           }
         }
-        return rng::pattern(rng::data_pattern{local_dtlib, std::move(type),
-                                              std::move(params),
-                                              std::move(except)});
+        error("unterminated element");
       }
 
-      if (local == "value") {
-        auto type = opt_attr(reader, "type").value_or("token");
-        auto val = read_text_content(reader);
-        return rng::pattern(rng::value_pattern{local_dtlib, std::move(type),
-                                               std::move(val), local_ns});
+      std::string
+      text() {
+        std::string value;
+        while (r.read()) {
+          if (r.node_type() == xml_node_type::end_element) return value;
+          if (r.node_type() != xml_node_type::characters)
+            error("expected text only");
+          value += r.text();
+        }
+        error("unterminated text");
       }
 
-      if (local == "list") {
-        auto content = parse_single_or_group(reader, local_dtlib, local_ns);
-        return rng::pattern(rng::list_pattern{std::move(content)});
+      specific_name
+      named(const std::string& value, std::string ns) {
+        auto parts = split_qname(value);
+        if (!parts) error("invalid QName " + value);
+        check_xml_name(parts->local);
+        if (parts->prefix) {
+          check_xml_name(*parts->prefix);
+          ns = *parts->prefix == "xml"
+                   ? namespace_uri::xml
+                   : r.namespace_uri_for_prefix(*parts->prefix);
+          if (ns.empty()) error("undeclared prefix in " + value);
+        }
+        return {ns, std::string(parts->local)};
       }
 
-      // External ref
-      if (local == "externalRef") {
-        auto href = req_attr(reader, "href");
-        skip_element(reader);
-        return rng::pattern(
-            rng::external_ref_pattern{std::move(href), local_ns});
+      std::unique_ptr<name_class>
+      names(const context& c) {
+        std::unique_ptr<name_class> result;
+        while (child()) {
+          auto next = make_name_class(parse_name(c));
+          if (result)
+            next = make_name_class(
+                choice_name_class{std::move(result), std::move(next)});
+          result = std::move(next);
+        }
+        if (!result) error("requires a name class");
+        return result;
       }
 
-      // Grammar
-      if (local == "grammar") {
-        std::unique_ptr<rng::pattern> start;
-        std::vector<rng::define> defines;
-        std::vector<rng::include_directive> includes;
-        parse_grammar_content(reader, local_dtlib, local_ns, start, defines,
-                              includes);
-        return rng::pattern(rng::grammar_pattern{
-            std::move(start), std::move(defines), std::move(includes)});
+      name_class
+      parse_name(const context& parent) {
+        auto c = enter(parent);
+        auto tag = r.name().local_name();
+        if (tag == "name") return named(trim(text()), c.ns);
+        if (tag == "choice") return std::move(*names(c));
+        if (tag != "anyName" && tag != "nsName") error("expected name class");
+        std::unique_ptr<name_class> except;
+        if (child()) {
+          if (r.name().local_name() != "except")
+            error("expected name class except");
+          except = names(enter(c));
+          if (child()) error("duplicate name class except");
+        }
+        if (tag == "anyName") return any_name_nc{std::move(except)};
+        return ns_name_nc{c.ns, std::move(except)};
       }
 
-      throw std::runtime_error("rng_parser: unknown element <" +
-                               std::string(local) + ">");
-    }
+      using ptr = std::unique_ptr<pattern>;
 
+      ptr
+      children(const context& c, const std::string& kind = "group") {
+        std::vector<ptr> all;
+        while (child())
+          all.push_back(parse(c));
+        if (all.empty()) error(kind + " requires content");
+        if (kind == "single" && all.size() != 1) error("expected one pattern");
+        auto out = std::move(all.back());
+        all.pop_back();
+        while (!all.empty()) {
+          auto left = std::move(all.back());
+          all.pop_back();
+          if (kind == "choice")
+            out = make_pattern(choice_pattern{std::move(left), std::move(out)});
+          else if (kind == "interleave")
+            out = make_pattern(
+                interleave_pattern{std::move(left), std::move(out)});
+          else
+            out = make_pattern(group_pattern{std::move(left), std::move(out)});
+        }
+        return out;
+      }
+
+      ptr
+      element(const context& c, bool attribute) {
+        auto name = attr("name");
+        std::unique_ptr<name_class> nc;
+        if (name)
+          nc = make_name_class(
+              named(trim(*name), attribute ? attr("ns").value_or("") : c.ns));
+        else if (child())
+          nc = make_name_class(parse_name(c));
+        else
+          error("missing name class");
+        if (attribute) {
+          ptr body;
+          if (child()) {
+            body = parse(c);
+            if (child()) error("attribute allows only one pattern");
+          } else
+            body = make_pattern(text_pattern{});
+          return make_pattern(
+              attribute_pattern{std::move(*nc), std::move(body)});
+        }
+        return make_pattern(element_pattern{std::move(*nc), children(c)});
+      }
+
+      combine_method
+      combine() {
+        auto method = attr("combine");
+        if (!method) return combine_method::none;
+        if (trim(*method) == "choice") return combine_method::choice;
+        if (trim(*method) == "interleave") return combine_method::interleave;
+        error("invalid combine");
+      }
+
+      void
+      components(const context& parent, grammar_pattern& g,
+                 bool overrides = false) {
+        while (child()) {
+          auto c = enter(parent);
+          auto tag = r.name().local_name();
+          if (tag == "start") {
+            auto method = combine();
+            add_start(g, children(c, "single"),
+                      {method, method == combine_method::none});
+          } else if (tag == "define") {
+            g.defines.push_back({ncname("name"), combine(), children(c)});
+          } else if (tag == "div")
+            components(c, g, overrides);
+          else if (tag == "include" && !overrides) {
+            auto path = href(c);
+            grammar_pattern body;
+            components(c, body, true);
+            g.includes.push_back({path, c.ns, std::move(body.defines),
+                                  std::move(body.start), body.combination});
+          } else
+            error("unexpected grammar component " + tag);
+        }
+      }
+
+      ptr
+      data(const context& c) {
+        data_pattern dp{c.library, ncname("type"), {}, nullptr};
+        while (child()) {
+          auto local = enter(c);
+          auto tag = r.name().local_name();
+          if (dp.except) error("unexpected child after except");
+          if (tag == "param")
+            dp.params.push_back({ncname("name"), text()});
+          else if (tag == "except")
+            dp.except = children(local, "choice");
+          else
+            error("unexpected child of data");
+        }
+        return make_pattern(std::move(dp));
+      }
+
+      ptr
+      body(const context& c, const std::string& tag) {
+        if (tag == "element" || tag == "attribute")
+          return element(c, tag == "attribute");
+        if (tag == "grammar") {
+          grammar_pattern g;
+          components(c, g);
+          return make_pattern(std::move(g));
+        }
+        if (tag == "group" || tag == "interleave" || tag == "choice")
+          return children(c, tag);
+        if (tag == "optional")
+          return make_pattern(optional_pattern{children(c)});
+        if (tag == "oneOrMore")
+          return make_pattern(one_or_more_pattern{children(c)});
+        if (tag == "zeroOrMore")
+          return make_pattern(zero_or_more_pattern{children(c)});
+        if (tag == "mixed") return make_pattern(mixed_pattern{children(c)});
+        if (tag == "list") return make_pattern(list_pattern{children(c)});
+        if (tag == "data") return data(c);
+        if (tag == "value") {
+          bool typed = attr("type").has_value();
+          return make_pattern(value_pattern{typed ? c.library : "",
+                                            typed ? ncname("type") : "token",
+                                            text(), c.ns});
+        }
+        ptr leaf;
+        if (tag == "empty")
+          leaf = make_pattern(empty_pattern{});
+        else if (tag == "text")
+          leaf = make_pattern(text_pattern{});
+        else if (tag == "notAllowed")
+          leaf = make_pattern(not_allowed_pattern{});
+        else if (tag == "ref")
+          leaf = make_pattern(ref_pattern{ncname("name")});
+        else if (tag == "parentRef")
+          leaf = make_pattern(parent_ref_pattern{ncname("name")});
+        else if (tag == "externalRef")
+          leaf = make_pattern(external_ref_pattern{href(c), c.ns});
+        else
+          error("unknown pattern " + tag);
+        if (child()) error("unexpected child of " + tag);
+        return leaf;
+      }
+
+      ptr
+      parse(const context& parent) {
+        source_location loc{uri, r.line(), r.column()};
+        auto result = body(enter(parent), std::string(r.name().local_name()));
+        if (!result->location.line) result->location = std::move(loc);
+        return result;
+      }
+    };
   } // namespace
 
   rng::pattern
-  rng_xml_parser::parse(xml_reader& reader) {
-    // Advance to the first element
+  rng_xml_parser::parse(xml_reader& reader, const std::string& base_uri,
+                        const std::string& inherited_ns) {
+    parser p{reader, base_uri};
     while (reader.read()) {
       if (reader.node_type() == xml_node_type::start_element) {
-        auto dtlib = opt_attr(reader, "datatypeLibrary").value_or("");
-        auto ns = opt_attr(reader, "ns").value_or("");
-        return parse_pattern(reader, dtlib, ns);
+        if (reader.name().namespace_uri() != namespace_uri::rng)
+          p.error("unexpected root namespace");
+        auto result = p.parse({inherited_ns, "", ""});
+        while (reader.read()) {}
+        return std::move(*result);
       }
     }
-    throw std::runtime_error("rng_parser: no root element found");
+    p.error("no root element found");
   }
-
 } // namespace xb

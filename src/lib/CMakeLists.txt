@@ -42,6 +42,7 @@ add_library(xb_objects OBJECT
   schema_documents.cpp
   rng_parser.cpp
   rng_simplify.cpp
+  rng_restrictions.cpp
   rng_translator.cpp
   rng_compact_parser.cpp
   dtd_parser.cpp

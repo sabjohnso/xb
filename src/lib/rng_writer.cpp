@@ -40,6 +40,14 @@ namespace xb {
       }
 
       void
+      start_component(start_combination c) {
+        start_rng("start");
+        if (!c.plain && c.method != combine_method::none)
+          attr("combine",
+               c.method == combine_method::choice ? "choice" : "interleave");
+      }
+
+      void
       end() {
         w.end_element();
       }
@@ -258,7 +266,7 @@ namespace xb {
               ctx.start_rng("grammar");
 
               if (node.start) {
-                ctx.start_rng("start");
+                ctx.start_component(node.combination);
                 write_pattern(*node.start, ctx);
                 ctx.end();
               }
@@ -281,7 +289,7 @@ namespace xb {
                 if (!inc.ns.empty()) { ctx.attr("ns", inc.ns); }
 
                 if (inc.start_override) {
-                  ctx.start_rng("start");
+                  ctx.start_component(inc.combination);
                   write_pattern(*inc.start_override, ctx);
                   ctx.end();
                 }
