@@ -210,3 +210,20 @@ TEST_CASE("the reasons group the mismatches by the first line of the detail",
                                   "  1 none\n");
   CHECK(format_reasons({}).empty());
 }
+
+TEST_CASE("output and syntax-only checks are visible without changing validity "
+          "totals") {
+  auto results = sample;
+  results[2].syntax_only = true;
+  for (const auto actual :
+       {verdict::valid, verdict::invalid, verdict::not_checked}) {
+    results.push_back(result(test_type::valid, verdict::valid, actual));
+    results.back().output = true;
+  }
+  CHECK(count_results(results, test_type::valid) ==
+        count_results(sample, test_type::valid));
+  const auto summary = format_summary("alpha", {}, results, 0);
+  CHECK(summary.find("syntax only: 1") != std::string::npos);
+  CHECK(summary.find("output: 1 matched, 1 differed, 1 unchecked") !=
+        std::string::npos);
+}

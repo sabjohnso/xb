@@ -16,6 +16,8 @@
 ///     xml:base values of the TESTCASES elements around the TEST, nearest
 ///     last.  The part of a test is the first directory name of that file
 ///     relative to the directory of the catalog.
+///   - OUTPUT and OUTPUT3 have the same base as URI, including xml:base
+///     on TEST itself. An absent reference gives an empty path.
 ///   - The optional attributes RECOMMENDATION, EDITION, VERSION and NAMESPACE
 ///     are empty when the TEST does not have them.
 ///   - read_catalog throws std::runtime_error, with the path in what(), for a
@@ -59,6 +61,8 @@ namespace xb::xmlconf_suite {
     std::string edition;
     std::string version;
     std::string namespaces; ///< The attribute NAMESPACE.
+    std::filesystem::path output = {};
+    std::filesystem::path output3 = {};
   };
 
   std::vector<conformance_test>

@@ -63,6 +63,13 @@ class Documents(unittest.TestCase):
     def setUp(self):
         self.index = coverage.FeatureIndex(CATALOG, SCHEMA_FOR_SCHEMAS)
 
+    def test_schematron_constructs_ignore_foreign_names(self):
+        features = catalog.schematron_features()
+        index = coverage.FeatureIndex(features, SCHEMA_FOR_SCHEMAS)
+        found = index.features_of("sch", '<schema xmlns="http://purl.oclc.org/dml/schematron">'
+                                  '<assert/><report xmlns="urn:other"/></schema>')
+        self.assertEqual(found, {"schematron:element:schema", "schematron:element:assert"})
+
     def test_an_xsd_document_uses_the_matcher_of_the_catalog(self):
         found = self.index.features_of(
             "xsd", '<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">'

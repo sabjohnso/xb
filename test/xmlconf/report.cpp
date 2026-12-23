@@ -35,8 +35,9 @@ namespace xb::xmlconf_suite {
 
   type_count
   count_results(const std::vector<test_result>& results, test_type type) {
-    return suite::tally_of(
-        results, [type](const test_result& r) { return r.type == type; });
+    return suite::tally_of(results, [type](const test_result& r) {
+      return !r.output && r.type == type;
+    });
   }
 
   std::string
@@ -44,6 +45,16 @@ namespace xb::xmlconf_suite {
                  const std::vector<conformance_test>& selected,
                  const std::vector<test_result>& results,
                  std::size_t known_failures) {
+    const auto output =
+        suite::tally_of(results, [](const test_result& r) { return r.output; });
+    std::string line;
+    const auto fallback =
+        std::ranges::count_if(results, &test_result::syntax_only);
+    if (fallback) line = "syntax only: " + std::to_string(fallback) + "\n";
+    if (output.passed + output.failed + output.not_checked)
+      line += "output: " + std::to_string(output.passed) + " matched, " +
+              std::to_string(output.failed) + " differed, " +
+              std::to_string(output.not_checked) + " unchecked\n";
     return "part: " + part + "\n" + "selected: not-wf " +
            std::to_string(selected_count(selected, test_type::not_wf)) +
            ", valid " +
@@ -54,7 +65,7 @@ namespace xb::xmlconf_suite {
            std::to_string(selected_count(selected, test_type::error)) +
            " (not run)\n" + type_line(results, test_type::not_wf) +
            type_line(results, test_type::valid) +
-           type_line(results, test_type::invalid) +
+           type_line(results, test_type::invalid) + line +
            "known failures: " + std::to_string(known_failures) + "\n";
   }
 

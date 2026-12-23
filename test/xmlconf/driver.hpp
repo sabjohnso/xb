@@ -5,7 +5,8 @@
 /// Laws (unit/driver_test.cpp checks them with a fake processor):
 ///   - parse_arguments(render(o)) == o for each options value o whose values
 ///     do not start with "--".  --suite, --part and --expectations are
-///     necessary and take a value.  --write-expectations is a switch.  An
+///     necessary and take a value. --manifest opts into fixture resolution.
+///     --write-expectations is a switch. An
 ///     unknown argument and a missing value give a message.
 ///   - run_driver reads "<suite>/xmlconf.xml", selects the tests (catalog.hpp),
 ///     keeps the tests of the part, and runs them (runner.hpp).
@@ -37,6 +38,7 @@ namespace xb::xmlconf_suite {
     std::string part;            ///< The first directory of the test files.
     std::filesystem::path expectations;
     bool write_expectations = false;
+    std::filesystem::path manifest = {};
 
     friend bool
     operator==(const driver_options&, const driver_options&) = default;

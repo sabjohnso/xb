@@ -7,6 +7,7 @@
 add_library(xb_objects OBJECT
   any_element.cpp
   decimal.cpp
+  expat_parser.cpp
   expat_reader.cpp
   feature_log.cpp
   integer.cpp

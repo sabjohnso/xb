@@ -1,0 +1,1 @@
+<!ENTITY % self SYSTEM "cycle.dtd">%self;

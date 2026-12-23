@@ -2,6 +2,7 @@
 // the mini fixture.
 
 #include "runner.hpp"
+#include "xb_processor.hpp"
 
 #include "fake_processor.hpp"
 #include "suite/file_io.hpp"
@@ -58,24 +59,16 @@ TEST_CASE("a not-wf test expects a refusal of the document",
   CHECK(proc.validate_calls.empty());
 }
 
-TEST_CASE("a not-wf document with an external subset is checked with the "
-          "subset merged into it",
-          "[xmlconf][runner]") {
-  fake_processor proc;
-  run_tests({test("n", test_type::not_wf, "external.xml")}, proc);
-  REQUIRE(proc.well_formed_calls.size() == 1);
-  CHECK(contains(proc.well_formed_calls[0], "<!DOCTYPE doc [\n"));
-  CHECK(contains(proc.well_formed_calls[0], "<!ENTITY greeting \"hello\">"));
-  CHECK_FALSE(contains(proc.well_formed_calls[0], "SYSTEM"));
-}
-
-TEST_CASE("a not-wf document whose external subset is missing is checked "
-          "as it is",
-          "[xmlconf][runner]") {
-  fake_processor proc;
-  run_tests({test("n", test_type::not_wf, "missing-dtd.xml")}, proc);
-  REQUIRE(proc.well_formed_calls.size() == 1);
-  CHECK(contains(proc.well_formed_calls[0], "SYSTEM \"no-such-file.dtd\""));
+TEST_CASE("a refused or missing resource cannot pass a syntax test") {
+  const fixtures allowed(data, data / "manifest.txt");
+  for (const auto& resources : {fixtures{}, allowed}) {
+    const auto result =
+        run_tests({test("n", test_type::not_wf, "missing-dtd.xml")},
+                  xb_processor{}, resources)
+            .front();
+    CHECK(result.actual == verdict::not_checked);
+    CHECK_FALSE(result.passed());
+  }
 }
 
 TEST_CASE("a valid test passes the internal subset as the DTD",
@@ -121,14 +114,14 @@ TEST_CASE("the DTD of a document with an external subset is the internal "
           "subset followed by the external subset, without text declaration",
           "[xmlconf][runner]") {
   fake_processor proc;
-  run_tests({test("v", test_type::valid, "external.xml")}, proc);
+  run_tests({test("v", test_type::valid, "external.xml")}, proc,
+            fixtures(data, data / "manifest.txt"));
   REQUIRE(proc.validate_calls.size() == 1);
   const auto& [dtd, document] = proc.validate_calls[0];
   CHECK(contains(dtd, "<!ELEMENT item (#PCDATA)>"));
   CHECK_FALSE(contains(dtd, "<?xml"));
-  CHECK(contains(document, "<!DOCTYPE doc ["));
-  CHECK(contains(document, "<!ENTITY greeting \"hello\">"));
-  CHECK_FALSE(contains(document, "SYSTEM"));
+  CHECK(contains(document, "SYSTEM"));
+  CHECK(contains(dtd, "<!ENTITY greeting \"hello\">"));
 }
 
 TEST_CASE("a document without DOCTYPE gets the well-formedness check, and "
@@ -161,30 +154,14 @@ TEST_CASE("a document without DOCTYPE that xb refuses fails, with the reason "
   }
 }
 
-TEST_CASE("a missing external subset gets the well-formedness check",
-          "[xmlconf][runner]") {
+TEST_CASE("a missing external subset cannot fall back to a syntax pass") {
   fake_processor proc;
   const auto results =
-      run_tests({test("m", test_type::invalid, "missing-dtd.xml")}, proc);
-  REQUIRE(results.size() == 1);
-  CHECK(results[0].expected == verdict::valid);
-  CHECK(results[0].actual == verdict::valid);
+      run_tests({test("m", test_type::invalid, "missing-dtd.xml")}, proc,
+                fixtures(data, data / "manifest.txt"));
+  CHECK(results.front().actual == verdict::not_checked);
   CHECK(proc.validate_calls.empty());
-  CHECK(proc.well_formed_calls.size() == 1);
-}
-
-TEST_CASE("the well-formedness check of a missing external subset gets the "
-          "original document",
-          "[xmlconf][runner]") {
-  fake_processor proc;
-  run_tests({test("m", test_type::valid, "missing-dtd.xml")}, proc);
-  REQUIRE(proc.well_formed_calls.size() == 1);
-  CHECK(proc.well_formed_calls[0] ==
-        xb::suite::read_file(data / "alpha" / "missing-dtd.xml"));
-  run_tests({test("d", test_type::valid, "nodoctype.xml")}, proc);
-  REQUIRE(proc.well_formed_calls.size() == 2);
-  CHECK(proc.well_formed_calls[1] ==
-        xb::suite::read_file(data / "alpha" / "nodoctype.xml"));
+  CHECK(proc.well_formed_calls.empty());
 }
 
 TEST_CASE("a valid test with NAMESPACE=\"yes\" is validated, and not "
@@ -267,4 +244,53 @@ TEST_CASE("the results are in the order of the tests", "[xmlconf][runner]") {
   CHECK(results[0].id == "c");
   CHECK(results[1].id == "a");
   CHECK(results[2].id == "b");
+}
+
+TEST_CASE("output is independent of validity and resolves against xml:base") {
+  const auto results =
+      run_tests(read_catalog(data / "output.xml"), xb_processor{});
+  REQUIRE(results.size() == 8);
+  CHECK_FALSE(results[0].passed());
+  CHECK(results[1].passed());
+  CHECK(results[1].id == "match#output");
+  CHECK(results[2].passed());
+  CHECK(results[3].actual == verdict::invalid);
+  CHECK(results[5].actual == verdict::not_checked);
+  CHECK(results[7].passed());
+}
+
+TEST_CASE(
+    "external subsets, parameter and general entities use the same manifest") {
+  const fixtures allowed(data, data / "manifest.txt");
+  const input doc{"<!DOCTYPE doc SYSTEM 'nested.dtd'><doc><item>&greeting; "
+                  "&x;</item></doc>",
+                  data / "alpha/input.xml", allowed};
+  CHECK(xb_processor()
+            .compare_output(
+                doc, "<doc><item>hello hello &amp; goodbye</item></doc>", false)
+            .result == verdict::valid);
+  for (const auto& id :
+       {"../manifest.txt", "/etc/passwd", "https://example.org/",
+        "internal.xml", "no-such-file.dtd", "cycle.dtd"}) {
+    CAPTURE(id);
+    const input bad{"<!DOCTYPE doc SYSTEM '" + std::string(id) + "'><doc/>",
+                    doc.file, allowed};
+    const auto outcome = xb_processor().check_well_formed(bad);
+    CHECK(outcome.result == verdict::not_checked);
+    const std::string_view path(id);
+    if (path == "cycle.dtd")
+      CHECK(outcome.detail == "external entity cycle");
+    else if (path == "no-such-file.dtd")
+      CHECK(outcome.detail.starts_with("external resource unavailable"));
+    else
+      CHECK(outcome.detail.starts_with("external resource disallowed"));
+  }
+  CHECK_THROWS(allowed.load(doc.file, "text.ent", 3));
+  std::string many = "<!DOCTYPE doc [<!ENTITY x SYSTEM 'text.ent'>]><doc>";
+  for (int i = 0; i < 257; ++i)
+    many += "&x;";
+  const auto limit =
+      xb_processor().check_well_formed({many + "</doc>", doc.file, allowed});
+  CHECK(limit.result == verdict::not_checked);
+  CHECK(limit.detail == "external expansion limit");
 }

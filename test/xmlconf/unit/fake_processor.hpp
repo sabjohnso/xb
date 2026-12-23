@@ -21,7 +21,8 @@ namespace xb::xmlconf_suite::testing {
   class fake_processor final : public processor {
   public:
     check_outcome
-    check_well_formed(const std::string& document) const override {
+    check_well_formed(const input& source) const override {
+      const auto& document = source.text;
       well_formed_calls.push_back(document);
       const bool closed = document.find("<doc/>") != std::string::npos ||
                           document.find("<doc><item>") != std::string::npos;
@@ -30,8 +31,8 @@ namespace xb::xmlconf_suite::testing {
     }
 
     check_outcome
-    validate(const std::string& dtd,
-             const std::string& document) const override {
+    validate(const std::string& dtd, const input& source) const override {
+      const auto& document = source.text;
       validate_calls.emplace_back(dtd, document);
       if (dtd.find("unreadable-dtd") != std::string::npos) {
         return {verdict::not_checked, "cannot read the DTD: fake"};

@@ -13,6 +13,7 @@ The sources are the pinned files in specs/ (scripts/fetch-specs.py):
   - section 2 of the RELAX NG compact syntax: each alternative of each
     production;
   - the numbered productions of XML 1.0 and of Namespaces in XML.
+The Schematron subset uses section identifiers and local fixtures.
 
 Usage: scripts/feature_catalog.py [--check] [--specs DIR] [OUTPUT]
   OUTPUT defaults to conformance/feature-catalog.tsv.
@@ -108,7 +109,27 @@ def build_catalog(texts):
                            + texts["xsd11-2-datatypes.txt"], "xsd")
         + relax_ng_restrictions(texts["relaxng-20011203.txt"])
         + constraint_rules(texts["xml10-5e.txt"], "xml")
-        + constraint_rules(texts["xml-names-3e.txt"], "xmlns"))
+        + constraint_rules(texts["xml-names-3e.txt"], "xmlns")
+        + schematron_features())
+
+
+# ISO/IEC 19757-3:2016, clauses 5.4 and 5.5. The overlay consumes all
+# patterns. Phase membership and the title are read as metadata only.
+SCH_METADATA = {"active", "phase", "title"}
+
+
+def schematron_features():
+    sections = {"active": "5.4.1", "assert": "5.4.2", "ns": "5.4.7",
+                "pattern": "5.4.9", "phase": "5.4.10", "report": "5.4.11",
+                "rule": "5.4.12", "schema": "5.4.13", "title": "5.5.15"}
+    features = []
+    for name, section in sections.items():
+        stem = "test/schematron/" + ("report" if name == "report" else "assert")
+        role = "metadata" if name in SCH_METADATA else "overlay"
+        features.append(Feature(f"schematron:element:{name}", "schematron",
+                                f"ISO/IEC 19757-3:2016 {section}",
+                                f"{role} {name} {stem}.sch {stem}-pass.xml {stem}-fail.xml"))
+    return features
 
 
 def to_tsv(features):

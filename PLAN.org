@@ -1904,7 +1904,7 @@ eight include calls to named requests with a required output mode.
 Compare generated files for representative schemas in every mode,
 including the resolved types and header lists.
 
-* TODO XML and Schematron conformance tests
+* DONE XML and Schematron conformance tests
 :PROPERTIES:
 :CUSTOM_ID: epic-xml-and-schematron-conformance-tests
 :END:
@@ -1912,7 +1912,7 @@ Measure XML reader behavior, output and Schematron assertions with
 independent fixtures. Runs distinguish unsupported cases and unavailable
 resources from evaluated results.
 
-** TODO Check XML fifth edition name characters
+** DONE Check XML fifth edition name characters
 :PROPERTIES:
 :CUSTOM_ID: feature-check-xml-fifth-edition-name-characters
 :CLOSES: [[file:ISSUES.org::#issue-62][62 Expat rejects valid XML name characters]]
@@ -1921,7 +1921,7 @@ Compare reader backends and versions on legal XML 1.0 Fifth Edition
 names and adjacent illegal characters. Record any unsupported cases
 until both sets pass without rewriting names.
 
-** TODO Restrict external entity resolution to suite fixtures
+** DONE Restrict external entity resolution to suite fixtures
 :PROPERTIES:
 :CUSTOM_ID: feature-restrict-external-entity-resolution-to-suite-fixtures
 :CLOSES: [[file:ISSUES.org::#issue-63][63 External entities blocked during validation]]
@@ -1931,7 +1931,7 @@ expansion limits, cycles and default refusal. Report unavailable or
 disallowed resources separately so they cannot satisfy syntax failure
 expectations.
 
-** TODO Compare XML output with catalog references
+** DONE Compare XML output with catalog references
 :PROPERTIES:
 :CUSTOM_ID: feature-compare-xml-output-with-catalog-references
 :CLOSES: [[file:ISSUES.org::#issue-67][67 Missing XML output comparisons]]
@@ -1941,7 +1941,7 @@ suite-formatted events independently of validity. Cover line endings,
 default attributes and replacement text. Report missing references as
 unchecked.
 
-** TODO Catalog and test supported Schematron constructs
+** DONE Catalog and test supported Schematron constructs
 :PROPERTIES:
 :CUSTOM_ID: feature-catalog-and-test-supported-schematron-constructs
 :CLOSES: [[file:ISSUES.org::#issue-68][68 Missing Schematron conformance coverage]]

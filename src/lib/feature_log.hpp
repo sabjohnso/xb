@@ -14,12 +14,12 @@ namespace xb::feature_log {
   ///    each schema document that xb reads is written into that directory.
   ///    One file holds one distinct text. The name of the file is the hash
   ///    of the text, and its extension is the extension of the language of
-  ///    the text: .xsd, .rng, .dtd or .rnc.
+  ///    the text: .xsd, .rng, .sch, .dtd or .rnc.
   ///  - The log writes the text only one time. A text that xb reads many
   ///    times gives one file.
   ///  - An XML document is a schema document when the namespace of its
-  ///    root element is the XSD namespace (.xsd) or the RELAX NG namespace
-  ///    (.rng). The log ignores any other XML document.
+  ///    root element is the XSD namespace (.xsd), RELAX NG (.rng) or
+  ///    Schematron (.sch). The log ignores any other XML document.
   ///  - When XB_FEATURE_LOG is not set, the log does nothing. It reads the
   ///    variable one time.
   ///  - A failure to write is ignored. The log never throws.

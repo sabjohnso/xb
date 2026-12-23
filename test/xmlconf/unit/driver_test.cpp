@@ -56,10 +56,7 @@ namespace {
     fs::path path_;
   };
 
-  // The part alpha has seven selected tests that run and one error test.  The
-  // fake processor gives the expected verdict for five of them.  The test
-  // without DOCTYPE and the test with the missing external subset are not
-  // checked.
+  // Without a manifest both external subsets are unchecked.
   driver_options
   options(const scratch_directory& scratch, const std::string& part,
           bool write) {
@@ -74,7 +71,7 @@ namespace {
 } // namespace
 
 TEST_CASE("the arguments round trip", "[xmlconf][driver]") {
-  const driver_options o{"suite", "ibm", "e.txt", true};
+  const driver_options o{"suite", "ibm", "e.txt", true, "entities.txt"};
   const auto parsed = parse_arguments(render(o));
   REQUIRE(std::holds_alternative<driver_options>(parsed));
   CHECK(std::get<driver_options>(parsed) == o);
@@ -124,7 +121,7 @@ TEST_CASE("the check mode reports the summary and the regressions",
       contains(outcome.report,
                "selected: not-wf 1, valid 9, invalid 1, error 1 (not run)\n"));
   CHECK(contains(outcome.report,
-                 "valid: 8 as expected, 1 not as expected, 0 not checked\n"));
+                 "valid: 6 as expected, 1 not as expected, 2 not checked\n"));
   // The fake processor accepts the document that is not namespace-well-formed.
   CHECK(contains(outcome.report,
                  "regression: a-no-namespace: expected invalid, got valid: xb "
@@ -140,14 +137,14 @@ TEST_CASE("the write mode writes the expectations, then the check mode "
   CHECK(written.exit_status == exit_match);
   const auto entries =
       parse_expectations(read_file(scratch.path() / "expectations.txt"));
-  REQUIRE(entries.size() == 1);
+  REQUIRE(entries.size() == 3);
   CHECK(entries.count("a-no-namespace") == 1);
   // A new entry has the first line of the detail as its reason.
   CHECK(entries.at("a-no-namespace").reason ==
         "untriaged: xb accepted the document");
   const auto checked = run_driver(options(scratch, "alpha", false), proc);
   CHECK(checked.exit_status == exit_match);
-  CHECK(contains(checked.report, "known failures: 1\n"));
+  CHECK(contains(checked.report, "known failures: 3\n"));
 }
 
 namespace {
@@ -160,13 +157,14 @@ namespace {
         : table_(std::move(table)) {}
 
     check_outcome
-    check_well_formed(const std::string& document) const override {
+    check_well_formed(const input& source) const override {
+      const auto& document = source.text;
       return pick(document);
     }
 
     check_outcome
-    validate(const std::string& dtd,
-             const std::string& document) const override {
+    validate(const std::string& dtd, const input& source) const override {
+      const auto& document = source.text;
       return pick(dtd + '\n' + document);
     }
 
@@ -232,4 +230,28 @@ TEST_CASE("a suite without catalog is an error", "[xmlconf][driver]") {
   const auto outcome = run_driver(o, proc);
   CHECK(outcome.exit_status == exit_error);
   CHECK(contains(outcome.report, "xmlconf.xml"));
+}
+
+TEST_CASE(
+    "manifest entries cannot escape the suite through symlinks or traversal") {
+  scratch_directory scratch;
+  const auto& root = scratch.path();
+  xb::suite::write_file(root / "other", "not a fixture");
+  xb::suite::write_file(root / "suite/list", "alias\n");
+  fs::create_symlink(root / "other", root / "suite/alias");
+  const fixtures allowed(root / "suite", root / "suite/list");
+  CHECK_THROWS(allowed.load(root / "suite/doc.xml", "alias"));
+  xb::suite::write_file(root / "suite/list", "../other\n");
+  CHECK_THROWS(fixtures(root / "suite", root / "suite/list"));
+}
+
+TEST_CASE("a catalog cannot include an entity outside the suite") {
+  scratch_directory scratch;
+  const auto& root = scratch.path();
+  xb::suite::write_file(root / "outside",
+                        "<TEST TYPE='valid' ID='t' URI='foo'/>");
+  xb::suite::write_file(root / "suite/xmlconf.xml",
+                        "<!DOCTYPE TESTSUITE [<!ENTITY x SYSTEM "
+                        "'../outside'>]><TESTSUITE>&x;</TESTSUITE>");
+  CHECK_THROWS(read_catalog(root / "suite/xmlconf.xml"));
 }

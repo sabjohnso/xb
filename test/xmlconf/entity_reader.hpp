@@ -1,0 +1,22 @@
+#pragma once
+#include "expat_parser.hpp"
+#include "processor.hpp"
+#include <map>
+#include <set>
+
+namespace xb::xmlconf_suite {
+  // Resource failures never count as syntax errors.
+  struct unavailable : std::runtime_error {
+    using std::runtime_error::runtime_error;
+  };
+
+  struct output_info {
+    bool third = false;
+    std::map<std::size_t, std::string> instructions;
+    std::map<std::string, std::string> notations, entities;
+    std::set<std::string> element_only;
+  };
+
+  detail::expat::event_reader
+  read_input(const input& doc, output_info* info = nullptr);
+} // namespace xb::xmlconf_suite

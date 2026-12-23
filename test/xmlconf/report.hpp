@@ -14,6 +14,7 @@
 ///       "not-wf: <n> as expected, <m> not as expected, <j> not checked"
 ///       "valid: <n> as expected, <m> not as expected, <j> not checked"
 ///       "invalid: <n> as expected, <m> not as expected, <j> not checked"
+///       optional counts of syntax-only fallbacks and output checks
 ///       "known failures: <k>"
 ///   - format_reasons is empty when all results passed.  Otherwise it is the
 ///     line "reasons of the mismatches:", and one line "  <n> <reason>" for

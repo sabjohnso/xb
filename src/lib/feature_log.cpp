@@ -232,6 +232,8 @@ namespace xb::feature_log {
       write_file(text, ".xsd");
     else if (root.namespace_uri() == namespace_uri::rng)
       write_file(text, ".rng");
+    else if (root.namespace_uri() == namespace_uri::schematron)
+      write_file(text, ".sch");
   }
 
   void

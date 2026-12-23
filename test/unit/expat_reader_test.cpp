@@ -898,3 +898,19 @@ TEST_CASE("expat_reader reports the first exhausted allowance across chunks",
                       Catch::Matchers::ContainsSubstring("max_events"));
   }
 }
+
+TEST_CASE("the production reader coalesces text across processing instructions",
+          "[expat_reader]") {
+  xb::expat_reader_options options;
+  options.max_events = 3;
+  options.parse_chunk_size = 1;
+  xb::expat_reader reader("<r>a<?pi data?>b</r>", options);
+  REQUIRE(reader.read());
+  CHECK(reader.node_type() == xb::xml_node_type::start_element);
+  REQUIRE(reader.read());
+  CHECK(reader.node_type() == xb::xml_node_type::characters);
+  CHECK(reader.text() == "ab");
+  REQUIRE(reader.read());
+  CHECK(reader.node_type() == xb::xml_node_type::end_element);
+  CHECK_FALSE(reader.read());
+}

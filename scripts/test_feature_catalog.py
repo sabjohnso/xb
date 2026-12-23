@@ -712,6 +712,17 @@ class Output(unittest.TestCase):
             self.assertEqual(status, catalog.SKIPPED)
 
 
+class Schematron(unittest.TestCase):
+    def test_sections_and_fixture_links(self):
+        features = [f for f in catalog.build_catalog(FIXTURE_SOURCES)
+                    if f.language == "schematron"]
+        self.assertEqual(len(features), 9)
+        for feature in features:
+            self.assertRegex(feature.section, r"^ISO/IEC 19757-3:2016 5\.[45]\.\d+$")
+            for path in feature.description.split()[-3:]:
+                self.assertTrue((HERE.parent / path).is_file(), path)
+
+
 class RealCatalog(unittest.TestCase):
     """Runs only when scripts/fetch-specs.py has written specs/."""
 

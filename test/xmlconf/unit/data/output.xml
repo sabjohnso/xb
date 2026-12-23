@@ -1,0 +1,6 @@
+<TESTSUITE><TESTCASES xml:base="alpha/">
+<TEST TYPE="invalid" ID="match" URI="internal.xml" OUTPUT="ref.xml"/>
+<TEST TYPE="valid" ID="different" URI="internal.xml" OUTPUT="invalid.xml"/>
+<TEST TYPE="valid" ID="missing" URI="internal.xml" OUTPUT="absent.xml"/>
+<TEST TYPE="valid" ID="third" URI="internal.xml" OUTPUT="absent.xml" OUTPUT3="third.xml"/>
+</TESTCASES></TESTSUITE>

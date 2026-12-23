@@ -45,6 +45,8 @@ namespace {
     const auto uri = *rc::gen::element<std::string>("a.xml", "sub/b.xml",
                                                     "../up/c.xml", "d.xml");
     t.document = (base / uri).lexically_normal();
+    t.output = (base / "out" / uri).lexically_normal();
+    t.output3 = (base / "third" / uri).lexically_normal();
     t.recommendation = *rc::gen::element<std::string>(
         "", "XML1.0", "XML1.0-errata4e", "XML1.1", "NS1.0", "NS1.0-errata1e",
         "NS1.1");
@@ -55,6 +57,8 @@ namespace {
     g.text = "<TEST TYPE=\"" + std::string(to_string(t.type)) + "\" ID=\"" +
              t.id + "\" URI=\"" + uri + "\"" +
              attribute_text("RECOMMENDATION", t.recommendation) +
+             attribute_text("OUTPUT", "out/" + uri) +
+             attribute_text("OUTPUT3", "third/" + uri) +
              attribute_text("EDITION", t.edition) +
              attribute_text("VERSION", t.version) +
              attribute_text("NAMESPACE", t.namespaces) +
@@ -182,6 +186,8 @@ TEST_CASE("a generated catalog reads back in document order with the same "
       RC_ASSERT(got.id == want.id);
       RC_ASSERT(got.type == want.type);
       RC_ASSERT(got.document == want.document);
+      RC_ASSERT(got.output == want.output);
+      RC_ASSERT(got.output3 == want.output3);
       RC_ASSERT(got.part == want.part);
       RC_ASSERT(got.recommendation == want.recommendation);
       RC_ASSERT(got.edition == want.edition);

@@ -1,6 +1,8 @@
 #include "xb_processor.hpp"
 
-#include "suite/grammar_check.hpp"
+#include "entity_reader.hpp"
+#include <xb/validation/document_check.hpp>
+#include <xb/validation/validator.hpp>
 
 #include <xb/dtd_parser.hpp>
 #include <xb/dtd_translator.hpp>
@@ -28,35 +30,29 @@ namespace xb::xmlconf_suite {
       return validation::grammar::compile(schemas);
     }
 
-    // The documents of the validity tests are well-formed, so a refusal as
-    // not well-formed is a limit of the reader and not a verdict.
-    check_outcome
-    check_with_grammar(const validation::grammar& grammar,
-                       const std::string& document) {
-      const suite::malformed_policy policy{verdict::not_checked,
-                                           "cannot read the document: "};
-      return suite::check_text(grammar, "instance", document, policy);
-    }
-
   } // namespace
 
-  // The exception guard of the well-formedness check: a refusal is a verdict.
   check_outcome
-  xb_processor::check_well_formed(const std::string& document) const {
+  xb_processor::check_well_formed(const input& document) const {
     try {
-      expat_reader reader(document);
+      auto reader = read_input(document);
       while (reader.read()) {}
       return {verdict::valid, ""};
-    } catch (const std::exception& e) { return {verdict::invalid, e.what()}; }
+    } catch (const parse_limit_error& e) {
+      return {verdict::not_checked, e.what()};
+    } catch (const schema_input_error& e) {
+      return {verdict::invalid, e.what()};
+    } catch (const std::exception& e) {
+      return {verdict::not_checked, e.what()};
+    }
   }
 
   // The exception guard of the DTD load: the parser, the translator, the
   // resolver and the compiler of xb throw different exception types for a DTD
   // that is not valid or that uses an unsupported construct.  Each one gives
-  // not_checked.  check_document is the guard of the validation.
+  // not_checked. Validation consumes the original reader events.
   check_outcome
-  xb_processor::validate(const std::string& dtd,
-                         const std::string& document) const {
+  xb_processor::validate(const std::string& dtd, const input& document) const {
     std::optional<validation::grammar> grammar;
     try {
       grammar.emplace(compile(dtd));
@@ -64,7 +60,18 @@ namespace xb::xmlconf_suite {
       return {verdict::not_checked,
               std::string("cannot read the DTD: ") + e.what()};
     }
-    return check_with_grammar(*grammar, document);
+    try {
+      auto reader = read_input(document);
+      validation::throw_on_first_error errors;
+      validation::validate(reader, *grammar, errors);
+      return {verdict::valid, {}};
+    } catch (const validation::invalid_document& e) {
+      return {verdict::invalid,
+              validation::format_error_line("instance", e.error())};
+    } catch (const std::exception& e) {
+      return {verdict::not_checked,
+              std::string("cannot read the document: ") + e.what()};
+    }
   }
 
 } // namespace xb::xmlconf_suite

@@ -5,6 +5,7 @@ include(${PROJECT_SOURCE_DIR}/cmake/xb_fetch_rapidcheck.cmake)
 xb_fetch_rapidcheck()
 
 add_subdirectory(unit)
+add_subdirectory(schematron)
 add_subdirectory(feature)
 add_subdirectory(scripts)
 

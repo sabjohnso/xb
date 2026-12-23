@@ -2000,7 +2000,7 @@ content model independently. Preserve mixed content and map declared XML
 attributes consistently. Compare each valid fixture with a minimally
 changed invalid one to prevent overly permissive fixes.
 
-* PLANNED 62 Expat rejects valid XML name characters
+* RESOLVED 62 Expat rejects valid XML name characters
 :PROPERTIES:
 :CUSTOM_ID: issue-62
 :PLAN-REF: [[file:PLAN.org::#feature-check-xml-fifth-edition-name-characters][Check XML fifth edition name characters]]
@@ -2027,7 +2027,7 @@ compatible alternate backend. Record unsupported coverage until a backend
 passes both sets. Avoid rewriting input names, which would change identity
 and diagnostics.
 
-* PLANNED 63 External entities blocked during validation
+* RESOLVED 63 External entities blocked during validation
 :PROPERTIES:
 :CUSTOM_ID: issue-63
 :PLAN-REF: [[file:PLAN.org::#feature-restrict-external-entity-resolution-to-suite-fixtures][Restrict external entity resolution to suite fixtures]]
@@ -2153,7 +2153,7 @@ bindings. Normalize only documented schema equivalences. Begin with absent
 versus empty attributes and nil versus an empty value. Report the first
 differing path.
 
-* PLANNED 67 Missing XML output comparisons
+* RESOLVED 67 Missing XML output comparisons
 :PROPERTIES:
 :CUSTOM_ID: issue-67
 :PLAN-REF: [[file:PLAN.org::#feature-compare-xml-output-with-catalog-references][Compare XML output with catalog references]]
@@ -2180,7 +2180,7 @@ with the fixture. Report differences separately from validity and mark
 missing references unchecked. Start with normalized line endings, default
 attributes and replacement text.
 
-* PLANNED 68 Missing Schematron conformance coverage
+* RESOLVED 68 Missing Schematron conformance coverage
 :PROPERTIES:
 :CUSTOM_ID: issue-68
 :PLAN-REF: [[file:PLAN.org::#feature-catalog-and-test-supported-schematron-constructs][Catalog and test supported Schematron constructs]]

@@ -4,6 +4,7 @@
 #include "suite/file_io.hpp"
 
 #include <xb/expat_reader.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <algorithm>
 #include <map>
@@ -102,7 +103,16 @@ namespace xb::xmlconf_suite {
                   ? files.end()
                   : files.find(text.substr(amp + 1, semicolon - amp - 1));
           if (entity != files.end()) {
-            out += included_text(dir / entity->second);
+            // The catalog itself lists contributor files. Keep even these
+            // one-level includes inside the suite before reading any bytes.
+            const auto root = fs::canonical(dir.empty() ? "." : dir);
+            const auto file = fs::canonical(root / entity->second);
+            const auto relative = file.lexically_relative(root);
+            if (relative.empty() || *relative.begin() == ".." ||
+                !fs::is_regular_file(file))
+              throw std::runtime_error("catalog inclusion disallowed: " +
+                                       entity->second);
+            out += included_text(file);
             at = semicolon + 1;
           } else {
             out += '&';
@@ -154,7 +164,7 @@ namespace xb::xmlconf_suite {
     std::string
     base_attribute(const xml_reader& reader) {
       for (std::size_t i = 0; i < reader.attribute_count(); ++i) {
-        if (reader.attribute_name(i).local_name() == "base")
+        if (reader.attribute_name(i) == qname(namespace_uri::xml, "base"))
           return std::string(reader.attribute_value(i));
       }
       return "";
@@ -172,7 +182,12 @@ namespace xb::xmlconf_suite {
       conformance_test test;
       test.id = attribute(reader, "ID");
       test.type = type_from_string(attribute(reader, "TYPE"), test.id);
-      test.document = (base / attribute(reader, "URI")).lexically_normal();
+      const auto entry = base / base_attribute(reader);
+      test.document = (entry / attribute(reader, "URI")).lexically_normal();
+      const auto output = attribute(reader, "OUTPUT");
+      const auto output3 = attribute(reader, "OUTPUT3");
+      if (!output.empty()) test.output = (entry / output).lexically_normal();
+      if (!output3.empty()) test.output3 = (entry / output3).lexically_normal();
       test.part = first_directory(test.document, dir.lexically_normal());
       test.recommendation = attribute(reader, "RECOMMENDATION");
       test.edition = attribute(reader, "EDITION");

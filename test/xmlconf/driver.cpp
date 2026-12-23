@@ -14,7 +14,8 @@ namespace xb::xmlconf_suite {
 
   namespace {
 
-    const suite::flag_spec flags{{"--suite", "--part", "--expectations"}, {}};
+    const suite::flag_spec flags{{"--suite", "--part", "--expectations"},
+                                 {"--manifest"}};
 
     std::vector<conformance_test>
     tests_of_part(const driver_options& options) {
@@ -37,26 +38,30 @@ namespace xb::xmlconf_suite {
   std::string
   usage() {
     return "usage: xb_xmlconf_suite --suite <xmlconf directory> --part <name> "
-           "--expectations <file> [--write-expectations]\n";
+           "--expectations <file> [--manifest <file>] [--write-expectations]\n";
   }
 
   std::vector<std::string>
   render(const driver_options& options) {
-    return suite::render_flags(
-        flags,
-        {{"--suite", options.suite.string()},
-         {"--part", options.part},
-         {"--expectations", options.expectations.string()}},
-        options.write_expectations);
+    auto args =
+        suite::render_flags(flags,
+                            {{"--suite", options.suite.string()},
+                             {"--part", options.part},
+                             {"--expectations", options.expectations.string()}},
+                            options.write_expectations);
+    if (!options.manifest.empty())
+      args.insert(args.begin(), {"--manifest", options.manifest.string()});
+    return args;
   }
 
   std::variant<driver_options, std::string>
   parse_arguments(const std::vector<std::string>& arguments) {
     const auto parsed = suite::parse_flags(arguments, flags);
     if (const auto* ok = std::get_if<suite::parsed_flags>(&parsed)) {
-      return driver_options{ok->values.at("--suite"), ok->values.at("--part"),
-                            ok->values.at("--expectations"),
-                            ok->write_expectations};
+      return driver_options{
+          ok->values.at("--suite"), ok->values.at("--part"),
+          ok->values.at("--expectations"), ok->write_expectations,
+          ok->values.contains("--manifest") ? ok->values.at("--manifest") : ""};
     } else {
       return std::get<std::string>(parsed);
     }
@@ -66,7 +71,10 @@ namespace xb::xmlconf_suite {
   run_driver(const driver_options& options, const processor& proc) {
     return suite::guarded("xb_xmlconf_suite", [&] {
       const auto selected = tests_of_part(options);
-      const auto results = run_tests(selected, proc);
+      const auto results = run_tests(
+          selected, proc,
+          options.manifest.empty() ? fixtures{}
+                                   : fixtures(options.suite, options.manifest));
       const suite::finish_options finish{options.expectations,
                                          options.write_expectations,
                                          expectations_header};

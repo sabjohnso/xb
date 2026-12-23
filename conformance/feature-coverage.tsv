@@ -354,3 +354,12 @@ xml:production:DefaultDecl	read
 xml:production:GEDecl	read
 xml:production:PEDecl	read
 xml:production:TextDecl	read
+schematron:element:active	read
+schematron:element:assert	read,validate
+schematron:element:ns	read,validate
+schematron:element:pattern	read,validate
+schematron:element:phase	read
+schematron:element:report	read,validate
+schematron:element:rule	read,validate
+schematron:element:schema	read,validate
+schematron:element:title	read

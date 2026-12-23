@@ -1,9 +1,7 @@
 #pragma once
 /// @file
-/// The DOCTYPE of an XML document, read from its text.  xb has no function
-/// that gives the internal subset of a document, and its XML reader does not
-/// read external entities.  Thus the driver reads the DOCTYPE itself, and
-/// puts the external subset into the internal subset.
+/// Read declarations for the DTD compiler. The reader processes the
+/// original document so external entities keep their declaration bases.
 ///
 /// Laws (unit/doctype_test.cpp checks them):
 ///   - find_doctype gives std::nullopt for a document without DOCTYPE before

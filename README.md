@@ -383,6 +383,36 @@ expectations files and write target:
 | `-Dxb_BUILD_RELAX_NG_SUITE=ON` | RELAX NG test suite of James Clark          | `relax-ng-suite`  |
 | `-Dxb_BUILD_XML_CONFORMANCE=ON`| W3C XML Conformance Test Suite (DTD support) | `xml-conformance` |
 
+The XML suite runs against the pinned xmlts20130923 catalog. CTest passes
+`--manifest test/xmlconf/entities.txt` to `xb_xmlconf_suite`. Direct runs
+without this option refuse external document resources. A manifest lists
+one relative file per line under the suite root. The resolver rejects
+unlisted files, symlink escapes, network identifiers and cycles. Each parse
+allows up to 16 levels, 256 external references and 1 MiB of external data.
+These settings apply only to the test driver.
+
+The summary counts missing or disallowed resources as unchecked. A
+`syntax only` count identifies checks that fell back to well-formedness
+when DTD validation was unavailable. Each requested output comparison has
+its own expectation ID ending in `#output`. The reader keeps lexical names
+for this comparison and uses the suite's `sun/cxml.html` conventions.
+`OUTPUT3` takes precedence over `OUTPUT`. See XML 1.0 Fifth Edition
+§§2.11, 3.3.3 and 5.1 for normalization, defaults and replacement text.
+
+Run `ctest -C Release -V -R xb_xmlconf_names` in the build directory for
+the name probes (XML 1.0 Fifth Edition §2.3, productions [4] and [4a]).
+Expat 2.6.1 rejected all ten legal boundary samples. The optional libxml2
+2.9.14 comparison preserved all ten. Both rejected all nine illegal controls.
+The comparison leaves xb's parser selection unchanged.
+
+The ordinary test build includes `ctest -C Release -L schematron-conformance`.
+The [Schematron fixtures](test/schematron) exercise the overlay through
+the grammar validator. The catalog links each supported element to its
+ISO/IEC 19757-3:2016 section, schema and two instance documents. The title
+and phase metadata are read only. The overlay applies all patterns. The
+tests distinguish an unsupported expression from a failed assertion or
+a triggered report.
+
 ### The specifications and the feature catalog
 
 The specifications of the supported schema languages are the

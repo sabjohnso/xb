@@ -9,6 +9,7 @@ test.  This script maps each document to the identifiers of
 conformance/feature-catalog.tsv:
   - an XSD document: with the content models of XMLSchema.xsd, the same
     code that writes the catalog;
+  - a Schematron overlay: its supported elements;
   - a RELAX NG document: its elements, attributes and attribute values;
   - a DTD or a RELAX NG compact schema: the productions whose keywords
     (the quoted terminals with a letter, or a declaration such as
@@ -49,7 +50,8 @@ import feature_catalog as catalog  # noqa: E402
 
 RNG = "{http://relaxng.org/ns/structure/1.0}"
 SKIPPED = 77  # the CTest SKIP_RETURN_CODE of the gate: specs/ is missing
-KINDS = {".xsd": "xsd", ".rng": "rng", ".rnc": "rnc", ".dtd": "dtd"}
+SCH = "{http://purl.oclc.org/dml/schematron}"
+KINDS = {".sch": "sch", ".xsd": "xsd", ".rng": "rng", ".rnc": "rnc", ".dtd": "dtd"}
 LANGUAGE_OF_KIND = {"dtd": "xml", "rnc": "rnc"}
 # Brackets and "=" occur in every compact schema; they mark no feature.
 COMMON_OPERATORS = {"(", ")", "{", "}", "[", "]", "="}
@@ -122,6 +124,10 @@ class FeatureIndex:
         try:
             if kind == "xsd":
                 found = catalog.schema_document_features(self.schema_for_schemas, text)
+            elif kind == "sch":
+                found = {"schematron:element:" + node.tag[len(SCH):]
+                         for node in ET.fromstring(text.encode("utf-8")).iter()
+                         if node.tag.startswith(SCH)}
             elif kind == "rng":
                 found = relax_ng_document_features(text)
             else:
@@ -238,7 +244,10 @@ def measure(documents, index):
     measured = {}
     for names, kind, text in documents:
         for feature_id in index.features_of(kind, text):
-            measured.setdefault(feature_id, set()).update(names)
+            metadata = kind == "sch" and feature_id.split(":")[-1] in catalog.SCH_METADATA
+            functions = names & {"read"} if metadata else names
+            if functions:
+                measured.setdefault(feature_id, set()).update(functions)
     return measured
 
 

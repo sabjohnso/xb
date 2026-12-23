@@ -67,6 +67,7 @@ endif()
 # xb_xmlconf_core is the driver.  It knows an XML processor only through
 # processor.hpp.  It links xb only for the XML reader of the catalog.
 add_library(xb_xmlconf_core STATIC
+  fixtures.cpp
   catalog.cpp
   doctype.cpp
   driver.cpp
@@ -79,9 +80,10 @@ target_compile_features(xb_xmlconf_core PUBLIC cxx_std_${xb_CXX_STANDARD})
 
 # xb_xmlconf_xb is the processor that uses xb.  The xb headers are private to
 # the two libraries, so a test of the driver cannot include them.
-add_library(xb_xmlconf_xb STATIC xb_processor.cpp)
+add_library(xb_xmlconf_xb STATIC xb_processor.cpp entity_reader.cpp output.cpp)
 target_link_libraries(xb_xmlconf_xb PUBLIC xb_xmlconf_core
-  PRIVATE xb_suite_grammar xb::library)
+  PRIVATE EXPAT::EXPAT xb::library)
+target_include_directories(xb_xmlconf_xb PRIVATE ${PROJECT_SOURCE_DIR}/src/lib)
 
 add_executable(xb_xmlconf_unit_test
   unit/catalog_property_test.cpp
@@ -114,6 +116,7 @@ foreach(part IN LISTS xmlconf_parts)
   set(xmlconf_arguments
     --suite "${xmlconf_suite_dir}"
     --part "${part}"
+    --manifest "${CMAKE_CURRENT_SOURCE_DIR}/entities.txt"
     --expectations "${CMAKE_CURRENT_SOURCE_DIR}/expectations/${part}.txt")
   add_test(NAME xb_xmlconf_${part}
     COMMAND xb_xmlconf_suite ${xmlconf_arguments})
@@ -128,3 +131,15 @@ add_custom_target(xb_xmlconf_write_expectations
   ${xmlconf_write_commands}
   COMMENT "Writing the XML conformance suite expectations files"
   VERBATIM)
+
+# Optional independent comparison. The xb probes run even without libxml2.
+find_package(LibXml2 QUIET)
+add_executable(xb_xmlconf_names names.cpp)
+target_compile_features(xb_xmlconf_names PRIVATE cxx_std_${xb_CXX_STANDARD})
+target_link_libraries(xb_xmlconf_names PRIVATE xb::library EXPAT::EXPAT Catch2::Catch2WithMain)
+if(LibXml2_FOUND)
+  target_link_libraries(xb_xmlconf_names PRIVATE LibXml2::LibXml2)
+  target_compile_definitions(xb_xmlconf_names PRIVATE XB_COMPARE_LIBXML2)
+endif()
+add_test(NAME xb_xmlconf_names COMMAND xb_xmlconf_names)
+set_tests_properties(xb_xmlconf_names PROPERTIES LABELS xml-conformance)

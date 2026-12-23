@@ -1,0 +1,1 @@
+<!ENTITY % declarations SYSTEM "external.dtd">%declarations;<!ENTITY x SYSTEM "text.ent">

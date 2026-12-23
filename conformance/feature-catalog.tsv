@@ -1060,3 +1060,12 @@ xmlns:nsc:Reserved Prefixes and Namespace Names	xmlns	Namespace constraint	Names
 xmlns:nsc:Prefix Declared	xmlns	Namespace constraint	Namespace constraint: Prefix Declared
 xmlns:nsc:No Prefix Undeclaring	xmlns	Namespace constraint	Namespace constraint: No Prefix Undeclaring
 xmlns:nsc:Attributes Unique	xmlns	Namespace constraint	Namespace constraint: Attributes Unique
+schematron:element:active	schematron	ISO/IEC 19757-3:2016 5.4.1	metadata active test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:assert	schematron	ISO/IEC 19757-3:2016 5.4.2	overlay assert test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:ns	schematron	ISO/IEC 19757-3:2016 5.4.7	overlay ns test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:pattern	schematron	ISO/IEC 19757-3:2016 5.4.9	overlay pattern test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:phase	schematron	ISO/IEC 19757-3:2016 5.4.10	metadata phase test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:report	schematron	ISO/IEC 19757-3:2016 5.4.11	overlay report test/schematron/report.sch test/schematron/report-pass.xml test/schematron/report-fail.xml
+schematron:element:rule	schematron	ISO/IEC 19757-3:2016 5.4.12	overlay rule test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:schema	schematron	ISO/IEC 19757-3:2016 5.4.13	overlay schema test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml
+schematron:element:title	schematron	ISO/IEC 19757-3:2016 5.5.15	metadata title test/schematron/assert.sch test/schematron/assert-pass.xml test/schematron/assert-fail.xml

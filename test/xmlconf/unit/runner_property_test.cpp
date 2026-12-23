@@ -28,12 +28,12 @@ namespace {
     explicit uniform_processor(verdict v) : verdict_(v) {}
 
     check_outcome
-    check_well_formed(const std::string&) const override {
+    check_well_formed(const input&) const override {
       return {verdict_, verdict_ == verdict::valid ? "" : "detail"};
     }
 
     check_outcome
-    validate(const std::string&, const std::string&) const override {
+    validate(const std::string&, const input&) const override {
       return {verdict_, verdict_ == verdict::valid ? "" : "detail"};
     }
 
@@ -63,6 +63,9 @@ namespace {
   // document has a DOCTYPE exactly when the file is not nodoctype.xml.
   bool
   expected_pass(const conformance_test& t, verdict given) {
+    if (t.document.filename() == "external.xml" &&
+        t.type != test_type::not_wf && t.namespaces != "no")
+      return false;
     const bool has_doctype = t.document.filename() != "nodoctype.xml";
     if (t.type == test_type::not_wf || t.namespaces == "no") {
       return given == verdict::invalid;

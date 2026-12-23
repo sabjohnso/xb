@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/schematron_parser.hpp>
 
 #include <stdexcept>
@@ -6,11 +7,10 @@ namespace xb {
 
   namespace {
 
-    const std::string sch_ns = "http://purl.oclc.org/dml/schematron";
-
     bool
     is_sch_element(const qname& name, const std::string& local) {
-      return name.namespace_uri() == sch_ns && name.local_name() == local;
+      return name.namespace_uri() == namespace_uri::schematron &&
+             name.local_name() == local;
     }
 
     // Skip whitespace-only text nodes
