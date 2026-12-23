@@ -2,22 +2,88 @@
 #include <xb/namespace_uri.hpp>
 #include <xb/naming.hpp>
 #include <xb/open_content.hpp>
+#include <xb/restriction_chain.hpp>
 #include <xb/xpath_expr.hpp>
 
 #include "codegen_internal.hpp"
 #include "cta_test.hpp"
 #include "json_codegen.hpp"
+#include "xml_names.hpp"
 #include "xsd_pattern.hpp"
+#include <xb/xml_value.hpp>
 
 #include <algorithm>
 #include <map>
 #include <set>
+#include <tuple>
 
 namespace xb {
 
+  namespace {
+    bool
+    needs_namespaces(const qname&, const type_resolver&);
+    std::set<std::string>
+    namespace_uris(const schema_set&);
+  } // namespace
+
   codegen::codegen(const schema_set& schemas, const type_map& types,
                    codegen_options options)
-      : schemas_(schemas), types_(types), options_(std::move(options)) {}
+      : schemas_(schemas), types_(types), options_(std::move(options)) {
+    // Reserve named types before allocating anonymous names. This keeps
+    // the public names stable when documents arrive in either order.
+    auto allocate = [&](const auto& type) {
+      const auto& name = type.name();
+      if (cpp_names_.contains(name)) return;
+      auto& used = names_by_namespace_[name.namespace_uri()];
+      const auto base =
+          apply_naming(type.anonymous() ? options_.anonymous_type_prefix +
+                                              type.declaration_hint()
+                                        : name.local_name(),
+                       naming_category::type_, options_.naming);
+      auto cpp = base;
+      for (unsigned suffix = 2; !used.insert(cpp).second; ++suffix)
+        cpp = base + "_" + std::to_string(suffix);
+      cpp_names_.emplace(name, std::move(cpp));
+    };
+    for (bool anonymous : {false, true}) {
+      for (const auto& s : schemas.schemas()) {
+        names_by_namespace_.try_emplace(s.target_namespace());
+        for (const auto& type : s.simple_types())
+          if (type.anonymous() == anonymous) allocate(type);
+        for (const auto& type : s.complex_types())
+          if (type.anonymous() == anonymous) allocate(type);
+      }
+    }
+
+    // Compare schema identities before projecting names into C++ namespaces.
+    // Two restrictions with the same storage can accept different text.
+    // Compare overloads from outside every namespace. Expand typedefs only
+    // for this comparison, so imported and local uses have identical keys.
+    const auto namespaces = namespace_uris(schemas);
+    std::set<std::string> referenced;
+    const std::string outside;
+    const type_resolver resolver{
+        schemas_,       types_,  options_,    outside, referenced,
+        &union_owners_, nullptr, &namespaces, nullptr, &cpp_names_};
+    std::set<std::tuple<std::string, std::string, bool>> signatures;
+    std::map<std::vector<qname>, qname> owners;
+    for (const auto& schema : schemas.schemas())
+      for (const auto& type : schema.simple_types())
+        if (!type.member_type_names().empty() &&
+            type.facets().enumeration.empty()) {
+          const auto it =
+              owners.try_emplace(type.member_type_names(), type.name()).first;
+          union_owners_.emplace(type.name(), it->second);
+          if (it->second == type.name() &&
+              signatures
+                  .emplace(
+                      resolver.resolve_namespace(type.name().namespace_uri()),
+                      resolver.resolve(type.name(), true),
+                      needs_namespaces(type.name(), resolver))
+                  .second)
+            union_formatters_.insert(type.name());
+        }
+  }
 
   namespace {
 
@@ -197,6 +263,7 @@ namespace xb {
     field_type_for_element(const element_decl& elem, const occurrence& occurs,
                            const type_resolver& resolver,
                            const qname& containing_type_name) {
+      resolver.require_mapping(elem.type_name(), elem.name());
       std::string base_type = resolver.resolve(elem.type_name());
 
       // Check for recursive self-reference or mutual recursion (cycle)
@@ -344,52 +411,59 @@ namespace xb {
       std::vector<const particle*> members;
     };
 
-    // The members of a group when the generator supports all of them: an
-    // element, a wildcard or a choice.  A nested sequence or all group, an
-    // abstract element with substitution members and an element with
-    // alternatives of its type are not supported.  The generator flattens a
-    // group with such a member, as it did before the repetition structs.
-    // A group that is not a choice (a missing group, a null group and a nested
-    // sequence are not) is not a member that the repetition struct holds.
-    bool
-    is_supported_member(const particle& p, const type_resolver& resolver) {
-      return std::visit(
-          [&](const auto& term) -> bool {
-            using T = std::decay_t<decltype(term)>;
-            if constexpr (std::is_same_v<T, element_decl>) {
-              return deduplicate_alternatives(term.type_alternatives(),
-                                              resolver)
-                         .size() <= 1;
-            } else if constexpr (std::is_same_v<T, element_ref>) {
-              const auto* elem = resolver.schemas.find_element(term.ref);
-              const bool has_substitutes =
-                  elem != nullptr && elem->abstract() &&
-                  !find_substitution_members(resolver.schemas, term.ref)
-                       .empty();
-              return !has_substitutes;
-            } else if constexpr (std::is_same_v<T, group_ref> ||
-                                 std::is_same_v<T,
-                                                std::unique_ptr<model_group>>) {
-              return choice_particles_of(p, resolver.schemas) != nullptr;
-            } else {
-              return true; // a wildcard
-            }
-          },
-          p.term);
-    }
-
+    // A required, single nested sequence has the same boundaries as its
+    // members. Keep the original particles, including referenced groups.
     std::optional<std::vector<const particle*>>
     supported_members(const std::vector<particle>& particles,
                       const type_resolver& resolver) {
-      std::optional<std::vector<const particle*>> members;
-      if (std::ranges::all_of(particles, [&](const particle& p) {
-            return is_supported_member(p, resolver);
-          })) {
-        members.emplace();
-        std::ranges::transform(particles, std::back_inserter(*members),
-                               [](const particle& p) { return &p; });
+      std::vector<const particle*> members;
+      std::set<const model_group*> active;
+      const auto collect = [&](auto&& self, const auto& list) -> bool {
+        for (const auto& p : list) {
+          const auto* nested = group_of(p, resolver.schemas);
+          if (nested && nested->compositor() != compositor_kind::choice) {
+            if (nested->compositor() != compositor_kind::sequence ||
+                p.occurs.min_occurs != 1 || p.occurs.max_occurs != 1 ||
+                !active.insert(nested).second)
+              return false;
+            if (!self(self, nested->particles())) return false;
+            active.erase(nested);
+          } else
+            members.push_back(&p);
+        }
+        return true;
+      };
+      if (collect(collect, particles))
+        return members;
+      else
+        return std::nullopt;
+    }
+
+    field_plan_entry
+    substitution_choice(const element_decl& head, const occurrence& occurs,
+                        const type_resolver& resolver,
+                        const std::string& enclosing) {
+      field_plan_entry entry;
+      entry.cpp_field_name =
+          resolver.field_name(head.name().local_name(), enclosing);
+      entry.cardinality = is_repeating(occurs) ? field_cardinality::repeating
+                          : occurs.min_occurs == 0
+                              ? field_cardinality::optional
+                              : field_cardinality::required;
+      for (const auto* member :
+           find_substitution_members(resolver.schemas, head.name())) {
+        const auto& type = member->type_name();
+        entry.alternatives.push_back({member->name(),
+                                      type,
+                                      resolver.resolve(type),
+                                      is_complex_type(resolver.schemas, type),
+                                      false,
+                                      true,
+                                      false,
+                                      {},
+                                      {}});
       }
-      return members;
+      return entry;
     }
 
     // The analysis of a particle that repeats a group.  This is the only
@@ -435,6 +509,25 @@ namespace xb {
                         field_plan* plan = nullptr);
 
     void
+    finalize_field_names(const std::vector<cpp_field>& fields,
+                         field_plan& plan) {
+      for (auto& entry : plan)
+        if (entry.particle_source)
+          entry.cpp_field_name = fields.at(entry.field_index).name;
+    }
+
+    std::string
+    planned_name(const field_plan* plan, const particle& source,
+                 const std::string& fallback) {
+      if (plan) {
+        const auto entry = std::ranges::find(
+            *plan, &source, &field_plan_entry::particle_source);
+        if (entry != plan->end()) return entry->cpp_field_name;
+      }
+      return fallback;
+    }
+
+    void
     translate_repeated_group(const particle& p, const repeated_group& group,
                              std::vector<cpp_field>& fields,
                              const type_resolver& resolver,
@@ -467,6 +560,7 @@ namespace xb {
         eff_occurs.min_occurs = 0;
       }
 
+      const auto field_index = fields.size();
       std::visit(
           [&](const auto& term) {
             using T = std::decay_t<decltype(term)>;
@@ -574,6 +668,20 @@ namespace xb {
             }
           },
           p.term);
+      if (plan && fields.size() > field_index &&
+          (std::holds_alternative<element_decl>(p.term) ||
+           std::holds_alternative<element_ref>(p.term) ||
+           std::holds_alternative<wildcard>(p.term))) {
+        field_plan_entry entry{};
+        entry.cardinality =
+            is_repeating(eff_occurs) || std::holds_alternative<wildcard>(p.term)
+                ? field_cardinality::repeating
+            : eff_occurs.min_occurs == 0 ? field_cardinality::optional
+                                         : field_cardinality::required;
+        entry.particle_source = &p;
+        entry.field_index = field_index;
+        plan->push_back(std::move(entry));
+      }
     }
 
     void
@@ -590,89 +698,63 @@ namespace xb {
 
         // Build variant type string and collect choice alternatives for the
         // field plan in a single pass — these must stay synchronized.
-        // Track seen C++ types to avoid duplicate variant alternatives
-        // (e.g., xs:choice and xs:sequence both map to explicit_group).
-        std::set<std::string> seen_variant_types;
-        auto add_alt = [&](const std::string& type,
-                           choice_alternative alt = {}) {
-          if (seen_variant_types.insert(type).second) {
-            // New type — add to variant
-            if (!first) variant_type += ", ";
-            variant_type += type;
-            first = false;
-          }
-          // Always record in the plan (for element name dispatch)
-          alt.cpp_type = type;
+        // The variant index is the schema branch, even for equal payloads.
+        auto add_alt = [&](const std::string& type, choice_alternative alt) {
+          if (!first) variant_type += ", ";
+          variant_type += type;
+          first = false;
           alts.push_back(std::move(alt));
         };
 
         auto add_element_alt = [&](const qname& xml_name,
                                    const qname& type_name,
                                    const occurrence& occurs) {
+          resolver.require_mapping(type_name, xml_name);
           std::string type = resolver.resolve(type_name);
           bool cycle = resolver.is_cycle_type(type_name);
           if (cycle) type = "std::unique_ptr<" + type + ">";
           if (occurs.is_unbounded() || occurs.max_occurs > 1)
             type = "std::vector<" + type + ">";
           bool complex = is_complex_type(resolver.schemas, type_name);
-          add_alt(
-              type,
-              {xml_name, type_name, type, complex, cycle, false, false, {}});
+          add_alt(type, {xml_name,
+                         type_name,
+                         type,
+                         complex,
+                         cycle,
+                         false,
+                         false,
+                         {},
+                         occurs});
         };
 
-        for (const auto& p : particles) {
-          std::visit(
-              [&](const auto& term) {
-                using T = std::decay_t<decltype(term)>;
-                if constexpr (std::is_same_v<T, element_decl>) {
-                  add_element_alt(term.name(), term.type_name(), p.occurs);
-                } else if constexpr (std::is_same_v<T, element_ref>) {
-                  auto* elem = resolver.schemas.find_element(term.ref);
-                  if (!elem) return;
-                  if (elem->abstract()) {
-                    auto members =
-                        find_substitution_members(resolver.schemas, term.ref);
-                    for (const auto* m : members) {
-                      std::string type = resolver.resolve(m->type_name());
-                      bool complex =
-                          is_complex_type(resolver.schemas, m->type_name());
-                      add_alt(type, {m->name(),
-                                     m->type_name(),
-                                     type,
-                                     complex,
-                                     false,
-                                     true,
-                                     false,
-                                     {}});
-                    }
-                  } else {
-                    add_element_alt(elem->name(), elem->type_name(), p.occurs);
-                  }
-                } else if constexpr (std::is_same_v<T, group_ref>) {
-                  auto* group_def =
-                      resolver.schemas.find_model_group_def(term.ref);
-                  if (!group_def) return;
-                  for (const auto& gp : group_def->group().particles()) {
-                    std::visit(
-                        [&](const auto& gt) {
-                          using GT = std::decay_t<decltype(gt)>;
-                          if constexpr (std::is_same_v<GT, element_decl>) {
-                            add_element_alt(gt.name(), gt.type_name(),
-                                            gp.occurs);
-                          } else if constexpr (std::is_same_v<GT,
-                                                              element_ref>) {
-                            auto* elem = resolver.schemas.find_element(gt.ref);
-                            if (!elem) return;
-                            add_element_alt(elem->name(), elem->type_name(),
-                                            gp.occurs);
-                          }
-                        },
-                        gp.term);
-                  }
-                }
-              },
-              p.term);
-        }
+        std::set<const model_group*> expanding;
+        const auto expand = [&](auto&& self,
+                                const std::vector<particle>& branches) -> void {
+          for (const auto& branch : branches) {
+            const auto* element = std::get_if<element_decl>(&branch.term);
+            if (const auto* ref = std::get_if<element_ref>(&branch.term))
+              element = resolver.schemas.find_element(ref->ref);
+            if (element && element->abstract()) {
+              for (const auto* member :
+                   find_substitution_members(resolver.schemas, element->name()))
+                add_element_alt(member->name(), member->type_name(),
+                                branch.occurs);
+            } else if (element) {
+              add_element_alt(element->name(), element->type_name(),
+                              branch.occurs);
+            } else if (const auto* group = group_of(branch, resolver.schemas);
+                       group &&
+                       (group->compositor() == compositor_kind::choice ||
+                        std::holds_alternative<group_ref>(branch.term))) {
+              if (!expanding.insert(group).second)
+                throw std::invalid_argument("Cyclic choice group in " +
+                                            containing_type_name.local_name());
+              self(self, group->particles());
+              expanding.erase(group);
+            }
+          }
+        };
+        expand(expand, particles);
 
         variant_type += ">";
         if (!first) { // Only add choice field if there are alternatives
@@ -749,6 +831,7 @@ namespace xb {
       // A choice member is a variant field, named and wrapped as the choice
       // fields of a type.  Its plan is the plan of the repetition struct.
       int choice_count = 0;
+      int wildcard_count = 0;
       for (const particle* member : group.members) {
         const auto field_count = repetition.fields.size();
         const auto* choice = choice_particles_of(*member, resolver.schemas);
@@ -758,8 +841,12 @@ namespace xb {
                               member->occurs, &repetition.plan);
         } else {
           translate_particle_term(*member, repetition.fields, resolver,
-                                  containing_type_name);
+                                  containing_type_name, &repetition.plan);
         }
+        if (std::holds_alternative<wildcard>(member->term) &&
+            ++wildcard_count > 1)
+          repetition.fields.back().name =
+              "any_" + std::to_string(wildcard_count);
         // A member that makes no field (a choice with no element) is not
         // a member of the struct.
         if (repetition.fields.size() > field_count)
@@ -767,6 +854,11 @@ namespace xb {
               {member, choice != nullptr ? choice_count++ : -1});
       }
 
+      std::set<std::string> used;
+      for (auto& field : repetition.fields)
+        while (!used.insert(field.name).second)
+          field.name += '_';
+      finalize_field_names(repetition.fields, repetition.plan);
       const std::string enclosing =
           resolver.type_name(containing_type_name.local_name());
       repetition.field_name =
@@ -897,6 +989,7 @@ namespace xb {
         // Skip prohibited attributes (empty type, not required)
         if (attr.is_untyped_and_optional()) continue;
 
+        resolver.require_mapping(attr.type_name, attr.name);
         std::string base_type = resolver.resolve(attr.type_name);
         std::string name = resolver.field_name(attr.name.local_name());
         std::string default_val = default_value_for_attr(attr, resolver);
@@ -976,6 +1069,28 @@ namespace xb {
       return particles;
     }
 
+    // The first slot of mixed content is character data. The remaining
+    // slots follow element order, with a catch-all slot last for xs:any.
+    struct mixed_slots {
+      std::vector<const element_decl*> elements;
+      bool wildcard = false;
+    };
+
+    mixed_slots
+    mixed_members(const model_group& group, const schema_set& schemas) {
+      mixed_slots slots;
+      for (const auto& p : mixed_content_particles(group)) {
+        const auto* element = std::get_if<element_decl>(&p.term);
+        if (const auto* ref = std::get_if<element_ref>(&p.term))
+          element = schemas.find_element(ref->ref);
+        if (element)
+          slots.elements.push_back(element);
+        else if (std::holds_alternative<wildcard>(p.term))
+          slots.wildcard = true;
+      }
+      return slots;
+    }
+
     bool
     has_wildcard_particle(const complex_content& cc) {
       if (!cc.content_model.has_value()) return false;
@@ -1042,8 +1157,10 @@ namespace xb {
 
     cpp_decl
     wrap_if_needed(cpp_struct s, const type_resolver& resolver) {
-      if (resolver.options.encapsulation == encapsulation_mode::wrapped) {
+      if (resolver.is_wrapped()) {
         cpp_class cls;
+        cls.read_only =
+            resolver.options.encapsulation == encapsulation_mode::read_only;
         cls.name = s.name;
         cls.raw_struct_name = s.name + "_data";
         cls.fields = std::move(s.fields);
@@ -1069,7 +1186,7 @@ namespace xb {
       // Appends '_' (same convention as C++ keyword escaping in naming.cpp).
       // After type-name disambiguation, resolve any remaining duplicate names
       // by appending additional '_' suffixes.
-      auto disambiguate_fields = [&s, &resolver]() {
+      auto disambiguate_fields = [&s, &resolver, &plan]() {
         if (resolver.schema_type_names) {
           for (auto& f : s.fields) {
             if (f.name != s.name && resolver.schema_type_names->count(f.name))
@@ -1084,6 +1201,7 @@ namespace xb {
             f.name += '_';
           seen.insert(f.name);
         }
+        finalize_field_names(s.fields, plan);
       };
 
       // Compute effective open content
@@ -1126,16 +1244,16 @@ namespace xb {
           if (cc->content_model.has_value()) {
             // Collect child element types for the variant
             std::string variant = "std::vector<std::variant<std::string";
-            for (const auto& p : mixed_content_particles(*cc->content_model)) {
-              std::visit(
-                  [&](const auto& term) {
-                    using T = std::decay_t<decltype(term)>;
-                    if constexpr (std::is_same_v<T, element_decl>) {
-                      variant += ", " + resolver.resolve(term.type_name());
-                    }
-                  },
-                  p.term);
+            const auto slots =
+                mixed_members(*cc->content_model, resolver.schemas);
+            for (const auto* elem : slots.elements) {
+              resolver.require_mapping(elem->type_name(), elem->name());
+              const auto type = resolver.resolve(elem->type_name());
+              variant += ", " + (resolver.is_cycle_type(elem->type_name())
+                                     ? "std::unique_ptr<" + type + ">"
+                                     : type);
             }
+            if (slots.wildcard) variant += ", xb::any_element";
             variant += ">>";
             s.fields.push_back({variant, "content", ""});
           }
@@ -1228,39 +1346,9 @@ namespace xb {
       return result;
     }
 
-    // The key of a union in the union variant map: the C++ types of its
-    // members, separated by commas.
-    std::string
-    union_variant_key(const simple_type& st, const type_resolver& resolver) {
-      std::string key;
-      bool first = true;
-      for (const auto& member : st.member_type_names()) {
-        if (!first) key += ",";
-        key += resolver.resolve(member);
-        first = false;
-      }
-      return key;
-    }
-
-    // The entries that the simple type `st` adds to the union variant map:
-    // the key and the C++ name of the type. Only a union that declares its
-    // own variant has an entry. The function changes nothing.
-    std::vector<std::pair<std::string, std::string>>
-    collect_union_variants(const simple_type& st,
-                           const type_resolver& resolver) {
-      std::vector<std::pair<std::string, std::string>> entries;
-      if (st.facets().enumeration.empty() &&
-          st.variety() == simple_type_variety::union_type &&
-          !restricts_union(st, resolver))
-        entries.emplace_back(union_variant_key(st, resolver),
-                             resolver.type_name(st.name().local_name()));
-      return entries;
-    }
-
     cpp_decl
-    translate_simple_type(
-        const simple_type& st, const type_resolver& resolver,
-        std::map<std::string, std::string>& union_variant_map) {
+    translate_simple_type(const simple_type& st,
+                          const type_resolver& resolver) {
       if (!st.facets().enumeration.empty()) {
         cpp_enum e;
         e.name = resolver.type_name(st.name().local_name());
@@ -1303,36 +1391,48 @@ namespace xb {
           return cpp_type_alias{resolver.type_name(st.name().local_name()),
                                 resolver.resolve(st.base_type_name())};
         }
-        // Build variant type; deduplicate independent unions with identical
-        // resolved member types by aliasing to the first one seen.
-        std::string variant = "std::variant<";
-        std::string variant_key;
-        bool first = true;
-        for (const auto& member : st.member_type_names()) {
-          if (!first) {
-            variant += ", ";
-            variant_key += ",";
-          }
-          std::string cpp = resolver.resolve(member);
-          variant += cpp;
-          variant_key += cpp;
-          first = false;
-        }
-        variant += ">";
-
-        auto it = union_variant_map.find(variant_key);
-        if (it != union_variant_map.end()) {
-          // Alias to the first union with this variant signature
-          return cpp_type_alias{resolver.type_name(st.name().local_name()),
-                                it->second};
-        }
-        std::string name = resolver.type_name(st.name().local_name());
-        union_variant_map[variant_key] = name;
-        return cpp_type_alias{name, variant};
+        const auto owner = resolver.union_owner(st.name());
+        return cpp_type_alias{resolver.type_name(st.name().local_name()),
+                              owner == st.name() ? resolver.resolve(st.name())
+                                                 : resolver.qualify(owner)};
       }
 
       std::string base = resolver.resolve(st.base_type_name());
       return cpp_type_alias{resolver.type_name(st.name().local_name()), base};
+    }
+
+    const qname*
+    list_item(const schema_set& schemas, const qname& name) {
+      auto* type = schemas.find_simple_type(name);
+      while (type) {
+        if (type->item_type_name()) return &*type->item_type_name();
+        type = schemas.find_simple_type(type->base_type_name());
+      }
+      return nullptr;
+    }
+
+    std::string
+    format_expr(const std::string&, const qname&, const schema_set&,
+                const type_resolver&, const std::string& writer = "writer");
+    std::string
+    parse_expr(const std::string&, const qname&, const schema_set&,
+               const type_resolver&, const std::string& context = "reader");
+
+    // Lists and unions can carry QNames several levels below the field.
+    bool
+    needs_namespaces(const qname& type, const type_resolver& resolver) {
+      if (const auto* st = resolver.schemas.find_simple_type(type)) {
+        if (!st->facets().enumeration.empty()) return false;
+        if (st->item_type_name())
+          return needs_namespaces(*st->item_type_name(), resolver);
+        if (!st->member_type_names().empty())
+          return std::ranges::any_of(
+              st->member_type_names(), [&](const auto& member) {
+                return needs_namespaces(member, resolver);
+              });
+        return needs_namespaces(st->base_type_name(), resolver);
+      }
+      return resolver.resolve(type) == "xb::qname";
     }
 
     // Generate a format() overload for a union simple type.
@@ -1341,7 +1441,7 @@ namespace xb {
     std::optional<cpp_function>
     generate_format_function(const simple_type& st,
                              const type_resolver& resolver,
-                             std::set<std::string>& seen_variant_types) {
+                             const std::set<qname>& formatters) {
       std::string name = resolver.type_name(st.name().local_name());
 
       // Union type: std::visit over member types.
@@ -1357,23 +1457,16 @@ namespace xb {
             return std::nullopt;
         }
 
-        // Build variant type string to check for duplicates: independent
-        // union types with identical member types produce the same C++
-        // std::variant, so only the first needs a format() overload.
-        std::string variant_key;
-        for (const auto& member : st.member_type_names()) {
-          if (!variant_key.empty()) variant_key += ",";
-          variant_key += resolver.resolve(member);
-        }
-        if (seen_variant_types.count(variant_key)) return std::nullopt;
-        seen_variant_types.insert(variant_key);
+        if (!formatters.contains(st.name())) return std::nullopt;
         cpp_function fn;
         fn.return_type = "std::string";
         fn.name = "format";
         fn.parameters = "const " + name + "& v";
+        if (needs_namespaces(st.name(), resolver))
+          fn.parameters += ", xb::xml_writer& writer";
 
         std::string body;
-        body += "  return std::visit([](const auto& x) -> std::string {\n";
+        body += "  return std::visit([&](const auto& x) -> std::string {\n";
         body += "    using V = std::decay_t<decltype(x)>;\n";
         bool first = true;
         for (const auto& member : st.member_type_names()) {
@@ -1381,18 +1474,8 @@ namespace xb {
           std::string kw = first ? "if" : "else if";
           body += "    " + kw + " constexpr (std::is_same_v<V, " + cpp_type +
                   ">) {\n";
-          auto* member_st = resolver.schemas.find_simple_type(member);
-          if (member_st && !member_st->facets().enumeration.empty()) {
-            std::string fn = resolver.qualify_call("to_string", member);
-            body += "      return std::string(" + fn + "(x));\n";
-          } else if (cpp_type == "xb::qname") {
-            body += "      return std::string(x.local_name());\n";
-          } else if (cpp_type.find("std::vector<") == 0) {
-            // List member type — TODO: proper list serialization
-            body += "      return std::string{} /* TODO: list format */;\n";
-          } else {
-            body += "      return xb::format(x);\n";
-          }
+          body += "      return " +
+                  format_expr("x", member, resolver.schemas, resolver) + ";\n";
           body += "    }\n";
           first = false;
         }
@@ -1406,14 +1489,76 @@ namespace xb {
       return std::nullopt;
     }
 
+    bool
+    is_enum_type(const schema_set&, const qname&);
+    bool
+    is_union_type(const schema_set&, const qname&);
+    std::string
+    any_pattern_check(const std::vector<std::string>&, const std::string&,
+                      validation_engine);
+
+    std::vector<std::string>
+    generate_facet_checks(const facet_set&, const std::string&,
+                          const std::string&, validation_engine,
+                          const std::string&);
+
+    // Selecting a union member requires the member's value space, even
+    // when standalone validation functions were disabled.
+    std::vector<std::string>
+    member_checks(const qname& member, const type_resolver& resolver) {
+      std::vector<std::string> result;
+      auto* type = resolver.schemas.find_simple_type(member);
+      if (!type || is_enum_type(resolver.schemas, member) ||
+          is_union_type(resolver.schemas, member))
+        return result;
+      for (const auto* step : restriction_chain(resolver.schemas, *type)) {
+        auto checks = generate_facet_checks(
+            step->facets(), "candidate", resolver.resolve(member, true),
+            resolver.options.pattern_engine, "normalized");
+        result.insert(result.end(), checks.begin(), checks.end());
+        for (const auto& assertion : step->assertions()) {
+          auto test = translate_xpath_assertion(assertion.test,
+                                                xpath_context{"candidate"});
+          if (!test)
+            throw std::invalid_argument(
+                "Unsupported assertion on union member " +
+                resolver.component_name(member) + ": " + assertion.test);
+          result.push_back(*test);
+        }
+      }
+      return result;
+    }
+
     // Generate a parse function for a union simple type.
     // Tries each member type in order; the first successful parse wins.
     // For enum members, uses from_string; for others, uses xb::parse<T>.
     std::optional<cpp_function>
     generate_parse_function(const simple_type& st,
-                            const type_resolver& resolver,
-                            std::set<std::string>& seen_variant_types) {
+                            const type_resolver& resolver) {
       std::string name = resolver.type_name(st.name().local_name());
+
+      if (!st.facets().patterns.empty() && st.facets().enumeration.empty() &&
+          is_union_type(resolver.schemas, st.base_type_name())) {
+        cpp_function fn;
+        fn.return_type = name;
+        fn.name = "parse_" + name;
+        fn.parameters = "std::string_view text";
+        if (needs_namespaces(st.name(), resolver))
+          fn.parameters += ", xb::qname_context reader";
+        fn.body =
+            "  const auto normalized = xb::apply_whitespace(text, "
+            "xb::whitespace_mode::collapse);\n"
+            "  if (" +
+            any_pattern_check(st.facets().patterns, "normalized",
+                              resolver.options.pattern_engine) +
+            ")\n"
+            "    return " +
+            parse_expr("normalized", st.base_type_name(), resolver.schemas,
+                       resolver) +
+            ";\n"
+            "  else throw std::invalid_argument(\"union pattern mismatch\");\n";
+        return fn;
+      }
 
       if (st.variety() == simple_type_variety::union_type &&
           !st.member_type_names().empty()) {
@@ -1426,49 +1571,33 @@ namespace xb {
             return std::nullopt;
         }
 
-        // Deduplicate by variant type string
-        std::string variant_key = "parse:";
-        for (const auto& member : st.member_type_names()) {
-          variant_key += resolver.resolve(member) + ",";
-        }
-        if (seen_variant_types.count(variant_key)) return std::nullopt;
-        seen_variant_types.insert(variant_key);
-
+        if (resolver.union_owner(st.name()) != st.name()) return std::nullopt;
         cpp_function fn;
         fn.return_type = name;
         fn.name = "parse_" + name;
         fn.parameters = "std::string_view text";
+        if (needs_namespaces(st.name(), resolver))
+          fn.parameters += ", xb::qname_context reader";
 
-        std::string body;
-        auto members = st.member_type_names();
+        std::string body =
+            "  const auto normalized = xb::apply_whitespace(text, "
+            "xb::whitespace_mode::collapse);\n";
+        const auto& members = st.member_type_names();
         for (std::size_t i = 0; i < members.size(); ++i) {
-          std::string cpp_type = resolver.resolve(members[i]);
-          auto* member_st = resolver.schemas.find_simple_type(members[i]);
-          bool is_last = (i == members.size() - 1);
-
-          if (is_last) {
-            // Last member: no try/catch, just return
-            if (member_st && !member_st->facets().enumeration.empty()) {
-              std::string qualified =
-                  resolver.qualify_fn("", member_st->name());
-              body += "  return " + qualified + "_from_string(text);\n";
-            } else {
-              body += "  return xb::parse<" + cpp_type + ">(text);\n";
-            }
-          } else {
-            // Try this member type; on failure, try next
-            body += "  try {\n";
-            if (member_st && !member_st->facets().enumeration.empty()) {
-              std::string qualified =
-                  resolver.qualify_fn("", member_st->name());
-              body += "    return " + qualified + "_from_string(text);\n";
-            } else {
-              body += "    return xb::parse<" + cpp_type + ">(text);\n";
-            }
-            body += "  } catch (...) {}\n";
-          }
+          const bool last = i + 1 == members.size();
+          body += last ? "  {\n" : "  try {\n";
+          body +=
+              "    auto candidate = " +
+              parse_expr("normalized", members[i], resolver.schemas, resolver) +
+              ";\n";
+          for (const auto& check : member_checks(members[i], resolver))
+            body += "    if (!(" + check +
+                    ")) throw std::invalid_argument(\"union member "
+                    "constraint\");\n";
+          body += "    return " + name + "{std::in_place_index<" +
+                  std::to_string(i) + ">, std::move(candidate)};\n";
+          body += last ? "  }\n" : "  } catch (const std::exception&) {}\n";
         }
-
         fn.body = body;
         return fn;
       }
@@ -1487,8 +1616,10 @@ namespace xb {
         includes.insert("<vector>");
       if (type_expr.find("std::variant") != std::string::npos)
         includes.insert("<variant>");
-      if (type_expr.find("std::unique_ptr") != std::string::npos)
+      if (type_expr.find("std::unique_ptr") != std::string::npos) {
         includes.insert("<memory>");
+        includes.insert("<xb/recursive_equal.hpp>");
+      }
       if (type_expr.find("int8_t") != std::string::npos ||
           type_expr.find("int16_t") != std::string::npos ||
           type_expr.find("int32_t") != std::string::npos ||
@@ -1644,6 +1775,19 @@ namespace xb {
                      const std::string& hdr_suffix = ".hpp",
                      bool has_bindings = false) {
       std::set<std::string> includes;
+
+      if (std::ranges::any_of(declarations, [](const cpp_decl& d) {
+            const auto* fn = std::get_if<cpp_function>(&d);
+            return fn &&
+                   fn->body.find("xb::compare_temporal(") != std::string::npos;
+          }))
+        includes.insert("<xb/temporal_order.hpp>");
+      if (std::ranges::any_of(declarations, [](const cpp_decl& d) {
+            const auto* fn = std::get_if<cpp_function>(&d);
+            return fn &&
+                   fn->body.find("xb::decimal_digits(") != std::string::npos;
+          }))
+        includes.insert("<xb/decimal_digits.hpp>");
 
       if (kind == file_kind::source) {
         // Source file: include self header + runtime
@@ -2115,7 +2259,8 @@ namespace xb {
     // (see parse_expr): the library has no xb::parse<T> for it.
     bool
     has_generated_parse(const schema_set& schemas, const qname& type_name) {
-      return is_enum_type(schemas, type_name) ||
+      return list_item(schemas, type_name) ||
+             is_enum_type(schemas, type_name) ||
              is_union_type(schemas, type_name);
     }
 
@@ -2130,25 +2275,29 @@ namespace xb {
     // xb::format().  Cross-namespace calls are explicitly qualified.
     std::string
     format_expr(const std::string& value_expr, const qname& type_name,
-                const schema_set& schemas, const type_resolver& resolver) {
+                const schema_set& schemas, const type_resolver& resolver,
+                const std::string& writer) {
       if (is_enum_type(schemas, type_name)) {
         std::string fn = resolver.qualify_call("to_string", type_name);
         return "std::string(" + fn + "(" + value_expr + "))";
       }
       if (is_union_type(schemas, type_name)) {
-        std::string fn = resolver.qualify_call("format", type_name);
-        return fn + "(" + value_expr + ")";
+        const auto* type = schemas.find_simple_type(type_name);
+        while (type && type->member_type_names().empty())
+          type = schemas.find_simple_type(type->base_type_name());
+        const auto owner =
+            resolver.union_owner(type ? type->name() : type_name);
+        std::string fn = resolver.qualify_call("format", owner);
+        return fn + "(" + value_expr +
+               (needs_namespaces(type_name, resolver) ? ", " + writer + ")"
+                                                      : ")");
       }
-      // QName attributes need special serialization (prefix:local).
-      // For now, emit local_name() — correct for unqualified names
-      // and the common case where the target namespace is defaulted.
-      std::string cpp_type = resolver.resolve(type_name);
-      if (cpp_type == "xb::qname")
-        return "std::string((" + value_expr + ").local_name())";
-      // List and vector types: generate space-separated serialization.
-      // TODO: generate proper format() overloads for list types.
-      if (cpp_type.find("std::vector<") == 0)
-        return "std::string{} /* TODO: list serialization */";
+      if (resolver.resolve(type_name, true) == "xb::qname")
+        return writer + ".qname_value(" + value_expr + ")";
+      if (const auto* item = list_item(schemas, type_name))
+        return "xb::format_list(" + value_expr +
+               ", [&](const auto& item) { return " +
+               format_expr("item", *item, schemas, resolver, writer) + "; })";
       return "xb::format(" + value_expr + ")";
     }
 
@@ -2174,19 +2323,19 @@ namespace xb {
                               const std::string& val_expr,
                               const qname& type_name, const schema_set& schemas,
                               const type_resolver& resolver,
+                              const std::string& writer = "writer",
                               const std::string& after_start_tag = {}) {
-      body += indent + "writer.start_element(" + qn + ");\n";
+      if (resolver.resolve(type_name) == "xb::any_element") {
+        body += indent + "xb::write_any_element(" + writer + ", " + qn + ", " +
+                val_expr + ");\n";
+        return;
+      }
+      body += indent + writer + ".start_element(" + qn + ");\n";
       body += after_start_tag;
-      if (is_enum_type(schemas, type_name)) {
-        std::string fn = resolver.qualify_call("to_string", type_name);
-        body += indent + "writer.characters(std::string(" + fn + "(" +
-                val_expr + ")));\n";
-      } else if (is_union_type(schemas, type_name)) {
-        std::string fn = resolver.qualify_call("format", type_name);
-        body += indent + "writer.characters(" + fn + "(" + val_expr + "));\n";
-      } else
-        body += indent + "writer.characters(xb::format(" + val_expr + "));\n";
-      body += indent + "writer.end_element();\n";
+      body += indent + writer + ".characters(" +
+              format_expr(val_expr, type_name, schemas, resolver, writer) +
+              ");\n";
+      body += indent + writer + ".end_element();\n";
     }
 
     void
@@ -2258,6 +2407,70 @@ namespace xb {
     }
 
     // Forward declare
+    const field_plan_entry*
+    planned_choice(const field_plan* plan, int index) {
+      if (plan) {
+        for (const auto& entry : *plan)
+          if (!entry.alternatives.empty() && index-- == 0) return &entry;
+      }
+      return nullptr;
+    }
+
+    std::string
+    choice_name(const choice_alternative& alt) {
+      return "xb::qname{\"" + alt.xml_name.namespace_uri() + "\", \"" +
+             alt.xml_name.local_name() + "\"}";
+    }
+
+    bool
+    repeated_branch(const choice_alternative& alt) {
+      return alt.occurs.is_unbounded() || alt.occurs.max_occurs > 1;
+    }
+
+    void
+    write_choice(std::string& body, const field_plan_entry& entry,
+                 const type_resolver& resolver, const std::string& owner) {
+      const auto& name = entry.cpp_field_name;
+      const auto field = resolver.field_access(owner, name);
+      const bool many = entry.cardinality == field_cardinality::repeating;
+      const bool optional = entry.cardinality == field_cardinality::optional;
+      if (many)
+        body += "  " + resolver.sequence_for_begin(owner, name, "choice_item");
+      else if (optional)
+        body += "  if (" + field + ") {\n";
+      const auto selected = many       ? "choice_item"
+                            : optional ? "(*" + field + ")"
+                                       : field;
+      body += "  switch (" + selected + ".index()) {\n";
+      for (std::size_t i = 0; i < entry.alternatives.size(); ++i) {
+        const auto& alt = entry.alternatives[i];
+        const auto index = std::to_string(i);
+        const auto qn = choice_name(alt);
+        body += "    case " + index + ": {\n";
+        body += "      const auto& v = std::get<" + index + ">(" + selected +
+                ");\n";
+        std::string value = "v";
+        if (repeated_branch(alt)) {
+          body += "      for (const auto& item : v) {\n";
+          value = "item";
+        }
+        if (alt.is_cycle_type) value = "*" + value;
+        if (alt.is_complex) {
+          body += "      writer.start_element(" + qn + ");\n";
+          body += "      " + resolver.qualify_fn("write_", alt.type_name) +
+                  "(" + value + ", writer);\n";
+          body += "      writer.end_element();\n";
+        } else {
+          emit_simple_element_write(body, "      ", qn, value, alt.type_name,
+                                    resolver.schemas, resolver);
+        }
+        if (repeated_branch(alt)) body += "      }\n";
+        body += "      break;\n    }\n";
+      }
+      body += "    default: throw std::bad_variant_access{};\n  }\n";
+      if (many || optional) body += "  }\n";
+    }
+
     void
     emit_write_particles(std::string& body,
                          const std::vector<particle>& particles,
@@ -2299,9 +2512,10 @@ namespace xb {
                   deduplicate_alternatives(term.type_alternatives(), resolver);
               if (deduped.size() > 1) {
                 // CTA: std::visit dispatch over variant alternatives
-                std::string fname =
-                    resolver.field_name(term.name().local_name(), enc_type);
-                std::string field = resolver.field_access("value", fname);
+                std::string fname = planned_name(
+                    plan, p,
+                    resolver.field_name(term.name().local_name(), enc_type));
+                std::string field = resolver.field_access(owner, fname);
                 std::string qn = "xb::qname{\"" + term.name().namespace_uri() +
                                  "\", \"" + term.name().local_name() + "\"}";
 
@@ -2332,8 +2546,8 @@ namespace xb {
                 };
 
                 if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1) {
-                  body += "  " +
-                          resolver.sequence_for_begin("value", fname, "item");
+                  body +=
+                      "  " + resolver.sequence_for_begin(owner, fname, "item");
                   emit_visit("item");
                   body += "  }\n";
                 } else if (p.occurs.min_occurs == 0) {
@@ -2347,7 +2561,9 @@ namespace xb {
                 // Single unique CTA type — write using that type
                 emit_write_element(
                     body,
-                    {resolver.field_name(term.name().local_name(), enc_type),
+                    {planned_name(plan, p,
+                                  resolver.field_name(term.name().local_name(),
+                                                      enc_type)),
                      term.name(), deduped[0].type_name, p.occurs,
                      term.nillable(), false, owner},
                     resolver.schemas, resolver);
@@ -2357,7 +2573,9 @@ namespace xb {
                     resolver.is_cycle_type(term.type_name());
                 emit_write_element(
                     body,
-                    {resolver.field_name(term.name().local_name(), enc_type),
+                    {planned_name(plan, p,
+                                  resolver.field_name(term.name().local_name(),
+                                                      enc_type)),
                      term.name(), term.type_name(), p.occurs, term.nillable(),
                      is_recursive, owner},
                     resolver.schemas, resolver);
@@ -2368,56 +2586,22 @@ namespace xb {
               auto* elem = resolver.schemas.find_element(term.ref);
               if (!elem) return;
 
-              // Abstract element -> substitution group variant
               if (elem->abstract()) {
-                auto members =
-                    find_substitution_members(resolver.schemas, term.ref);
-                if (!members.empty()) {
-                  std::string fname =
-                      resolver.field_name(elem->name().local_name(), enc_type);
-                  std::string field = resolver.field_access("value", fname);
-                  auto emit_visit = [&](const std::string& val_expr) {
-                    body += "  std::visit([&](const auto& v) {\n";
-                    body += "    using V = std::decay_t<decltype(v)>;\n";
-                    bool first = true;
-                    for (const auto* m : members) {
-                      std::string cpp_type = resolver.resolve(m->type_name());
-                      std::string kw = first ? "if" : "else if";
-                      body += "    " + kw + " constexpr (std::is_same_v<V, " +
-                              cpp_type + ">) {\n";
-                      std::string mqn = "xb::qname{\"" +
-                                        m->name().namespace_uri() + "\", \"" +
-                                        m->name().local_name() + "\"}";
-                      body += "      writer.start_element(" + mqn + ");\n";
-                      std::string write_fn =
-                          resolver.qualify_fn("write_", m->type_name());
-                      body += "      " + write_fn + "(v, writer);\n";
-                      body += "      writer.end_element();\n";
-                      body += "    }\n";
-                      first = false;
-                    }
-                    body += "  }, " + val_expr + ");\n";
-                  };
-
-                  if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1) {
-                    body += "  " +
-                            resolver.sequence_for_begin("value", fname, "item");
-                    emit_visit("item");
-                    body += "  }\n";
-                  } else if (p.occurs.min_occurs == 0) {
-                    body += "  if (" + field + ") {\n";
-                    emit_visit("*" + field);
-                    body += "  }\n";
-                  } else {
-                    emit_visit(field);
-                  }
+                auto entry =
+                    substitution_choice(*elem, p.occurs, resolver, enc_type);
+                entry.cpp_field_name =
+                    planned_name(plan, p, entry.cpp_field_name);
+                if (!entry.alternatives.empty()) {
+                  write_choice(body, entry, resolver, owner);
                   return;
                 }
               }
 
               emit_write_element(
                   body,
-                  {resolver.field_name(elem->name().local_name(), enc_type),
+                  {planned_name(plan, p,
+                                resolver.field_name(elem->name().local_name(),
+                                                    enc_type)),
                    elem->name(), elem->type_name(), p.occurs, elem->nillable(),
                    resolver.is_cycle_type(elem->type_name()), owner},
                   resolver.schemas, resolver);
@@ -2459,13 +2643,12 @@ namespace xb {
                 if (term->compositor() == compositor_kind::choice) {
                   // Only emit and count this choice if it has element
                   // particles that produce variant alternatives.
-                  bool has_elems = false;
-                  body += "  // INLINE_CHOICE_CHECK\n";
-                  for (const auto& sp : term->particles()) {
-                    if (std::holds_alternative<element_decl>(sp.term) ||
-                        std::holds_alternative<element_ref>(sp.term))
-                      has_elems = true;
-                  }
+                  const bool has_elems = std::ranges::any_of(
+                      term->particles(), [](const particle& sp) {
+                        return std::holds_alternative<element_decl>(sp.term) ||
+                               std::holds_alternative<element_ref>(sp.term) ||
+                               std::holds_alternative<group_ref>(sp.term);
+                      });
                   if (has_elems) {
                     int ci = choice_index_ptr ? *choice_index_ptr : 0;
                     emit_write_particles(
@@ -2481,7 +2664,8 @@ namespace xb {
                 }
               }
             } else if constexpr (std::is_same_v<T, wildcard>) {
-              body += "  " + resolver.sequence_for_begin(owner, "any", "e");
+              body += "  " + resolver.sequence_for_begin(
+                                 owner, planned_name(plan, p, "any"), "e");
               body += "    e.write(writer);\n";
               body += "  }\n";
             }
@@ -2511,7 +2695,7 @@ namespace xb {
                                &repetition.plan, choice_index, "group_item");
         } else {
           emit_write_particle_term(body, *member, plain, containing_type_name,
-                                   nullptr, nullptr, "group_item");
+                                   &repetition.plan, nullptr, "group_item");
         }
       }
       body += "  }\n";
@@ -2522,167 +2706,12 @@ namespace xb {
                          const std::vector<particle>& particles,
                          compositor_kind compositor,
                          const type_resolver& resolver,
-                         const qname& containing_type_name,
-                         occurrence outer_occurs, const field_plan* plan,
-                         int choice_index, const std::string& owner) {
+                         const qname& containing_type_name, occurrence,
+                         const field_plan* plan, int choice_index,
+                         const std::string& owner) {
       if (compositor == compositor_kind::choice) {
-        // Use field plan for name and cardinality if available.
-        std::string choice_field_name = "choice";
-        bool is_repeating =
-            outer_occurs.is_unbounded() || outer_occurs.max_occurs > 1;
-        bool is_optional = !is_repeating && outer_occurs.min_occurs == 0 &&
-                           outer_occurs.max_occurs <= 1;
-        bool found_in_plan = false;
-        if (plan) {
-          int ci = 0;
-          for (const auto& entry : *plan) {
-            if (!entry.alternatives.empty()) {
-              if (ci == choice_index) {
-                choice_field_name = entry.cpp_field_name;
-                is_repeating =
-                    entry.cardinality == field_cardinality::repeating;
-                is_optional = entry.cardinality == field_cardinality::optional;
-                found_in_plan = true;
-                break;
-              }
-              ++ci;
-            }
-          }
-          // If the plan exists but has no entry for this choice index,
-          // the type generator didn't create a field — skip entirely.
-          if (!found_in_plan) return;
-        }
-        std::string field = resolver.field_access(owner, choice_field_name);
-
-        std::string visit_target = is_repeating  ? "choice_item"
-                                   : is_optional ? ("*" + field)
-                                                 : field;
-
-        // Generate visit body directly into body.  After the loop, check
-        // if any if-constexpr branches were generated (first == false).
-        // If not, remove the visit preamble.
-        auto body_before = body.size();
-        if (is_repeating) {
-          body += "  " + resolver.sequence_for_begin(owner, choice_field_name,
-                                                     "choice_item");
-        } else if (is_optional) {
-          body += "  if (" + field + ") {\n";
-        }
-        body += "  std::visit([&](const auto& v) {\n";
-        body += "    using T = std::decay_t<decltype(v)>;\n";
-
-        bool first = true;
-        for (const auto& p : particles) {
-          std::visit(
-              [&](const auto& term) {
-                using TermT = std::decay_t<decltype(term)>;
-                if constexpr (std::is_same_v<TermT, element_decl>) {
-                  std::string cpp_type = resolver.resolve(term.type_name());
-                  std::string match_type = cpp_type;
-                  bool is_cycle = resolver.is_cycle_type(term.type_name());
-                  if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1)
-                    match_type = "std::vector<" + cpp_type + ">";
-                  else if (is_cycle)
-                    match_type = "std::unique_ptr<" + cpp_type + ">";
-                  std::string qn = "xb::qname{\"" +
-                                   term.name().namespace_uri() + "\", \"" +
-                                   term.name().local_name() + "\"}";
-                  std::string kw = first ? "if" : "else if";
-                  body += "    " + kw + " constexpr (std::is_same_v<T, " +
-                          match_type + ">) {\n";
-                  bool is_complex =
-                      is_complex_type(resolver.schemas, term.type_name());
-                  std::string val = is_cycle ? "*v" : "v";
-                  if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1) {
-                    // Vector alternative: iterate and write each
-                    body += "      for (const auto& item : v) {\n";
-                    if (is_complex) {
-                      std::string write_fn =
-                          resolver.qualify_fn("write_", term.type_name());
-                      body += "        writer.start_element(" + qn + ");\n";
-                      body += "        " + write_fn + "(item, writer);\n";
-                      body += "        writer.end_element();\n";
-                    } else {
-                      emit_simple_element_write(body, "        ", qn, "item",
-                                                term.type_name(),
-                                                resolver.schemas, resolver);
-                    }
-                    body += "      }\n";
-                  } else if (is_complex) {
-                    std::string write_fn =
-                        resolver.qualify_fn("write_", term.type_name());
-                    body += "      writer.start_element(" + qn + ");\n";
-                    body += "      " + write_fn + "(" + val + ", writer);\n";
-                    body += "      writer.end_element();\n";
-                  } else {
-                    emit_simple_element_write(body, "      ", qn, val,
-                                              term.type_name(),
-                                              resolver.schemas, resolver);
-                  }
-                  body += "    }\n";
-                  first = false;
-                } else if constexpr (std::is_same_v<TermT, element_ref>) {
-                  auto* elem = resolver.schemas.find_element(term.ref);
-                  if (!elem) return;
-                  // Abstract element -> expand substitution group members
-                  if (elem->abstract()) {
-                    auto members =
-                        find_substitution_members(resolver.schemas, term.ref);
-                    for (const auto* m : members) {
-                      std::string cpp_type = resolver.resolve(m->type_name());
-                      std::string mqn = "xb::qname{\"" +
-                                        m->name().namespace_uri() + "\", \"" +
-                                        m->name().local_name() + "\"}";
-                      std::string kw = first ? "if" : "else if";
-                      body += "    " + kw + " constexpr (std::is_same_v<T, " +
-                              cpp_type + ">) {\n";
-                      std::string write_fn =
-                          resolver.qualify_fn("write_", m->type_name());
-                      body += "      writer.start_element(" + mqn + ");\n";
-                      body += "      " + write_fn + "(v, writer);\n";
-                      body += "      writer.end_element();\n";
-                      body += "    }\n";
-                      first = false;
-                    }
-                  } else {
-                    std::string cpp_type = resolver.resolve(elem->type_name());
-                    bool is_cycle = resolver.is_cycle_type(elem->type_name());
-                    std::string match_type =
-                        is_cycle ? "std::unique_ptr<" + cpp_type + ">"
-                                 : cpp_type;
-                    std::string val = is_cycle ? "*v" : "v";
-                    std::string qn = "xb::qname{\"" +
-                                     elem->name().namespace_uri() + "\", \"" +
-                                     elem->name().local_name() + "\"}";
-                    std::string kw = first ? "if" : "else if";
-                    body += "    " + kw + " constexpr (std::is_same_v<T, " +
-                            match_type + ">) {\n";
-                    if (is_complex_type(resolver.schemas, elem->type_name())) {
-                      std::string write_fn =
-                          resolver.qualify_fn("write_", elem->type_name());
-                      body += "      writer.start_element(" + qn + ");\n";
-                      body += "      " + write_fn + "(" + val + ", writer);\n";
-                      body += "      writer.end_element();\n";
-                    } else {
-                      emit_simple_element_write(body, "      ", qn, val,
-                                                elem->type_name(),
-                                                resolver.schemas, resolver);
-                    }
-                    body += "    }\n";
-                    first = false;
-                  }
-                }
-              },
-              p.term);
-        }
-
-        if (first) {
-          // No branches generated — roll back the preamble
-          body.resize(body_before);
-        } else {
-          body += "  }, " + visit_target + ");\n";
-          if (is_repeating || is_optional) { body += "  }\n"; }
-        }
+        if (auto* entry = planned_choice(plan, choice_index))
+          write_choice(body, *entry, resolver, owner);
         return;
       }
 
@@ -2702,10 +2731,10 @@ namespace xb {
       std::set<std::string> names;
       auto enc_type = resolver.type_name(ct.name().local_name());
 
-      if (ct.mixed()) { names.insert("content"); }
-
       auto* cc = std::get_if<complex_content>(&ct.content().detail);
       if (!cc || !cc->content_model.has_value()) return names;
+      // Mixed children are alternatives of content, never sibling fields.
+      if (ct.mixed()) return {"content"};
 
       std::function<void(const std::vector<particle>&)> scan;
       scan = [&](const std::vector<particle>& particles) {
@@ -2942,38 +2971,36 @@ namespace xb {
           if (cc->content_model.has_value()) {
             body += "  for (const auto& item : " +
                     resolver.field_access("value", "content") + ") {\n";
-            body += "    std::visit([&](const auto& v) {\n";
-            body += "      using T = std::decay_t<decltype(v)>;\n";
-            body += "      if constexpr (std::is_same_v<T, std::string>) {\n";
-            body += "        writer.characters(v);\n";
-            body += "      }\n";
-            for (const auto& p : mixed_content_particles(*cc->content_model)) {
-              std::visit(
-                  [&](const auto& term) {
-                    using TermT = std::decay_t<decltype(term)>;
-                    if constexpr (std::is_same_v<TermT, element_decl>) {
-                      std::string cpp_type = resolver.resolve(term.type_name());
-                      std::string elem_qn =
-                          "xb::qname{\"" + term.name().namespace_uri() +
-                          "\", \"" + term.name().local_name() + "\"}";
-                      body += "      else if constexpr (std::is_same_v<T, " +
-                              cpp_type + ">) {\n";
-                      body +=
-                          "        writer.start_element(" + elem_qn + ");\n";
-                      if (is_complex_type(resolver.schemas, term.type_name())) {
-                        std::string write_fn =
-                            resolver.qualify_fn("write_", term.type_name());
-                        body += "        " + write_fn + "(v, writer);\n";
-                      } else {
-                        body += "        writer.characters(xb::format(v));\n";
-                      }
-                      body += "        writer.end_element();\n";
-                      body += "      }\n";
-                    }
-                  },
-                  p.term);
+            body += "    switch (item.index()) {\n";
+            body += "    case 0: { const auto& v = std::get<0>(item); "
+                    "writer.characters(v); break; }\n";
+            const auto slots =
+                mixed_members(*cc->content_model, resolver.schemas);
+            std::size_t index = 1;
+            for (const auto* elem : slots.elements) {
+              const auto slot = std::to_string(index++);
+              const auto& type = elem->type_name();
+              const auto qn = "xb::qname{\"" + elem->name().namespace_uri() +
+                              "\", \"" + elem->name().local_name() + "\"}";
+              body += "    case " + slot + ": { const auto& v=std::get<" +
+                      slot + ">(item);\n";
+              if (is_complex_type(resolver.schemas, type)) {
+                body += "      writer.start_element(" + qn + ");\n";
+                body += "      " + resolver.qualify_fn("write_", type) +
+                        (resolver.is_cycle_type(type) ? "(*v, writer);\n"
+                                                      : "(v, writer);\n");
+                body += "      writer.end_element();\n";
+              } else
+                emit_simple_element_write(body, "      ", qn, "v", type,
+                                          resolver.schemas, resolver);
+              body += "      break; }\n";
             }
-            body += "    }, item);\n";
+            if (slots.wildcard) {
+              const auto slot = std::to_string(index);
+              body += "    case " + slot + ": std::get<" + slot +
+                      ">(item).write(writer); break;\n";
+            }
+            body += "    default: throw std::bad_variant_access{};\n    }\n";
             body += "  }\n";
           }
         }
@@ -3028,7 +3055,8 @@ namespace xb {
     // Generate the parse expression for an attribute value
     std::string
     parse_expr(const std::string& text_expr, const qname& type_name,
-               const schema_set& schemas, const type_resolver& resolver) {
+               const schema_set& schemas, const type_resolver& resolver,
+               const std::string& context) {
       if (is_enum_type(schemas, type_name)) {
         // Follow restriction chain to find the actual enum type name,
         // since from_string is generated for the enum, not its aliases.
@@ -3043,38 +3071,28 @@ namespace xb {
         // Find the canonical parse function name for this union type.
         // Independent unions with identical resolved member types share a
         // single parse function (named after the first one seen).
+        const std::string end =
+            needs_namespaces(type_name, resolver) ? ", " + context + ")" : ")";
         auto* st = schemas.find_simple_type(type_name);
         // Follow restriction chain to find a type with member types
         while (st && st->member_type_names().empty()) {
+          if (!st->facets().patterns.empty())
+            return resolver.qualify_fn("parse_", st->name()) + "(" + text_expr +
+                   end;
           auto base = st->base_type_name();
           if (base.namespace_uri() == namespace_uri::xsd) break;
           st = schemas.find_simple_type(base);
         }
-        std::string union_name;
-        if (st && !st->member_type_names().empty() &&
-            resolver.union_variant_map) {
-          // Build variant key to find canonical name
-          std::string variant_key;
-          bool first = true;
-          for (const auto& member : st->member_type_names()) {
-            if (!first) variant_key += ",";
-            variant_key += resolver.resolve(member);
-            first = false;
-          }
-          auto it = resolver.union_variant_map->find(variant_key);
-          if (it != resolver.union_variant_map->end()) union_name = it->second;
-        }
-        if (union_name.empty()) {
-          qname actual_name = st ? st->name() : type_name;
-          return resolver.qualify_fn("parse_", actual_name) + "(" + text_expr +
-                 ")";
-        }
-        return resolver.qualify_call("parse_" + union_name, type_name) + "(" +
-               text_expr + ")";
+        const auto owner = resolver.union_owner(st ? st->name() : type_name);
+        return resolver.qualify_fn("parse_", owner) + "(" + text_expr + end;
       }
       std::string cpp_type = resolver.resolve(type_name);
-      if (cpp_type == "xb::qname")
-        return "xb::parse_qname(" + text_expr + ", reader)";
+      if (const auto* item = list_item(schemas, type_name))
+        return "xb::parse_list<" + cpp_type + ">(" + text_expr +
+               ", [&](std::string_view token) { return " +
+               parse_expr("token", *item, schemas, resolver, context) + "; })";
+      if (resolver.resolve(type_name, true) == "xb::qname")
+        return "xb::parse_qname(" + text_expr + ", " + context + ")";
       return "xb::parse<" + cpp_type + ">(" + text_expr + ")";
     }
 
@@ -3084,7 +3102,10 @@ namespace xb {
     std::string
     read_simple_expr(const qname& type_name, const type_resolver& resolver,
                      const std::string& reader = "reader") {
-      if (has_generated_parse(resolver.schemas, type_name)) {
+      if (resolver.resolve(type_name) == "xb::any_element")
+        return "xb::any_element(" + reader + ")";
+      if (has_generated_parse(resolver.schemas, type_name) ||
+          resolver.resolve(type_name, true) == "xb::qname") {
         return parse_expr("xb::read_text(" + reader + ")", type_name,
                           resolver.schemas, resolver);
       } else {
@@ -3102,7 +3123,8 @@ namespace xb {
     read_text_value_expr(const qname& type_name,
                          const type_resolver& resolver) {
       const std::string text = "xb::read_text(reader)";
-      if (has_generated_parse(resolver.schemas, type_name)) {
+      if (has_generated_parse(resolver.schemas, type_name) ||
+          resolver.resolve(type_name, true) == "xb::qname") {
         return parse_expr(text, type_name, resolver.schemas, resolver);
       } else {
         return "xb::parse<" + resolver.resolve(type_name) + ">(" + text + ")";
@@ -3185,6 +3207,10 @@ namespace xb {
                              bool& first_branch);
 
     void
+    read_choice(std::string&, const field_plan_entry&, const type_resolver&,
+                const read_target&, bool&);
+
+    void
     emit_read_particle_match(std::string& body, const particle& p,
                              const type_resolver& resolver,
                              const qname& containing_type_name,
@@ -3216,8 +3242,10 @@ namespace xb {
                 if (deduped.size() > 1) {
                   // CTA: dispatch based on attribute values
                   std::string field =
-                      "result." +
-                      resolver.field_name(term.name().local_name(), enc_type);
+                      target.object + "." +
+                      planned_name(plan, p,
+                                   resolver.field_name(term.name().local_name(),
+                                                       enc_type));
 
                   auto emit_read_alt = [&](const type_alternative& alt) {
                     bool is_complex =
@@ -3273,7 +3301,9 @@ namespace xb {
                 } else if (deduped.size() == 1) {
                   // Single unique CTA type — read using that type
                   body += emit_read_element(
-                      {resolver.field_name(term.name().local_name(), enc_type),
+                      {planned_name(plan, p,
+                                    resolver.field_name(
+                                        term.name().local_name(), enc_type)),
                        term.name(), deduped[0].type_name, p.occurs,
                        term.nillable(), false, target.object},
                       resolver.schemas, resolver);
@@ -3283,7 +3313,9 @@ namespace xb {
                       (term.type_name() == containing_type_name) ||
                       resolver.is_cycle_type(term.type_name());
                   body += emit_read_element(
-                      {resolver.field_name(term.name().local_name(), enc_type),
+                      {planned_name(plan, p,
+                                    resolver.field_name(
+                                        term.name().local_name(), enc_type)),
                        term.name(), term.type_name(), p.occurs, term.nillable(),
                        is_recursive, target.object},
                       resolver.schemas, resolver);
@@ -3298,35 +3330,13 @@ namespace xb {
               auto* elem = resolver.schemas.find_element(term.ref);
               if (!elem) return;
 
-              // Abstract element -> match substitution group member names
               if (elem->abstract()) {
-                auto members =
-                    find_substitution_members(resolver.schemas, term.ref);
-                if (!members.empty()) {
-                  std::string field =
-                      "result." +
-                      resolver.field_name(elem->name().local_name(), enc_type);
-                  for (const auto* m : members) {
-                    std::string mqn = "xb::qname{\"" +
-                                      m->name().namespace_uri() + "\", \"" +
-                                      m->name().local_name() + "\"}";
-                    std::string kw = first_branch ? "if" : "else if";
-                    body += "    " + kw + " (name == " + mqn + ") {\n";
-                    std::string read_fn =
-                        resolver.qualify_fn("read_", m->type_name());
-                    if (p.occurs.is_unbounded() || p.occurs.max_occurs > 1) {
-                      body += "      " + field + ".push_back(" + read_fn +
-                              "(reader));\n";
-                    } else if (p.occurs.min_occurs == 0) {
-                      body +=
-                          "      " + field + " = " + read_fn + "(reader);\n";
-                    } else {
-                      body +=
-                          "      " + field + " = " + read_fn + "(reader);\n";
-                    }
-                    body += "    }\n";
-                    first_branch = false;
-                  }
+                auto entry =
+                    substitution_choice(*elem, p.occurs, resolver, enc_type);
+                entry.cpp_field_name =
+                    planned_name(plan, p, entry.cpp_field_name);
+                if (!entry.alternatives.empty()) {
+                  read_choice(body, entry, resolver, target, first_branch);
                   return;
                 }
               }
@@ -3337,7 +3347,9 @@ namespace xb {
               body += "    " + kw + " (name == " + qn + ") {\n";
               body += target.before_store;
               body += emit_read_element(
-                  {resolver.field_name(elem->name().local_name(), enc_type),
+                  {planned_name(plan, p,
+                                resolver.field_name(elem->name().local_name(),
+                                                    enc_type)),
                    elem->name(), elem->type_name(), p.occurs, elem->nillable(),
                    resolver.is_cycle_type(elem->type_name()), target.object},
                   resolver.schemas, resolver);
@@ -3392,10 +3404,28 @@ namespace xb {
               }
             } else if constexpr (std::is_same_v<T, wildcard>) {
               std::string kw = first_branch ? "if" : "else if";
-              body += "    " + kw + " (true) {\n";
+              std::string condition = "true";
+              const auto& ns = containing_type_name.namespace_uri();
+              if (term.ns_constraint == wildcard_ns_constraint::other)
+                condition = "!name.namespace_uri().empty() && "
+                            "name.namespace_uri() != \"" +
+                            ns + "\"";
+              else if (term.ns_constraint ==
+                       wildcard_ns_constraint::enumerated) {
+                condition = "false";
+                for (const auto& uri : term.namespaces) {
+                  const auto expanded = uri == "##targetNamespace" ? ns
+                                        : uri == "##local"         ? ""
+                                                                   : uri;
+                  condition +=
+                      " || name.namespace_uri() == \"" + expanded + "\"";
+                }
+              }
+              body += "    " + kw + " (" + condition + ") {\n";
               body += target.before_store;
-              body += "      " + target.object +
-                      ".any.emplace_back(xb::any_element(reader));\n";
+              body += "      " + target.object + "." +
+                      planned_name(plan, p, "any") +
+                      ".emplace_back(xb::any_element(reader));\n";
               body += "    }\n";
               first_branch = false;
             }
@@ -3496,8 +3526,64 @@ namespace xb {
                               &first_branch, target);
         } else {
           emit_read_particle_match(body, member, resolver, containing_type_name,
-                                   first_branch, nullptr, nullptr, target);
+                                   first_branch, &repetition.plan, nullptr,
+                                   target);
         }
+      }
+    }
+
+    void
+    read_choice(std::string& body, const field_plan_entry& entry,
+                const type_resolver& resolver, const read_target& target,
+                bool& first) {
+      const auto field = target.object + "." + entry.cpp_field_name;
+      const bool many = entry.cardinality == field_cardinality::repeating;
+      const bool optional = entry.cardinality == field_cardinality::optional;
+      for (std::size_t i = 0; i < entry.alternatives.size(); ++i) {
+        const auto& alt = entry.alternatives[i];
+        const auto index = std::to_string(i);
+        body += std::string(first ? "    if" : "    else if") +
+                " (name == " + choice_name(alt) + ") {\n";
+        first = false;
+        body += target.before_store;
+        auto value =
+            alt.is_complex
+                ? resolver.qualify_fn("read_", alt.type_name) + "(reader)"
+                : read_simple_expr(alt.type_name, resolver);
+        if (alt.is_cycle_type)
+          value = "std::make_unique<" + resolver.resolve(alt.type_name) + ">(" +
+                  value + ")";
+        const auto tag = "std::in_place_index<" + index + ">";
+        if (repeated_branch(alt)) {
+          auto selected = many       ? field + ".back()"
+                          : optional ? "(*" + field + ")"
+                                     : field;
+          auto items = "std::get<" + index + ">(" + selected + ")";
+          std::string condition = many       ? field + ".empty() || "
+                                  : optional ? "!" + field + " || "
+                                             : "";
+          condition += selected + ".index() != " + index;
+          if (many && !alt.occurs.is_unbounded())
+            condition += " || " + items +
+                         ".size() >= " + std::to_string(alt.occurs.max_occurs);
+          body += "      if (" + condition + ") ";
+          if (many)
+            body += field + ".emplace_back(" + tag + ");\n";
+          else if (optional)
+            body += field + ".emplace(" + tag + ");\n";
+          else
+            body += field + ".emplace<" + index + ">();\n";
+          body += "      " + items + ".push_back(" + value + ");\n";
+        } else if (many) {
+          body +=
+              "      " + field + ".emplace_back(" + tag + ", " + value + ");\n";
+        } else if (optional) {
+          body += "      " + field + ".emplace(" + tag + ", " + value + ");\n";
+        } else {
+          body +=
+              "      " + field + ".emplace<" + index + ">(" + value + ");\n";
+        }
+        body += "    }\n";
       }
     }
 
@@ -3507,226 +3593,20 @@ namespace xb {
                         compositor_kind compositor,
                         const type_resolver& resolver,
                         const qname& containing_type_name,
-                        bool has_open_content, occurrence outer_occurs,
+                        bool has_open_content, occurrence,
                         const field_plan* plan, int choice_index,
                         bool* outer_first_branch, const read_target& target) {
       if (compositor == compositor_kind::choice) {
-        // Use field plan for name and cardinality if available —
-        // this is the single source of truth computed by translate_particles.
-        std::string choice_field = "choice";
-        bool outer_repeating =
-            outer_occurs.is_unbounded() || outer_occurs.max_occurs > 1;
-        if (plan) {
-          int ci = 0;
-          for (const auto& entry : *plan) {
-            if (!entry.alternatives.empty()) {
-              if (ci == choice_index) {
-                choice_field = entry.cpp_field_name;
-                outer_repeating =
-                    entry.cardinality == field_cardinality::repeating;
-                break;
-              }
-              ++ci;
-            }
-          }
-        }
-
-        // Helper: emit assignment or push_back depending on outer cardinality
-        const std::string choice_object = target.object + "." + choice_field;
-        auto emit_choice_assign = [&](const std::string& read_expr) {
-          if (outer_repeating)
-            body +=
-                "      " + choice_object + ".push_back(" + read_expr + ");\n";
-          else
-            body += "      " + choice_object + " = " + read_expr + ";\n";
-        };
-
-        // Choice: element name selects variant alternative.
-        // When called from a sequence context, outer_first_branch carries
-        // the chain state so we generate else-if continuations instead of
-        // starting a new if chain.
         bool local_first = true;
-        bool& first_branch =
-            outer_first_branch ? *outer_first_branch : local_first;
-        for (const auto& p : particles) {
-          std::visit(
-              [&](const auto& term) {
-                using T = std::decay_t<decltype(term)>;
-                if constexpr (std::is_same_v<T, element_decl>) {
-                  std::string qn = "xb::qname{\"" +
-                                   term.name().namespace_uri() + "\", \"" +
-                                   term.name().local_name() + "\"}";
-                  std::string cpp_type = resolver.resolve(term.type_name());
-                  bool is_complex =
-                      is_complex_type(resolver.schemas, term.type_name());
-                  bool is_repeating =
-                      p.occurs.is_unbounded() || p.occurs.max_occurs > 1;
-
-                  std::string kw = first_branch ? "if" : "else if";
-                  body += "    " + kw + " (name == " + qn + ") {\n";
-                  body += target.before_store;
-                  if (is_repeating && !outer_repeating) {
-                    // Vector alternative: push_back each occurrence
-                    std::string vec_type = "std::vector<" + cpp_type + ">";
-                    std::string read_expr;
-                    if (is_complex)
-                      read_expr =
-                          resolver.qualify_fn("read_", term.type_name()) +
-                          "(reader)";
-                    else
-                      read_expr = read_simple_expr(term.type_name(), resolver);
-                    body += "      if (auto* vec = std::get_if<" + vec_type +
-                            ">(&" + choice_object + ")) {\n";
-                    body += "        vec->push_back(" + read_expr + ");\n";
-                    body += "      } else {\n";
-                    body += "        " + choice_object + " = " + vec_type +
-                            "{" + read_expr + "};\n";
-                    body += "      }\n";
-                  } else if (is_complex) {
-                    std::string read_fn =
-                        resolver.qualify_fn("read_", term.type_name());
-                    if (resolver.is_cycle_type(term.type_name()))
-                      emit_choice_assign("std::make_unique<" + cpp_type + ">(" +
-                                         read_fn + "(reader))");
-                    else
-                      emit_choice_assign(read_fn + "(reader)");
-                  } else {
-                    emit_choice_assign(
-                        read_simple_expr(term.type_name(), resolver));
-                  }
-                  body += "    }\n";
-                  first_branch = false;
-                } else if constexpr (std::is_same_v<T, element_ref>) {
-                  auto* elem = resolver.schemas.find_element(term.ref);
-                  if (!elem) return;
-                  // Abstract element -> match substitution group members
-                  if (elem->abstract()) {
-                    auto members =
-                        find_substitution_members(resolver.schemas, term.ref);
-                    for (const auto* m : members) {
-                      std::string mqn = "xb::qname{\"" +
-                                        m->name().namespace_uri() + "\", \"" +
-                                        m->name().local_name() + "\"}";
-                      std::string kw = first_branch ? "if" : "else if";
-                      body += "    " + kw + " (name == " + mqn + ") {\n";
-                      body += target.before_store;
-                      std::string read_fn =
-                          resolver.qualify_fn("read_", m->type_name());
-                      if (resolver.is_cycle_type(m->type_name())) {
-                        std::string cpp_type = resolver.resolve(m->type_name());
-                        emit_choice_assign("std::make_unique<" + cpp_type +
-                                           ">(" + read_fn + "(reader))");
-                      } else {
-                        emit_choice_assign(read_fn + "(reader)");
-                      }
-                      body += "    }\n";
-                      first_branch = false;
-                    }
-                  } else {
-                    std::string qn = "xb::qname{\"" +
-                                     elem->name().namespace_uri() + "\", \"" +
-                                     elem->name().local_name() + "\"}";
-                    std::string cpp_type = resolver.resolve(elem->type_name());
-                    bool is_complex =
-                        is_complex_type(resolver.schemas, elem->type_name());
-                    std::string kw = first_branch ? "if" : "else if";
-                    body += "    " + kw + " (name == " + qn + ") {\n";
-                    body += target.before_store;
-                    if (is_complex) {
-                      std::string read_fn =
-                          resolver.qualify_fn("read_", elem->type_name());
-                      if (resolver.is_cycle_type(elem->type_name()))
-                        emit_choice_assign("std::make_unique<" + cpp_type +
-                                           ">(" + read_fn + "(reader))");
-                      else
-                        emit_choice_assign(read_fn + "(reader)");
-                    } else {
-                      emit_choice_assign(
-                          read_simple_expr(elem->type_name(), resolver));
-                    }
-                    body += "    }\n";
-                    first_branch = false;
-                  }
-                } else if constexpr (std::is_same_v<T, group_ref>) {
-                  // Group ref inside a choice: expand the group's elements
-                  // into this choice's dispatch chain.
-                  auto* group_def =
-                      resolver.schemas.find_model_group_def(term.ref);
-                  if (group_def && group_def->group().compositor() ==
-                                       compositor_kind::choice) {
-                    // Recursively emit choice dispatch for the group's
-                    // particles
-                    for (const auto& gp : group_def->group().particles()) {
-                      std::visit(
-                          [&](const auto& gt) {
-                            using GT = std::decay_t<decltype(gt)>;
-                            if constexpr (std::is_same_v<GT, element_decl>) {
-                              std::string gqn =
-                                  "xb::qname{\"" + gt.name().namespace_uri() +
-                                  "\", \"" + gt.name().local_name() + "\"}";
-                              std::string kw = first_branch ? "if" : "else if";
-                              body +=
-                                  "    " + kw + " (name == " + gqn + ") {\n";
-                              body += target.before_store;
-                              std::string cpp_type =
-                                  resolver.resolve(gt.type_name());
-                              bool gc = is_complex_type(resolver.schemas,
-                                                        gt.type_name());
-                              if (gc) {
-                                std::string rfn = resolver.qualify_fn(
-                                    "read_", gt.type_name());
-                                if (resolver.is_cycle_type(gt.type_name()))
-                                  emit_choice_assign("std::make_unique<" +
-                                                     cpp_type + ">(" + rfn +
-                                                     "(reader))");
-                                else
-                                  emit_choice_assign(rfn + "(reader)");
-                              } else {
-                                emit_choice_assign(
-                                    read_simple_expr(gt.type_name(), resolver));
-                              }
-                              body += "    }\n";
-                              first_branch = false;
-                            } else if constexpr (std::is_same_v<GT,
-                                                                element_ref>) {
-                              auto* elem =
-                                  resolver.schemas.find_element(gt.ref);
-                              if (!elem) return;
-                              std::string gqn =
-                                  "xb::qname{\"" +
-                                  elem->name().namespace_uri() + "\", \"" +
-                                  elem->name().local_name() + "\"}";
-                              std::string kw = first_branch ? "if" : "else if";
-                              body +=
-                                  "    " + kw + " (name == " + gqn + ") {\n";
-                              body += target.before_store;
-                              std::string rfn = resolver.qualify_fn(
-                                  "read_", elem->type_name());
-                              if (resolver.is_cycle_type(elem->type_name())) {
-                                std::string cpp_type =
-                                    resolver.resolve(elem->type_name());
-                                emit_choice_assign("std::make_unique<" +
-                                                   cpp_type + ">(" + rfn +
-                                                   "(reader))");
-                              } else {
-                                emit_choice_assign(rfn + "(reader)");
-                              }
-                              body += "    }\n";
-                              first_branch = false;
-                            }
-                          },
-                          gp.term);
-                    }
-                  }
-                }
-              },
-              p.term);
-        }
+        bool& first = outer_first_branch ? *outer_first_branch : local_first;
+        if (auto* entry = planned_choice(plan, choice_index))
+          read_choice(body, *entry, resolver, target, first);
         return;
       }
 
-      // Sequence, all, or interleave: dispatch by element name
-      bool first_branch = true;
+      // A base field may already have consumed this element. Continue the
+      // same if/else chain so the unknown-element fallback cannot run twice.
+      bool first_branch = !outer_first_branch || *outer_first_branch;
       int seq_choice_idx = choice_index;
       for (const auto& p : particles)
         emit_read_particle_match(body, p, resolver, containing_type_name,
@@ -3768,10 +3648,11 @@ namespace xb {
           body += "  result." + name + " = " + expr + ";\n";
         } else {
           body += "  {\n";
-          body += "    auto attr_val__ = reader.attribute_value(" + qn + ");\n";
-          body += "    if (!attr_val__.empty()) {\n";
+          body +=
+              "    auto attr_value = xb::find_attribute(reader, " + qn + ");\n";
+          body += "    if (attr_value) {\n";
           std::string expr =
-              parse_expr("attr_val__", attr.type_name, schemas, resolver);
+              parse_expr("(*attr_value)", attr.type_name, schemas, resolver);
           body += "      result." + name + " = " + expr + ";\n";
           body += "    }\n";
           body += "  }\n";
@@ -3936,51 +3817,38 @@ namespace xb {
                     "&& reader.depth() == start_depth) break;\n";
             body += "    if (reader.node_type() == "
                     "xb::xml_node_type::characters) {\n";
-            body += "      result.content.emplace_back("
-                    "std::string(reader.text()));\n";
-            body += "      continue;\n";
-            body += "    }\n";
+            body += "      if (!result.content.empty() && "
+                    "result.content.back().index()==0) "
+                    "std::get<0>(result.content.back()) += reader.text();\n";
+            body += "      else "
+                    "result.content.emplace_back(std::in_place_index<0>,reader."
+                    "text());\n";
+            body += "      continue;\n    }\n";
             body += "    if (reader.node_type() != "
                     "xb::xml_node_type::start_element) continue;\n";
-            // Only declare name variable if there are element particles
-            bool has_elem_particles = false;
-            for (const auto& p : mixed_content_particles(*cc->content_model)) {
-              if (std::holds_alternative<element_decl>(p.term)) {
-                has_elem_particles = true;
-                break;
-              }
+            const auto slots =
+                mixed_members(*cc->content_model, resolver.schemas);
+            std::size_t index = 1;
+            for (const auto* elem : slots.elements) {
+              const auto slot = std::to_string(index++);
+              const auto& type = elem->type_name();
+              const auto qn = "xb::qname{\"" + elem->name().namespace_uri() +
+                              "\", \"" + elem->name().local_name() + "\"}";
+              auto value = is_complex_type(resolver.schemas, type)
+                               ? resolver.qualify_fn("read_", type) + "(reader)"
+                               : read_simple_expr(type, resolver);
+              if (resolver.is_cycle_type(type))
+                value = "std::make_unique<" + resolver.resolve(type) + ">(" +
+                        value + ")";
+              body += "    if(reader.name()==" + qn + ") {\n";
+              body += "      result.content.emplace_back(std::in_place_index<" +
+                      slot + ">, " + value + ");\n      continue;\n    }\n";
             }
-            if (has_elem_particles) body += "    auto& name = reader.name();\n";
-            bool first = true;
-            for (const auto& p : mixed_content_particles(*cc->content_model)) {
-              std::visit(
-                  [&](const auto& term) {
-                    using TermT = std::decay_t<decltype(term)>;
-                    if constexpr (std::is_same_v<TermT, element_decl>) {
-                      std::string kw = first ? "if" : "else if";
-                      std::string elem_qn =
-                          "xb::qname{\"" + term.name().namespace_uri() +
-                          "\", \"" + term.name().local_name() + "\"}";
-                      body += "    " + kw + " (name == " + elem_qn + ") {\n";
-                      if (is_complex_type(resolver.schemas, term.type_name())) {
-                        std::string read_fn =
-                            resolver.qualify_fn("read_", term.type_name());
-                        body += "      result.content.emplace_back(" + read_fn +
-                                "(reader));\n";
-                      } else {
-                        std::string cpp_type =
-                            resolver.resolve(term.type_name());
-                        body += "      result.content.emplace_back("
-                                "xb::read_simple_content<" +
-                                cpp_type + ">(reader));\n";
-                      }
-                      body += "    }\n";
-                      first = false;
-                    }
-                  },
-                  p.term);
-            }
-            if (!first) { body += "    else { xb::skip_element(reader); }\n"; }
+            if (slots.wildcard)
+              body += "    result.content.emplace_back(std::in_place_index<" +
+                      std::to_string(index) + ">,xb::any_element(reader));\n";
+            else
+              body += "    xb::skip_element(reader);\n";
             body += "  }\n";
             body += "  return result;\n";
             fn.body = body;
@@ -4058,14 +3926,14 @@ namespace xb {
 
     // Returns true if the facet_set has any constraining facets that we
     // generate validation checks for (excludes enumeration, which is
-    // type-safe via enum codegen, and total_digits/fraction_digits which
-    // are deferred).
+    // type-safe via enum codegen).
     bool
     has_constraining_facets(const facet_set& f) {
       return f.min_inclusive.has_value() || f.max_inclusive.has_value() ||
              f.min_exclusive.has_value() || f.max_exclusive.has_value() ||
              f.length.has_value() || f.min_length.has_value() ||
-             f.max_length.has_value() || !f.patterns.empty();
+             f.max_length.has_value() || f.total_digits || f.fraction_digits ||
+             !f.patterns.empty();
     }
 
     // The C++ string literal body for an XSD pattern.  XSD patterns use \d,
@@ -4078,6 +3946,12 @@ namespace xb {
           escaped += "\\\\";
         else if (c == '"')
           escaped += "\\\"";
+        else if (c == '\n')
+          escaped += "\\n";
+        else if (c == '\r')
+          escaped += "\\r";
+        else if (c == '\t')
+          escaped += "\\t";
         else
           escaped += c;
       }
@@ -4141,51 +4015,79 @@ namespace xb {
     generate_facet_checks(
         const facet_set& facets, const std::string& value_expr,
         const std::string& cpp_type,
-        validation_engine engine = validation_engine::std_regex) {
+        validation_engine engine = validation_engine::std_regex,
+        const std::string& lexical = {}) {
       std::vector<std::string> checks;
 
-      if (facets.min_inclusive.has_value())
-        checks.push_back(value_expr + " >= xb::parse<" + cpp_type + ">(\"" +
-                         facets.min_inclusive.value() + "\")");
+      // A derived enumeration further limits its base value space. The
+      // validator of a restricted scalar accepts the underlying C++ value.
+      if (!facets.enumeration.empty() &&
+          (cpp_type == "std::string" || is_numeric_cpp_type(cpp_type))) {
+        std::string one_of;
+        for (const auto& item : facets.enumeration) {
+          if (!one_of.empty()) one_of += " || ";
+          one_of += value_expr + " == xb::parse<" + cpp_type + ">(\"" +
+                    escape_for_cpp_literal(item) + "\")";
+        }
+        checks.push_back("(" + one_of + ")");
+      }
 
-      if (facets.max_inclusive.has_value())
-        checks.push_back(value_expr + " <= xb::parse<" + cpp_type + ">(\"" +
-                         facets.max_inclusive.value() + "\")");
+      const auto range_check = [&](const std::optional<std::string>& bound,
+                                   const std::string& op) {
+        if (!bound) return;
+        const auto rhs = "xb::parse<" + cpp_type + ">(\"" +
+                         escape_for_cpp_literal(*bound) + "\")";
+        if (cpp_type == "xb::date" || cpp_type == "xb::time" ||
+            cpp_type == "xb::date_time" || cpp_type == "xb::duration")
+          checks.push_back("xb::compare_temporal(" + value_expr + ", " + rhs +
+                           ") " + op + " 0");
+        else
+          checks.push_back(value_expr + " " + op + " " + rhs);
+      };
+      range_check(facets.min_inclusive, ">=");
+      range_check(facets.max_inclusive, "<=");
+      range_check(facets.min_exclusive, ">");
+      range_check(facets.max_exclusive, "<");
 
-      if (facets.min_exclusive.has_value())
-        checks.push_back(value_expr + " > xb::parse<" + cpp_type + ">(\"" +
-                         facets.min_exclusive.value() + "\")");
+      if (facets.total_digits || facets.fraction_digits) {
+        const auto digits =
+            "xb::decimal_digits(xb::format(" + value_expr + "))";
+        if (facets.total_digits)
+          checks.push_back(digits + ".total <= " +
+                           std::to_string(*facets.total_digits) + "ULL");
+        if (facets.fraction_digits)
+          checks.push_back(digits + ".fraction <= " +
+                           std::to_string(*facets.fraction_digits) + "ULL");
+      }
 
-      if (facets.max_exclusive.has_value())
-        checks.push_back(value_expr + " < xb::parse<" + cpp_type + ">(\"" +
-                         facets.max_exclusive.value() + "\")");
-
-      // Length facets: use value.size() for std::string,
-      // xb::format(value).size() otherwise (length applies to lexical
-      // representation per XSD spec)
+      // XSD length facets on QName have no effect, as in the runtime
+      // checker. The spelling of the prefix is not part of the value.
       bool is_string = (cpp_type == "std::string");
       bool is_vector = (cpp_type.find("std::vector<") == 0);
       auto size_expr = [&]() -> std::string {
         if (is_string) return value_expr + ".size()";
         if (is_vector) return value_expr + ".size()";
+        if (!lexical.empty()) return lexical + ".size()";
         return "xb::format(" + value_expr + ").size()";
       };
 
-      if (facets.length.has_value())
+      if (cpp_type != "xb::qname" && facets.length.has_value())
         checks.push_back(size_expr() +
                          " == " + std::to_string(facets.length.value()));
 
-      if (facets.min_length.has_value())
+      if (cpp_type != "xb::qname" && facets.min_length.has_value())
         checks.push_back(size_expr() +
                          " >= " + std::to_string(facets.min_length.value()));
 
-      if (facets.max_length.has_value())
+      if (cpp_type != "xb::qname" && facets.max_length.has_value())
         checks.push_back(size_expr() +
                          " <= " + std::to_string(facets.max_length.value()));
 
       if (!facets.patterns.empty()) {
-        std::string format_expr =
-            is_string ? value_expr : "xb::format(" + value_expr + ")";
+        std::string format_expr = !lexical.empty() ? lexical
+                                  : is_string
+                                      ? value_expr
+                                      : "xb::format(" + value_expr + ")";
         checks.push_back(
             any_pattern_check(facets.patterns, format_expr, engine));
       }
@@ -4260,12 +4162,51 @@ namespace xb {
       return !collect_cardinality_checks(mg, "").empty();
     }
 
+    std::optional<std::string>
+    child_presence_test(const field_plan& plan, const type_resolver& resolver) {
+      std::string test;
+      for (const auto& field : plan) {
+        if (field.is_attribute) continue;
+        // A repetition may itself contain only absent optional elements.
+        if (field.repetition) return std::nullopt;
+        if (!test.empty()) test += " || ";
+        const auto& name = field.cpp_field_name;
+        switch (field.cardinality) {
+          case field_cardinality::repeating:
+            test += resolver.field_size("value", name) + " != 0";
+            break;
+          case field_cardinality::optional:
+            test += resolver.field_access("value", name) + ".has_value()";
+            break;
+          case field_cardinality::required:
+            test += "true";
+            break;
+        }
+      }
+      if (test.empty()) return std::nullopt;
+      return "(" + test + ")";
+    }
+
+    std::string
+    facet_text(const type_resolver& resolver, const qname& component,
+               const qname& type, const facet_set& facets,
+               const std::string& value) {
+      if (!facets.patterns.empty() && needs_namespaces(type, resolver))
+        throw std::invalid_argument(
+            "Cannot validate QName pattern without namespace bindings on " +
+            resolver.component_name(component));
+      if (has_generated_parse(resolver.schemas, type))
+        return format_expr(value, type, resolver.schemas, resolver);
+      return {};
+    }
+
     // Generate a validate_<type>() function for a complex type with assertions,
     // simple content facets, or cardinality constraints.
     // Returns nullopt if none are present.
     std::optional<cpp_function>
     generate_validate_function(
         const complex_type& ct, const type_resolver& resolver,
+        const schema& current_schema, const field_plan* plan,
         validation_engine engine = validation_engine::std_regex) {
       // Check for simple content facets
       bool has_sc_facets = false;
@@ -4294,6 +4235,10 @@ namespace xb {
 
       std::string struct_name = resolver.type_name(ct.name().local_name());
       xpath_context ctx{"value.", resolver.is_wrapped()};
+      if (!ct.assertions().empty() && plan && cc &&
+          cc->base_type_name.local_name().empty() &&
+          !effective_open_content(ct, current_schema))
+        ctx.child_presence = child_presence_test(*plan, resolver);
 
       cpp_function fn;
       fn.return_type = "bool";
@@ -4305,13 +4250,10 @@ namespace xb {
 
       for (const auto& a : ct.assertions()) {
         auto translated = translate_xpath_assertion(a.test, ctx);
-        if (!translated.has_value()) {
-          // Unsupported expression: emit warning, function returns true
-          fn.parameters = "[[maybe_unused]] " + fn.parameters;
-          fn.body = "  // WARNING: unsupported assertion: '" + a.test + "'\n";
-          fn.body += "  return true;\n";
-          return fn;
-        }
+        if (!translated.has_value())
+          throw std::invalid_argument("Unsupported assertion on " +
+                                      resolver.component_name(ct.name()) +
+                                      ": " + a.test);
         if (!first) body += "\n      && ";
         body += translated.value();
         first = false;
@@ -4319,10 +4261,12 @@ namespace xb {
 
       // Add facet checks for simple content
       if (sc && has_sc_facets) {
-        std::string cpp_type = resolver.resolve(sc->base_type_name);
+        std::string cpp_type = resolver.resolve(sc->base_type_name, true);
         for (const auto& check : generate_facet_checks(
                  sc->facets, resolver.field_access("value", "value"), cpp_type,
-                 engine)) {
+                 engine,
+                 facet_text(resolver, ct.name(), sc->base_type_name, sc->facets,
+                            resolver.field_access("value", "value")))) {
           if (!first) body += "\n      && ";
           body += check;
           first = false;
@@ -4339,6 +4283,7 @@ namespace xb {
         }
       }
 
+      if (first) body += "(void)value, true";
       body += ";\n";
       fn.body = body;
       return fn;
@@ -4350,8 +4295,12 @@ namespace xb {
     generate_simple_validate_function(
         const simple_type& st, const type_resolver& resolver,
         validation_engine engine = validation_engine::std_regex) {
-      bool has_facets = has_constraining_facets(st.facets());
-      if (st.assertions().empty() && !has_facets) return std::nullopt;
+      const auto steps = restriction_chain(resolver.schemas, st);
+      if (std::ranges::none_of(steps, [](const auto* step) {
+            return has_constraining_facets(step->facets()) ||
+                   !step->assertions().empty();
+          }))
+        return std::nullopt;
 
       std::string type_name = resolver.type_name(st.name().local_name());
       std::string cpp_type = resolver.resolve(st.base_type_name());
@@ -4365,62 +4314,32 @@ namespace xb {
       std::string body = "  return ";
       bool first = true;
 
-      for (const auto& a : st.assertions()) {
-        auto translated = translate_xpath_assertion(a.test, ctx);
-        if (!translated.has_value()) {
-          fn.parameters = "[[maybe_unused]] " + fn.parameters;
-          fn.body = "  // WARNING: unsupported assertion: '" + a.test + "'\n";
-          fn.body += "  return true;\n";
-          return fn;
+      for (const auto* step : steps) {
+        for (const auto& a : step->assertions()) {
+          auto translated = translate_xpath_assertion(a.test, ctx);
+          if (!translated.has_value())
+            throw std::invalid_argument("Unsupported assertion on " +
+                                        resolver.component_name(st.name()) +
+                                        ": " + a.test);
+          if (!first) body += "\n      && ";
+          body += translated.value();
+          first = false;
         }
-        if (!first) body += "\n      && ";
-        body += translated.value();
-        first = false;
-      }
 
-      for (const auto& check :
-           generate_facet_checks(st.facets(), "value", cpp_type, engine)) {
-        if (!first) body += "\n      && ";
-        body += check;
-        first = false;
+        for (const auto& check : generate_facet_checks(
+                 step->facets(), "value",
+                 resolver.resolve(st.base_type_name(), true), engine,
+                 facet_text(resolver, st.name(), st.base_type_name(),
+                            step->facets(), "value"))) {
+          if (!first) body += "\n      && ";
+          body += check;
+          first = false;
+        }
       }
-
+      if (first) body += "(void)value, true";
       body += ";\n";
       fn.body = body;
       return fn;
-    }
-
-    // The C++ names of the types of one schema.  `renames` maps the XML
-    // name of a type to its C++ name when two types have the same C++ name.
-    struct type_names {
-      std::set<std::string> cpp_names;
-      std::map<std::string, std::string> renames;
-    };
-
-    // Detects and renames C++ name collisions between types whose XML names
-    // differ but whose C++ names (after naming style conversion) are
-    // identical (e.g. "anyType" and "any_type" both -> "any_type").
-    type_names
-    collect_type_names(const schema& s, const codegen_options& options) {
-      type_names result;
-      auto register_type_name = [&](const std::string& xml_local) {
-        std::string cpp =
-            apply_naming(xml_local, naming_category::type_, options.naming);
-        if (!result.cpp_names.insert(cpp).second) {
-          // Collision — rename the later one
-          unsigned suffix = 2;
-          while (result.cpp_names.count(cpp + "_" + std::to_string(suffix)))
-            ++suffix;
-          std::string renamed = cpp + "_" + std::to_string(suffix);
-          result.cpp_names.insert(renamed);
-          result.renames[xml_local] = renamed;
-        }
-      };
-      for (const auto& st : s.simple_types())
-        register_type_name(st.name().local_name());
-      for (const auto& ct : s.complex_types())
-        register_type_name(ct.name().local_name());
-      return result;
     }
 
     // The statements that write the global element `name` of the type
@@ -4429,13 +4348,9 @@ namespace xb {
     std::string
     element_write_statements(const qname& name, const qname& type_name,
                              const schema_set& schemas,
-                             const type_resolver& resolver) {
-      // emit_simple_element_write writes the variable name "writer"; the
-      // constant must name the same variable.
-      static_assert(std::string_view(element_binding::writer_variable) ==
-                    "writer");
-      const std::string writer = element_binding::writer_variable;
-      const std::string value = element_binding::value_variable;
+                             const type_resolver& resolver,
+                             const std::string& value,
+                             const std::string& writer) {
       const std::string qn = "xb::qname{\"" + name.namespace_uri() + "\", \"" +
                              name.local_name() + "\"}";
       std::string declaration;
@@ -4449,9 +4364,82 @@ namespace xb {
                 writer + ");\n" + writer + ".end_element();\n";
       } else {
         emit_simple_element_write(body, "", qn, value, type_name, schemas,
-                                  resolver, declaration);
+                                  resolver, writer, declaration);
       }
       return body;
+    }
+
+    std::string
+    binding_read(const element_decl& element, const type_resolver& resolver,
+                 const std::string& reader, const std::string& name) {
+      const auto& type = element.type_name();
+      if (resolver.resolve(type) == "xb::any_element")
+        return "xb::read_any_element(" + reader + ", " + name + ")";
+      if (is_complex_type(resolver.schemas, type))
+        return resolver.qualify_fn("read_", type) + "(" + reader + ")";
+      const auto& fallback = element.fixed_value() ? element.fixed_value()
+                                                   : element.default_value();
+      if (fallback && resolver.resolve(type, true) == "xb::qname") {
+        const auto text =
+            apply_whitespace(*fallback, whitespace_mode::collapse);
+        const auto parts = split_qname(text);
+        if (!parts)
+          throw std::invalid_argument("Invalid QName default for " +
+                                      element.name().local_name());
+        const auto prefix = parts->prefix.value_or("");
+        const auto uri = prefix == "xml" ? std::string_view(namespace_uri::xml)
+                                         : element.namespaces()(prefix);
+        if (parts->prefix && uri.empty())
+          throw std::invalid_argument("Unbound QName default for " +
+                                      element.name().local_name());
+        return "xb::read_qname_or_default(" + reader + ", xb::qname{\"" +
+               escape_for_cpp_literal(std::string(uri)) + "\", \"" +
+               std::string(parts->local) + "\"})";
+      }
+      if (fallback && needs_namespaces(type, resolver)) {
+        std::string bindings = "xb::value_namespaces{{";
+        for (const auto& [prefix, uri] : element.namespaces().bindings)
+          bindings += "{\"" + escape_for_cpp_literal(prefix) + "\", \"" +
+                      escape_for_cpp_literal(uri) + "\"},";
+        bindings += "}}";
+        return "xb::read_value_or_default(" + reader + ", \"" +
+               escape_for_cpp_literal(*fallback) + "\", " + bindings +
+               ", [](std::string_view text, xb::qname_context context) { "
+               "return " +
+               parse_expr("text", type, resolver.schemas, resolver, "context") +
+               "; })";
+      }
+      if (fallback)
+        return parse_expr("xb::read_text_or_default(" + reader + ", \"" +
+                              escape_for_cpp_literal(*fallback) + "\")",
+                          type, resolver.schemas, resolver);
+      return read_simple_expr(type, resolver, reader);
+    }
+
+    void
+    bind_value(element_binding& binding, const element_decl& element,
+               const type_resolver& resolver, const std::string& writer) {
+      const auto& type = element.type_name();
+      const auto& name = element.name();
+      const std::string qn = "xb::qname{\"" + name.namespace_uri() + "\", \"" +
+                             name.local_name() + "\"}";
+      const std::string reader = element_binding::reader_variable;
+      const std::string value = element_binding::value_variable;
+      binding.cpp_type = resolver.resolve(type);
+      binding.read_expression = binding_read(element, resolver, reader, qn);
+      binding.write_statements = element_write_statements(
+          name, type, resolver.schemas, resolver,
+          element.nillable() ? "std::get<1>(" + value + ")" : value, writer);
+      if (element.nillable()) {
+        binding.read_expression = "xb::read_nillable<" + binding.cpp_type +
+                                  ">(" + reader + ", [&] { return " +
+                                  binding.read_expression + "; })";
+        binding.cpp_type = "xb::nillable<" + binding.cpp_type + ">";
+        binding.write_statements = "if (const auto* nil = std::get_if<0>(&" +
+                                   value + ")) {\n  xb::write_nil(" + writer +
+                                   ", " + qn + ", *nil);\n} else {\n" +
+                                   binding.write_statements + "}\n";
+      }
     }
 
     // All namespace URIs of the schemas, for default_namespace_for().
@@ -4463,52 +4451,30 @@ namespace xb {
       return result;
     }
 
-    // The type names of each schema of `schemas`, in the order of the
-    // schemas.
-    std::vector<type_names>
-    collect_all_type_names(const schema_set& schemas,
-                           const codegen_options& options) {
-      std::vector<type_names> result;
-      result.reserve(schemas.schemas().size());
-      for (const auto& s : schemas.schemas())
-        result.push_back(collect_type_names(s, options));
-      return result;
-    }
-
-    // The union variant map: the key is the list of the C++ types of the
-    // members of a union, the value is the C++ name of the first union with
-    // these members.  The resolver gives the member types as seen from the
-    // namespace `fixed_namespace`, or from the target namespace of each
-    // schema when `fixed_namespace` is null.  `names` holds the type names
-    // of each schema, in the order of the schemas.
-    std::map<std::string, std::string>
-    build_union_variant_map(const schema_set& schemas, const type_map& types,
-                            const codegen_options& options,
-                            const std::set<std::string>& all_namespaces,
-                            const std::vector<type_names>& names,
-                            const std::string* fixed_namespace) {
-      std::map<std::string, std::string> union_variant_map;
-      std::size_t index = 0;
-      for (const auto& s : schemas.schemas()) {
-        const type_names& schema_names = names[index++];
-        std::set<std::string> referenced_namespaces;
-        const type_resolver resolver{
-            .schemas = schemas,
-            .types = types,
-            .options = options,
-            .current_ns =
-                fixed_namespace ? *fixed_namespace : s.target_namespace(),
-            .referenced_namespaces = referenced_namespaces,
-            .union_variant_map = nullptr,
-            .cycle_types = nullptr,
-            .all_namespaces = &all_namespaces,
-            .schema_type_names = &schema_names.cpp_names,
-            .type_rename_map = &schema_names.renames};
-        for (const auto& st : s.simple_types())
-          for (const auto& [key, name] : collect_union_variants(st, resolver))
-            union_variant_map.emplace(key, name);
+    void
+    check_mappings(const schema& s, const type_resolver& resolver) {
+      for (const auto& e : s.elements())
+        resolver.require_mapping(e.type_name(), e.name());
+      for (const auto& a : s.attributes())
+        resolver.require_mapping(a.type_name(), a.name());
+      for (const auto& ct : s.complex_types()) {
+        if (const auto* sc = std::get_if<simple_content>(&ct.content().detail))
+          resolver.require_mapping(sc->base_type_name, ct.name());
+        for (const auto& attr : ct.attributes())
+          resolver.require_mapping(attr.type_name, attr.name);
       }
-      return union_variant_map;
+      for (const auto& st : s.simple_types()) {
+        resolver.require_mapping(st.base_type_name(), st.name());
+        if (!st.facets().enumeration.empty() &&
+            needs_namespaces(st.base_type_name(), resolver))
+          throw std::invalid_argument(
+              "Unsupported QName enumeration in schema component '" +
+              resolver.component_name(st.name()) + "'");
+        if (st.item_type_name())
+          resolver.require_mapping(*st.item_type_name(), st.name());
+        for (const auto& member : st.member_type_names())
+          resolver.require_mapping(member, st.name());
+      }
     }
 
     // The name of the header that `generate` writes for the schema `s`.
@@ -4526,6 +4492,7 @@ namespace xb {
                           const std::set<std::string>& cycle_names = {}) {
       std::vector<std::string> key_order;
       std::map<std::string, cpp_file> by_key;
+      std::set<std::string> merged;
 
       for (auto& f : files) {
         std::string key =
@@ -4535,6 +4502,7 @@ namespace xb {
           key_order.push_back(key);
           by_key.emplace(key, std::move(f));
         } else {
+          merged.insert(key);
           // Merge includes (deduplicated)
           std::set<std::string> existing;
           for (const auto& inc : it->second.includes)
@@ -4585,17 +4553,17 @@ namespace xb {
           for (auto& d : ordered)
             ns.declarations.push_back(std::move(d));
 
-          // When cycle types exist, inline functions may be mutually
+          // Across documents or cycle types, inline functions may be mutually
           // recursive (e.g. read_A calls read_B and vice versa).
           // Emit forward declarations for all inline functions so any
           // call order works. Use cpp_raw_text to avoid interfering
           // with find_function lookups on the IR.
-          if (!cycle_names.empty()) {
+          if (!cycle_names.empty() || merged.contains(key)) {
             std::string fwd_block;
             for (const auto& decl : functions) {
               auto* fn = std::get_if<cpp_function>(&decl);
               if (!fn || !fn->is_inline) continue;
-              fwd_block += fn->return_type + " " + fn->name + "(" +
+              fwd_block += "inline " + fn->return_type + " " + fn->name + "(" +
                            fn->parameters + ");\n";
             }
             if (!fwd_block.empty()) {
@@ -4625,37 +4593,17 @@ namespace xb {
     // Pre-compute types in dependency cycles for unique_ptr cycle-breaking
     auto cycle_types = find_cycle_types(schemas_);
 
-    // Convert cycle qnames to C++ identifier names (base naming — without
-    // per-schema rename).  Used by merge_same_name_files after the loop.
     std::set<std::string> cycle_type_cpp_names_base;
     for (const auto& ct : cycle_types)
-      cycle_type_cpp_names_base.insert(apply_naming(
-          ct.local_name(), naming_category::type_, options_.naming));
+      cycle_type_cpp_names_base.insert(cpp_names_.at(ct));
 
     // Collect all namespace URIs for default_namespace_for() disambiguation
     const std::set<std::string> all_namespaces = namespace_uris(schemas_);
 
-    // Collect all type names (C++ identifiers) of each schema so that
-    // field names that would shadow a sibling type can be disambiguated.
-    // Also detect and rename C++ name collisions between types whose XML
-    // names differ but whose C++ names (after naming style conversion)
-    // are identical (e.g. "anyType" and "any_type" both → "any_type").
-    const std::vector<type_names> all_type_names =
-        collect_all_type_names(schemas_, options_);
-
-    // Union variant deduplication across all schemas, so that read
-    // functions in one schema can find parse functions from another.
-    const std::map<std::string, std::string> union_variant_map =
-        build_union_variant_map(schemas_, types_, options_, all_namespaces,
-                                all_type_names, nullptr);
-    // The unions that the loop below has declared so far.
-    std::map<std::string, std::string> declared_unions;
-
-    std::size_t schema_index = 0;
     for (const auto& s : schemas_.schemas()) {
       std::set<std::string> referenced_namespaces;
 
-      const type_names& names = all_type_names[schema_index++];
+      const auto& names = names_by_namespace_.at(s.target_namespace());
 
       const type_resolver resolver{.schemas = schemas_,
                                    .types = types_,
@@ -4663,30 +4611,28 @@ namespace xb {
                                    .current_ns = s.target_namespace(),
                                    .referenced_namespaces =
                                        referenced_namespaces,
-                                   .union_variant_map = &union_variant_map,
+                                   .union_owners = &union_owners_,
                                    .cycle_types = &cycle_types,
                                    .all_namespaces = &all_namespaces,
-                                   .schema_type_names = &names.cpp_names,
-                                   .type_rename_map = &names.renames};
+                                   .schema_type_names = &names,
+                                   .type_rename_map = &cpp_names_};
+      check_mappings(s, resolver);
 
       // Convert cycle qnames to C++ names using the rename map
       std::set<std::string> cycle_type_cpp_names;
       for (const auto& ct : cycle_types) {
-        std::string cpp = resolver.type_name(ct.local_name());
+        std::string cpp = resolver.type_name(ct);
         cycle_type_cpp_names.insert(cpp);
       }
 
       std::vector<cpp_decl> declarations;
-      std::set<std::string> seen_variant_types;
 
       for (const auto& st : s.simple_types()) {
-        declarations.push_back(
-            translate_simple_type(st, resolver, declared_unions));
+        declarations.push_back(translate_simple_type(st, resolver));
         if (auto fmt =
-                generate_format_function(st, resolver, seen_variant_types))
+                generate_format_function(st, resolver, union_formatters_))
           declarations.push_back(std::move(*fmt));
-        if (auto pfn =
-                generate_parse_function(st, resolver, seen_variant_types))
+        if (auto pfn = generate_parse_function(st, resolver))
           declarations.push_back(std::move(*pfn));
       }
 
@@ -4711,12 +4657,11 @@ namespace xb {
       // Build a map from type name -> complex_type for ordered generation
       std::unordered_map<std::string, const complex_type*> ct_by_name;
       for (const auto& ct : s.complex_types())
-        ct_by_name[apply_naming(ct.name().local_name(), naming_category::type_,
-                                options_.naming)] = &ct;
+        ct_by_name[resolver.type_name(ct.name().local_name())] = &ct;
 
       // In wrapped mode, insert raw structs before their corresponding
       // classes (in the same namespace, no detail:: wrapper).
-      bool is_wrapped = options_.encapsulation == encapsulation_mode::wrapped;
+      bool is_wrapped = resolver.is_wrapped();
       if (is_wrapped) {
         std::vector<cpp_decl> expanded;
         for (auto& decl : ordered_types) {
@@ -4770,7 +4715,10 @@ namespace xb {
       // Generate validate_ functions (unless validation is disabled)
       if (options_.validation != validation_mode::none) {
         for (const auto* ct_ptr : ordered_cts) {
-          if (auto vf = generate_validate_function(*ct_ptr, resolver,
+          auto it =
+              type_plans.find(resolver.type_name(ct_ptr->name().local_name()));
+          const auto* plan = it == type_plans.end() ? nullptr : &it->second;
+          if (auto vf = generate_validate_function(*ct_ptr, resolver, s, plan,
                                                    options_.pattern_engine))
             ordered_types.push_back(std::move(*vf));
         }
@@ -5220,20 +5168,14 @@ namespace xb {
   }
 
   std::vector<element_binding>
-  codegen::element_bindings() const {
+  codegen::element_bindings(const std::string& writer) const {
     const std::set<std::string> all_namespaces = namespace_uris(schemas_);
-    const std::vector<type_names> all_type_names =
-        collect_all_type_names(schemas_, options_);
     // The code of the bindings is outside of every namespace, so the
     // resolver gives complete names.
     const std::string outside;
-    const auto union_variant_map = build_union_variant_map(
-        schemas_, types_, options_, all_namespaces, all_type_names, &outside);
-
     std::vector<element_binding> bindings;
-    std::size_t schema_index = 0;
     for (const auto& s : schemas_.schemas()) {
-      const type_names& names = all_type_names[schema_index++];
+      const auto& names = names_by_namespace_.at(s.target_namespace());
       // The resolver records the namespaces that it uses; the bindings do
       // not need them.
       std::set<std::string> referenced_namespaces;
@@ -5244,25 +5186,18 @@ namespace xb {
                                    .current_ns = outside,
                                    .referenced_namespaces =
                                        referenced_namespaces,
-                                   .union_variant_map = &union_variant_map,
+                                   .union_owners = &union_owners_,
                                    .cycle_types = nullptr,
                                    .all_namespaces = &all_namespaces,
-                                   .schema_type_names = &names.cpp_names,
-                                   .type_rename_map = &names.renames};
+                                   .schema_type_names = &names,
+                                   .type_rename_map = &cpp_names_};
+      check_mappings(s, resolver);
       for (const auto& element : s.elements()) {
         if (!is_bound_element(element)) continue;
-        const qname& type_name = element.type_name();
         element_binding binding;
         binding.name = element.name();
-        binding.cpp_type = resolver.resolve(type_name);
         binding.header = header;
-        const std::string reader = element_binding::reader_variable;
-        binding.read_expression =
-            is_complex_type(schemas_, type_name)
-                ? resolver.qualify_fn("read_", type_name) + "(" + reader + ")"
-                : read_simple_expr(type_name, resolver, reader);
-        binding.write_statements = element_write_statements(
-            element.name(), type_name, schemas_, resolver);
+        bind_value(binding, element, resolver, writer);
         bindings.push_back(std::move(binding));
       }
     }

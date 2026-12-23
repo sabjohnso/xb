@@ -1,3 +1,5 @@
+#include "../suite_common/testing/scratch_directory.hpp"
+#include "schema_examples.hpp"
 // GCC emits a false -Wmaybe-uninitialized when particle values (whose
 // variant includes std::unique_ptr<model_group>) are emplaced/pushed
 // into containers at -O3. The analyzer traces destruction through the
@@ -7,6 +9,7 @@
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
 
+#include "../suite_common/suite/xml_difference.hpp"
 #include <xb/codegen.hpp>
 #include <xb/cpp_writer.hpp>
 #include <xb/expat_reader.hpp>
@@ -45,7 +48,8 @@ namespace fs = std::filesystem;
 static bool
 compile_generated_files(const std::vector<cpp_file>& files,
                         const std::string& test_name) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_test_" + test_name);
+  const suite::testing::scratch_directory scratch;
+  auto tmp_dir = scratch.path() / ("xb_test_" + test_name);
   fs::create_directories(tmp_dir);
 
   cpp_writer writer;
@@ -99,9 +103,6 @@ compile_generated_files(const std::vector<cpp_file>& files,
           main_path.string() + source_files + " " + lib_file + " -lexpat 2>&1";
   }
   int rc = std::system(cmd.c_str());
-
-  // Cleanup
-  fs::remove_all(tmp_dir);
 
   return rc == 0;
 }
@@ -450,7 +451,7 @@ TEST_CASE("generate from CTA element compiles", "[codegen][compile][cta]") {
 
 namespace {
 
-  // Compiles the header-only `files` with a main function that holds
+  // Compiles the generated `files` with a main function that holds
   // `main_body` in the directory `tmp_dir`.  Gives true when the compiler
   // succeeds.  The program is `tmp_dir / "test_exe"`.
   bool
@@ -469,6 +470,12 @@ namespace {
     }
     {
       std::ofstream out(tmp_dir / "main.cpp");
+      if (main_body.find("xml_test::difference") != std::string::npos)
+        out << "#include \""
+            << (fs::path(__FILE__).parent_path() /
+                "../suite_common/suite/xml_difference.hpp")
+                   .string()
+            << "\"\n";
       if (!grammar_header.empty())
         out << "#include \"xb_grammar.hpp\"\n#include "
                "<xb/validation/validator.hpp>\n";
@@ -487,28 +494,32 @@ namespace {
     if (XB_SANITIZERS)
       sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
     const auto exe = (tmp_dir / "test_exe").string();
+    std::string sources;
+    for (const auto& file : files)
+      if (file.kind == file_kind::source)
+        sources += " " + (tmp_dir / file.filename).string();
     const std::string compile =
         "c++ -std=c++20 " + sanitizer_flags + "-I" + tmp_dir.string() + " -I" +
         STRINGIFY(XB_INCLUDE_DIR) + " -o " + exe + " " +
-        (tmp_dir / "main.cpp").string() + " " + STRINGIFY(XB_LIB_FILE) +
-        " -lexpat " + extra_link_flags + " 2>&1";
+        (tmp_dir / "main.cpp").string() + sources + " " +
+        STRINGIFY(XB_LIB_FILE) + " -lexpat " + extra_link_flags + " 2>&1";
     return std::system(compile.c_str()) == 0;
   }
 
-  // Compiles the header-only `files` with a main function that holds
+  // Compiles the generated `files` with a main function that holds
   // `main_body`, runs the program, and gives its exit status (or -1 when
   // the compiler fails).
   int
   compile_and_run(const std::vector<cpp_file>& files,
                   const std::string& main_body, const std::string& test_name,
                   const std::string& extra_link_flags = "") {
-    auto tmp_dir = fs::temp_directory_path() / ("xb_run_" + test_name);
+    const suite::testing::scratch_directory scratch;
+    auto tmp_dir = scratch.path() / ("xb_run_" + test_name);
     int status = -1;
     if (build_program(files, main_body, tmp_dir, extra_link_flags)) {
       const int raw = std::system((tmp_dir / "test_exe").string().c_str());
       status = WIFEXITED(raw) ? WEXITSTATUS(raw) : -1;
     }
-    fs::remove_all(tmp_dir);
     return status;
   }
 
@@ -775,7 +786,8 @@ TEST_CASE("generated grammar header works without the source schema",
           "[codegen][compile][validation]") {
   const auto g =
       validation::grammar::compile(parse_text_schema(cta_agree_schema));
-  const auto dir = fs::temp_directory_path() / "xb_run_grammar_header";
+  const suite::testing::scratch_directory scratch;
+  const auto dir = scratch.path() / "xb_run_grammar_header";
   const std::string body = R"cpp(
     const auto& g = xb_generated::document_grammar();
     for (std::string kind : {"car", "bike"}) {
@@ -789,7 +801,6 @@ TEST_CASE("generated grammar header works without the source schema",
   )cpp";
   REQUIRE(build_program({}, body, dir, "-lre2 -pthread", g.cpp_header()));
   CHECK(std::system((dir / "test_exe").string().c_str()) == 0);
-  fs::remove_all(dir);
 }
 
 TEST_CASE("RE2 Unicode blocks agree at adjacent block boundaries",
@@ -900,7 +911,7 @@ TEST_CASE("generate from complex type with assertion compiles",
   CHECK(compile_generated_files(files, "assertion_compile"));
 }
 
-TEST_CASE("generate unsupported assertion compiles",
+TEST_CASE("unsupported assertion stops generation for codegen_compile",
           "[codegen][compile][assertion]") {
   schema s;
   s.set_target_namespace("http://example.com/assert");
@@ -927,10 +938,7 @@ TEST_CASE("generate unsupported assertion compiles",
 
   auto types = type_map::defaults();
   codegen gen(ss, types);
-  auto files = gen.generate();
-
-  REQUIRE(files.size() == 1);
-  CHECK(compile_generated_files(files, "assertion_unsupported_compile"));
+  CHECK_THROWS_AS(gen.generate(), std::invalid_argument);
 }
 
 // ===== Facet & cardinality compile tests =====
@@ -1500,20 +1508,7 @@ namespace {
     <xs:element name="z" type="xs:int" minOccurs="0"/>
   </xs:sequence></xs:complexType></xs:schema>)";
 
-  // The content of a repeated group that stays flattened: the abstract
-  // element with a substitution group, and the element with a conditional
-  // type.  The elements repeat, so the flattened code compiles.
-  const std::string flattened_substitution_schema = repeat_schema_head + R"(
-  <xs:complexType name="C"><xs:sequence>
-    <xs:element name="r" type="xs:int"/>
-  </xs:sequence></xs:complexType>
-  <xs:element name="shape" type="C" abstract="true"/>
-  <xs:element name="circle" type="C" substitutionGroup="shape"/>
-  <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
-    <xs:element ref="shape" maxOccurs="unbounded"/>
-  </xs:sequence></xs:complexType></xs:schema>)";
-
-  const std::string flattened_conditional_type_schema = repeat_schema_head + R"(
+  const std::string conditional_group_schema = repeat_schema_head + R"(
   <xs:complexType name="A"><xs:sequence>
     <xs:element name="x" type="xs:string"/>
   </xs:sequence><xs:attribute name="k" type="xs:string"/></xs:complexType>
@@ -1630,19 +1625,17 @@ TEST_CASE("a choice in a repeated sequence: every kind of alternative is read "
                 "<z>9</z>"),
             "repeat_choice_alternatives_run") == 0);
 
-  // The elements of a choice group in the choice: they are read into the
-  // repetition (the writer of a choice does not write a group in a choice).
+  // Both branches of a referenced group must survive serialization.
   CHECK(compile_and_run(
             files,
-            "xb::expat_reader reader(R\"xml(<t xmlns=\"urn:r\"><h1>true</h1>"
-            "<e2><s>8</s></e2></t>)xml\");\n reader.read();\n"
-            " auto v = r::read_t(reader);\n"
-            " if (v.group.size() != 2) return 1;\n"
-            " if (v.group[0].choice.index() != 4 ||"
-            " std::get<4>(v.group[0].choice) != true) return 2;\n"
-            " if (v.group[1].choice.index() != 5 ||"
-            " std::get<5>(v.group[1].choice).s != 8) return 3;\n"
-            " return 0;",
+            round_trip_program(
+                "<t xmlns=\"urn:r\"><h1>true</h1><e2><s>8</s></e2></t>",
+                " if (v.group.size() != 2) return 1;\n"
+                " if (v.group[0].choice.index() != 4 ||"
+                " std::get<4>(v.group[0].choice) != true) return 2;\n"
+                " if (v.group[1].choice.index() != 5 ||"
+                " std::get<5>(v.group[1].choice).s != 8) return 3;\n",
+                "<h1>true</h1><e2><s>8</s></e2>"),
             "repeat_choice_group_alternatives_run") == 0);
 }
 
@@ -1665,16 +1658,56 @@ TEST_CASE("a repeated sequence in the wrapped mode: the reader and the writer "
                         "repeat_wrapped_run") == 0);
 }
 
-TEST_CASE("a repeated group with a substitution group or a conditional type "
-          "stays flattened, and the flattened code compiles",
-          "[codegen][compile][occurrence]") {
-  auto substitution = generate_from_text(flattened_substitution_schema);
-  REQUIRE(substitution.size() == 1);
-  CHECK(compile_generated_files(substitution, "flattened_substitution"));
+TEST_CASE("a repeated group retains conditional values in their repetition",
+          "[codegen][compile][group_runtime]") {
+  auto files = generate_from_text(conditional_group_schema);
+  CHECK(
+      compile_and_run(
+          files,
+          round_trip_program(
+              R"(<t xmlns="urn:r"><item k="1"><x>hi</x></item><item k="2"/></t>)",
+              R"(if(v.group.size()!=1 || std::get<0>(v.group[0].item[0]).x!="hi" || std::get<1>(v.group[0].item[1]).k!="2") return 1;)",
+              R"(<item k="1"><x>hi</x></item><item k="2"/>)"),
+          "conditional_group") == 0);
+}
 
-  auto conditional = generate_from_text(flattened_conditional_type_schema);
-  REQUIRE(conditional.size() == 1);
-  CHECK(compile_generated_files(conditional, "flattened_conditional_type"));
+TEST_CASE("a repeated group retains nested sequences, substitutions and "
+          "distinct wildcards",
+          "[codegen][compile][group_runtime]") {
+  auto files = generate_from_text(
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r" targetNamespace="urn:r" elementFormDefault="qualified">
+ <xs:group name="G"><xs:sequence><xs:element name="key" type="xs:int"/></xs:sequence></xs:group>
+ <xs:element name="shape" type="xs:string" abstract="true"/>
+ <xs:element name="circle" type="xs:string" substitutionGroup="shape"/>
+ <xs:element name="square" type="xs:string" substitutionGroup="shape"/>
+ <xs:complexType name="T"><xs:sequence maxOccurs="unbounded">
+   <xs:sequence><xs:group ref="G"/></xs:sequence>
+   <xs:element ref="shape"/>
+   <xs:any namespace="urn:first" processContents="skip"/>
+   <xs:any namespace="urn:second" processContents="skip"/>
+ </xs:sequence></xs:complexType>
+</xs:schema>
+)");
+  CHECK(
+      compile_and_run(
+          files,
+          round_trip_program(
+              R"(<t xmlns="urn:r" xmlns:a="urn:first" xmlns:b="urn:second"><key>1</key><circle>x</circle><a:p/><b:q/><key>2</key><square>y</square><a:u/><b:v/></t>)",
+              R"(if(v.group.size()!=2 || v.group[0].shape.index()!=0 || v.group[1].shape.index()!=1 || v.group[1].key!=2 || v.group[0].any.at(0).name().local_name()!="p" || v.group[1].any_2.at(0).name().local_name()!="v") return 1;)",
+              "<key>2</key><square>y</square>"),
+          "nested_group") == 0);
+}
+
+TEST_CASE("inherited patterns use the generated enum formatter",
+          "[codegen][compile][bounds]") {
+  auto files = generate_from_text(repeat_schema_head + R"(
+  <xs:simpleType name="Letter"><xs:restriction base="xs:string"><xs:pattern value="[A-Z]"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Code"><xs:restriction base="Letter"><xs:enumeration value="A"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Alias"><xs:restriction base="Code"/></xs:simpleType></xs:schema>)");
+  CHECK(compile_and_run(
+            files,
+            "return r::validate_alias(r::code_from_string(\"A\")) ? 0 : 1;",
+            "enum_pattern") == 0);
 }
 
 // -- The property of the reader and the writer of a repeated group ----------
@@ -1868,12 +1901,10 @@ namespace {
     for (std::size_t i = random_in(rng, 1, 3); i > 0; --i) {
       result.add("a", random_string(rng));
       for (std::size_t j = random_in(rng, 1, 3); j > 0; --j) {
-        // The writer of an any_element gives the namespace with a prefix.
         const auto& name = names[random_in(rng, 0, names.size() - 1)];
         const auto text = random_word(rng);
         result.document += element_text(name, text);
-        result.expected += "<ns0:" + name + " xmlns:ns0=\"urn:r\">" + text +
-                           "</ns0:" + name + ">";
+        result.expected += element_text(name, text);
       }
     }
     return result;
@@ -2039,8 +2070,8 @@ TEST_CASE("the reader and the writer of a repeated group: document, items, "
     random_engine rng(seed);
     const std::string head = "<t xmlns=\"urn:r\">";
     std::vector<std::string> expected;
-    const auto dir = fs::temp_directory_path() / ("xb_property_" + shape.name);
-    fs::remove_all(dir);
+    const suite::testing::scratch_directory scratch;
+    const auto dir = scratch.path() / ("xb_property_" + shape.name);
     fs::create_directories(dir);
     {
       std::ofstream input(dir / "input.txt");
@@ -2065,8 +2096,7 @@ TEST_CASE("the reader and the writer of a repeated group: document, items, "
     const auto actual = read_lines(dir / "output.txt");
     REQUIRE(actual.size() == expected.size());
     for (std::size_t i = 0; i < expected.size(); ++i)
-      CHECK(actual[i] == expected[i]);
-    fs::remove_all(dir);
+      CHECK(xml_test::difference(expected[i], actual[i]).empty());
   }
 }
 
@@ -2244,17 +2274,14 @@ TEST_CASE("an enumeration element in a choice: the reader links and the "
                                elements),
             "enum_choice_run") == 0);
 
-  // The writer does not write an element of a group in a choice (issue 48),
-  // so this part checks only the reader.
-  const std::string read_group_element =
-      "xb::expat_reader reader(R\"xml(<t xmlns=\"urn:r\"><a>stop</a>"
-      "<c>start</c><g>stop</g><h>start</h></t>)xml\");\n"
-      " reader.read();\n auto v = r::read_t(reader);\n"
-      " if (!std::holds_alternative<r::phase>(v.choice_4) ||"
-      " std::get<r::phase>(v.choice_4) != r::phase::start) return 1;\n"
-      " return 0;";
-  CHECK(compile_and_run(files, read_group_element, "enum_choice_group_run") ==
-        0);
+  const std::string grouped = "<a>stop</a><c>start</c><g>stop</g><h>start</h>";
+  CHECK(compile_and_run(
+            files,
+            round_trip_program("<t xmlns=\"urn:r\">" + grouped + "</t>",
+                               "if (std::get<r::phase>(v.choice_4) != "
+                               "r::phase::start) return 1;",
+                               grouped),
+            "enum_choice_group_run") == 0);
 }
 
 TEST_CASE("an element with an enumeration or a union type: the reader links "
@@ -2392,7 +2419,9 @@ namespace {
   std::string
   binding_program(const std::vector<element_binding>& bindings,
                   const binding_document_list& documents,
-                  const binding_value_checks& value_checks = {}) {
+                  const binding_value_checks& value_checks = {},
+                  bool compare_xml = false,
+                  const std::string& writer = "writer") {
     std::string body;
     int number = 0;
     for (const auto& [name, document] : documents) {
@@ -2405,6 +2434,12 @@ namespace {
                 ? std::string()
                 : "  if (!(" + check->second + ")) return " +
                       std::to_string(100 + number) + ";\n";
+        const auto xml_check =
+            compare_xml
+                ? "  if(auto diff=xml_test::difference(R\"xml(" + document +
+                      ")xml\",os.str()); !diff.empty()) { std::cerr << diff << "
+                      "os.str(); return 200; }\n"
+                : std::string{};
         // The block reads the document, writes the value (the writer
         // is empty), and reads the written text.
         body += " {\n  const " + binding.cpp_type +
@@ -2413,9 +2448,9 @@ namespace {
                 document + ")xml\");\n   reader.read();\n   return " +
                 binding.read_expression + ";\n  }();\n" + value_check +
                 "  std::ostringstream os;\n  {\n"
-                "   xb::ostream_writer writer(os);\n   " +
-                binding.write_statements +
-                "\n  }\n"
+                "   xb::ostream_writer " +
+                writer + "(os);\n   " + binding.write_statements + "\n  }\n" +
+                xml_check +
                 "  xb::expat_reader reader(os.str());\n  reader.read();\n"
                 "  if (!(" +
                 binding.read_expression +
@@ -2442,7 +2477,8 @@ namespace {
                          const binding_document_list& documents,
                          const std::string& header, const std::string& label,
                          std::size_t bindings_expected,
-                         const binding_value_checks& value_checks = {}) {
+                         const binding_value_checks& value_checks = {},
+                         bool compare_xml = false) {
     schema_set ss;
     for (const auto& text : schemas) {
       expat_reader reader(text);
@@ -2459,7 +2495,8 @@ namespace {
     for (const auto& binding : bindings)
       CHECK(binding.header == header);
     return compile_and_run(
-        files, binding_program(bindings, documents, value_checks), label);
+        files, binding_program(bindings, documents, value_checks, compare_xml),
+        label);
   }
 
   int
@@ -2467,10 +2504,11 @@ namespace {
                          const binding_document_list& documents,
                          const std::string& header, const std::string& label,
                          std::size_t bindings_expected,
-                         const binding_value_checks& value_checks = {}) {
+                         const binding_value_checks& value_checks = {},
+                         bool compare_xml = false) {
     return run_binding_round_trip(std::vector<std::string>{schema}, documents,
                                   header, label, bindings_expected,
-                                  value_checks);
+                                  value_checks, compare_xml);
   }
 
 } // namespace
@@ -2539,20 +2577,29 @@ TEST_CASE("the bindings of elements with types from an imported namespace "
 
 // Part 1 section 3.3.4.3 clause 3.2.3: a nillable element with xsi:nil
 // true has no content and is valid.
-// Known defect: issue 76 of ISSUES.org.
 TEST_CASE("the binding of a nillable global element of a simple type reads "
           "and writes the nil value and a value",
-          "[codegen][compile][run][binding][!shouldfail]") {
+          "[codegen][compile][run][binding]") {
   const std::string schema = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="n" type="xs:int" nillable="true"/>
 </xs:schema>)";
-  const binding_document_list documents = {
-      {"n", "<n xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
-            " xsi:nil=\"true\"/>"},
-      {"n", "<n>5</n>"}};
+  const std::string start =
+      "<n xmlns:i='http://www.w3.org/2001/XMLSchema-instance' i:nil='";
+  const binding_document_list documents = {{"n", start + "true'/>"},
+                                           {"n", start + "1'/>"},
+                                           {"n", start + "false'>3</n>"},
+                                           {"n", start + "0'>4</n>"},
+                                           {"n", "<n>5</n>"}};
+  const binding_value_checks checks = {
+      {documents[0].second, "value.index()==0"},
+      {documents[1].second, "value.index()==0"},
+      {documents[2].second, "std::get<1>(value)==3"},
+      {documents[3].second, "std::get<1>(value)==4"},
+      {documents[4].second, "std::get<1>(value)==5"}};
   CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
-                               "element_bindings_nillable_simple", 1) == 0);
+                               "element_bindings_nillable_simple", 1, checks,
+                               true) == 0);
 }
 
 TEST_CASE("the binding of a nillable global element of a complex type reads "
@@ -2562,23 +2609,26 @@ TEST_CASE("the binding of a nillable global element of a complex type reads "
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:complexType name="R"><xs:sequence>
     <xs:element name="a" type="xs:string"/>
-  </xs:sequence></xs:complexType>
+  </xs:sequence><xs:attribute name="id" type="xs:string"/></xs:complexType>
   <xs:element name="r" type="R" nillable="true"/>
 </xs:schema>)";
   const binding_document_list documents = {
       {"r", "<r xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\""
-            " xsi:nil=\"true\"/>"},
+            " xsi:nil=\"true\" id=\"7\"/>"},
       {"r", "<r><a>t</a></r>"}};
-  CHECK(run_binding_round_trip(schema, documents, "generated.hpp",
-                               "element_bindings_nillable_complex", 1) == 0);
+  CHECK(run_binding_round_trip(
+            schema, documents, "generated.hpp",
+            "element_bindings_nillable_complex", 1,
+            {{documents.front().second,
+              "std::get<0>(value).attributes.at(0).value()==\"7\""}},
+            true) == 0);
 }
 
 // Part 1 section 3.3.4.3 clause 5.1 and section 3.3.5.5: an element without
 // content has the value of the value constraint.
-// Known defect: issue 78 of ISSUES.org.
 TEST_CASE("the binding of a global element with a default value reads the "
           "default of an empty element",
-          "[codegen][compile][run][binding][!shouldfail]") {
+          "[codegen][compile][run][binding]") {
   const std::string schema = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:element name="d" type="xs:int" default="5"/>
@@ -2590,10 +2640,9 @@ TEST_CASE("the binding of a global element with a default value reads the "
                                "element_bindings_default", 1, checks) == 0);
 }
 
-// Known defect: issue 79 of ISSUES.org.
 TEST_CASE("the binding of a global element with a fixed value reads the "
           "fixed value of an empty element",
-          "[codegen][compile][run][binding][!shouldfail]") {
+          "[codegen][compile][run][binding]") {
   const std::string schema = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Color"><xs:restriction base="xs:string">
@@ -2640,10 +2689,9 @@ TEST_CASE("the bindings of elements with union types in each form read and "
 }
 
 // Part 2 section 4.3.4 (pattern) applies to a restriction of a union.
-// Known defect: issue 80 of ISSUES.org.
 TEST_CASE("the bindings of an element with a restriction of a union read and "
           "write each member",
-          "[codegen][compile][run][binding][!shouldfail]") {
+          "[codegen][compile][run][binding]") {
   const std::string schema = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
   <xs:simpleType name="Tag"><xs:restriction base="xs:string">
@@ -2710,3 +2758,719 @@ TEST_CASE("the bindings of an element with an abstract type read and write "
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+
+TEST_CASE("choice identity survives equal payloads and group references",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:group name="G"><xs:choice><xs:element name="h" type="xs:string"/>
+  </xs:choice></xs:group>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:choice><xs:element name="pickup" type="xs:string"/>
+      <xs:element name="delivery" type="xs:string"/></xs:choice>
+    <xs:choice maxOccurs="unbounded"><xs:group ref="G"/>
+      <xs:element name="f" type="xs:string"/></xs:choice>
+  </xs:sequence></xs:complexType>
+</xs:schema>)");
+  for (const auto& [name, index] :
+       {std::pair{"pickup", 0}, std::pair{"delivery", 1}}) {
+    const std::string elements = "<" + std::string(name) + ">desk</" + name +
+                                 "><h>a</h><f>b</f><h>c</h>";
+    CHECK(
+        compile_and_run(files,
+                        round_trip_program(
+                            "<t xmlns=\"urn:r\">" + elements + "</t>",
+                            "if (v.choice.index() != " + std::to_string(index) +
+                                " || v.choice_2.size() != 3 || "
+                                "v.choice_2[0].index() != 0 || "
+                                "v.choice_2[1].index() != 1 || "
+                                "v.choice_2[2].index() != 0) return 1;",
+                            elements),
+                        name) == 0);
+  }
+}
+
+TEST_CASE("a repeated choice collects consecutive products in one branch",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:complexType name="T"><xs:choice maxOccurs="unbounded">
+    <xs:element name="product" type="xs:int" maxOccurs="unbounded"/>
+    <xs:element name="note" type="xs:string"/>
+  </xs:choice></xs:complexType>
+</xs:schema>)");
+  const std::string elements =
+      "<product>1</product><product>2</product><note>x</note>";
+  CHECK(
+      compile_and_run(files,
+                      round_trip_program(
+                          "<t xmlns=\"urn:r\">" + elements + "</t>",
+                          "if(v.choice.size()!=2 || "
+                          "std::get<0>(v.choice[0])!=std::vector<int32_t>{1,2}"
+                          " || std::get<1>(v.choice[1])!=\"x\") return 1;",
+                          elements),
+                      "products") == 0);
+}
+
+TEST_CASE("list conversions apply to elements attributes and union members",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:simpleType name="Phase"><xs:restriction base="xs:string">
+    <xs:enumeration value="start"/><xs:enumeration value="stop"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Phases"><xs:list itemType="Phase"/></xs:simpleType>
+  <xs:simpleType name="Numbers"><xs:list itemType="xs:int"/></xs:simpleType>
+  <xs:simpleType name="Either"><xs:union memberTypes="Numbers Phase"/></xs:simpleType>
+  <xs:complexType name="T"><xs:sequence>
+    <xs:element name="n" type="Numbers"/>
+    <xs:element name="u" type="Either"/>
+  </xs:sequence><xs:attribute name="p" type="Phases"/></xs:complexType>
+</xs:schema>)");
+  CHECK(
+      compile_and_run(
+          files,
+          round_trip_program(
+              "<t xmlns=\"urn:r\" p=\"start  stop\"><n> 2\n3\t-4 </n><u>5 "
+              "6</u></t>",
+              R"(if(v.n!=r::numbers{2,3,-4} || std::get<0>(v.u)!=r::numbers{5,6} ||
+         v.p!=r::phases{r::phase::start,r::phase::stop}) return 1;
+       xb::expat_reader empty("<t xmlns='urn:r' p=''><n/><u/></t>");
+       empty.read();
+       auto e = r::read_t(empty);
+       if(!e.p || !e.p->empty() || !e.n.empty() || !std::get<0>(e.u).empty()) return 2;
+       xb::expat_reader bad("<t xmlns='urn:r'><n>1 nope</n><u/></t>");
+       bad.read();
+       try { (void)r::read_t(bad); return 3; } catch(const std::exception&) {})",
+              "p=\"start stop\"><n>2 3 -4</n><u>5 6</u>"),
+          "list_values") == 0);
+}
+
+TEST_CASE("read-only classes expose const access and round trip in each mode",
+          "[codegen][compile][run]") {
+  for (auto mode : {output_mode::header_only, output_mode::split,
+                    output_mode::file_per_type}) {
+    codegen_options options;
+    options.encapsulation = encapsulation_mode::read_only;
+    options.mode = mode;
+    auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r"
+           targetNamespace="urn:r" elementFormDefault="qualified">
+<xs:complexType name="T"><xs:sequence>
+<xs:element name="a" type="xs:int"/>
+<xs:element name="b" type="xs:int" maxOccurs="unbounded"/>
+</xs:sequence><xs:attribute name="id" type="xs:string"/></xs:complexType>
+</xs:schema>)",
+                                    options);
+    CHECK(compile_and_run(
+              files,
+              round_trip_program(
+                  "<t xmlns=\"urn:r\" id=\"x\"><a>3</a><b>1</b><b>2</b></t>",
+                  R"([]<class T>(T& x){
+        static_assert(!requires { x.set_a(1); });
+        static_assert(!requires { x.clear_id(); });
+        static_assert(!requires { x.b_push_back(1); });
+        static_assert(!requires { x.b(0)=1; });
+        static_assert(!requires { *x.b_begin()=1; });
+      }(v);
+      if(v.id()!="x" || v.a()!=3 || v.b_size()!=2 || v.b(1)!=2) return 1;)",
+                  "id=\"x\"><a>3</a><b>1</b><b>2</b>"),
+              "read_only") == 0);
+  }
+}
+
+TEST_CASE("anyType preserves the complete global and nested element",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="x" type="xs:anyType"/><xs:element name="y"/>
+  <xs:complexType name="Box"><xs:sequence>
+    <xs:element name="a"/><xs:element name="b" type="xs:anyType"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="box" type="Box"/>
+</xs:schema>)";
+  const binding_document_list documents = {
+      {"x", "<x/>"},
+      {"y", "<y xmlns:p='urn:p' p:id='7'>a<p:child xml:lang='en'/>b</y>"},
+      {"box", "<box><a>first</a><b><c/></b></box>"}};
+  CHECK(run_binding_round_trip(
+            schema, documents, "generated.hpp", "any_bindings", 3,
+            {{documents[1].second,
+              "value.children().size()==3 && "
+              "value.attributes().at(0).name()==xb::qname{\"urn:p\",\"id\"}"},
+             {documents[2].second, "value.a.name().local_name()==\"a\" && "
+                                   "value.b.children().size()==1"}},
+            true) == 0);
+}
+
+TEST_CASE("bindings keep named and anonymous C++ name collisions distinct in "
+          "either order",
+          "[codegen][compile][run][binding]") {
+  const std::string named = R"(<xs:complexType name="fooType"><xs:sequence>
+    <xs:element name="p" type="xs:string"/></xs:sequence></xs:complexType>
+    <xs:element name="bar" type="fooType"/>)";
+  const std::string anonymous =
+      R"(<xs:element name="foo"><xs:complexType><xs:sequence>
+    <xs:element name="q" type="xs:string"/></xs:sequence></xs:complexType></xs:element>)";
+  for (const auto& declarations : {named + anonymous, anonymous + named}) {
+    const auto schema =
+        R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">)" +
+        declarations + "</xs:schema>";
+    const binding_document_list docs = {{"bar", "<bar><p>a</p></bar>"},
+                                        {"foo", "<foo><q>b</q></foo>"}};
+    CHECK(run_binding_round_trip(schema, docs, "generated.hpp", "collision", 2,
+                                 {{docs[0].second, "value.p==\"a\""},
+                                  {docs[1].second, "value.q==\"b\""}}) == 0);
+  }
+}
+
+TEST_CASE("union restrictions test lexical patterns before conversion",
+          "[codegen][compile][run]") {
+  auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r" targetNamespace="urn:r">
+  <xs:simpleType name="U"><xs:union memberTypes="xs:int xs:boolean"/></xs:simpleType>
+  <xs:simpleType name="PU"><xs:restriction base="U"><xs:pattern value="01"/><xs:pattern value="true"/></xs:restriction></xs:simpleType>
+</xs:schema>)");
+  CHECK(compile_and_run(files, R"(
+    if(std::get<0>(r::parse_pu(" 01 "))!=1 || !std::get<1>(r::parse_pu("true"))) return 1;
+    try { (void)r::parse_pu("1"); return 2; } catch(const std::exception&) {}
+    if(r::validate_pu(r::parse_pu("01")) || !r::validate_pu(r::parse_pu("true"))) return 3;
+    return 0;)",
+                        "pattern_union") == 0);
+}
+
+TEST_CASE("split code without a target namespace links a separate consumer",
+          "[codegen][compile][run]") {
+  codegen_options options;
+  options.mode = output_mode::split;
+  const auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="T"><xs:sequence><xs:element name="x" type="xs:string"/></xs:sequence></xs:complexType>
+</xs:schema>)",
+                                        options);
+  CHECK(compile_and_run(files, R"(
+    xb::expat_reader reader("<t><x>abc</x></t>");
+    reader.read();
+    const auto value=read_t(reader);
+    if(value.x!="abc") return 1;
+    std::ostringstream os;
+    xb::ostream_writer writer(os);
+    writer.start_element({"","t"});
+    write_t(value,writer);
+    writer.end_element();
+    return os.str()=="<t><x>abc</x></t>" ? 0 : 2;)",
+                        "split_plain") == 0);
+}
+
+TEST_CASE("anySimpleType retains its lexical text",
+          "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<xs:element name="text" type="xs:anySimpleType"/></xs:schema>)";
+  const std::string document = "<text>  arbitrary 01 </text>";
+  CHECK(run_binding_round_trip(
+            schema, {{"text", document}}, "generated.hpp", "any_simple", 1,
+            {{document, "value == \"  arbitrary 01 \""}}) == 0);
+}
+
+TEST_CASE(
+    "union aliases use the owning namespace and work in either document order",
+    "[codegen][compile][run][binding]") {
+  for (const std::string ns : {"urn:a", "urn:b"}) {
+    const std::string first =
+        R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns="urn:a">
+      <xs:simpleType name="Num"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType>
+      <xs:element name="n" type="Num"/></xs:schema>)";
+    const std::string second =
+        "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' "
+        "targetNamespace='" +
+        ns + "' xmlns='" + ns + "'>" +
+        R"(<xs:simpleType name="Count"><xs:union memberTypes="xs:int xs:string"/></xs:simpleType>
+      <xs:element name="c" type="Count"/></xs:schema>)";
+    for (bool reverse : {false, true}) {
+      schema_set schemas;
+      for (const auto& text :
+           {reverse ? second : first, reverse ? first : second}) {
+        expat_reader reader(text);
+        schemas.add(schema_parser{}.parse(reader));
+      }
+      schemas.resolve();
+      auto types = type_map::defaults();
+      codegen gen(schemas, types);
+      const auto docs =
+          binding_document_list{{"n", "<n xmlns='urn:a'>4</n>"},
+                                {"c", "<c xmlns='" + ns + "'>word</c>"}};
+      CHECK(compile_and_run(
+                gen.generate(),
+                binding_program(
+                    gen.element_bindings("sink"), docs,
+                    {{docs[0].second, "std::get<0>(value)==4"},
+                     {docs[1].second, "std::get<1>(value)==\"word\""}},
+                    true, "sink"),
+                "union_alias") == 0);
+    }
+  }
+}
+
+TEST_CASE(
+    "QName attributes and text round trip with default and shadowed namespaces",
+    "[codegen][compile][run][binding]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:r" targetNamespace="urn:r" elementFormDefault="qualified">
+  <xs:complexType name="T"><xs:sequence><xs:element name="q" type="xs:QName" maxOccurs="unbounded"/></xs:sequence>
+    <xs:attribute name="ref" type="xs:QName"/></xs:complexType>
+  <xs:element name="t" type="T"/>
+  <xs:simpleType name="Key"><xs:restriction base="xs:QName"><xs:maxLength value="1"/></xs:restriction></xs:simpleType>
+  <xs:element name="name" type="Key"/>
+</xs:schema>)";
+  const binding_document_list docs = {
+      {"t", "<t xmlns='urn:r' xmlns:p='urn:a' xmlns:z='urn:a' "
+            "ref='p:k'><q>z:k</q><q xmlns:p='urn:b'>p:k</q><q>k</q></t>"},
+      {"t", "<r:t xmlns:r='urn:r' ref='k'><r:q>k</r:q></r:t>"},
+      {"name", "<r:name xmlns:r='urn:r'>k</r:name>"}};
+  CHECK(
+      run_binding_round_trip(
+          schema, docs, "r.hpp", "qnames", 2,
+          {{docs[0].second,
+            R"(value.ref==xb::qname{"urn:a","k"} && value.q==std::vector<xb::qname>{{"urn:a","k"},{"urn:b","k"},{"urn:r","k"}})"},
+           {docs[1].second,
+            R"(value.ref==xb::qname{"","k"} && value.q.at(0)==*value.ref)"},
+           {docs[2].second, R"(value==xb::qname{"","k"})"}}) == 0);
+}
+
+TEST_CASE("generated validators enforce inherited integer bounds",
+          "[codegen][compile][run][bounds]") {
+  auto files = generate_from_text(
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:sensor" xmlns="urn:sensor">
+<xs:simpleType name="Base"><xs:restriction base="xs:unsignedShort"><xs:minInclusive value="2"/></xs:restriction></xs:simpleType>
+<xs:simpleType name="Range"><xs:restriction base="Base"><xs:maxInclusive value="100"/></xs:restriction></xs:simpleType>
+<xs:complexType name="Reading"><xs:sequence><xs:element name="id" type="xs:unsignedShort"/><xs:element name="qty" type="Range"/></xs:sequence></xs:complexType>
+</xs:schema>
+)");
+  CHECK(compile_and_run(files, R"(
+    return !sensor::validate_range(1) && sensor::validate_range(2) &&
+           sensor::validate_range(100) && !sensor::validate_range(101) ? 0 : 1;
+  )",
+                        "inherited_bounds") == 0);
+}
+
+TEST_CASE("temporal facets use XSD partial ordering",
+          "[codegen][compile][run][temporal]") {
+  auto files = generate_from_text(
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:calendar">
+  <xs:simpleType name="Start"><xs:restriction base="xs:dateTime"><xs:minInclusive value="2023-01-01T00:00:00Z"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Limit"><xs:restriction base="xs:duration"><xs:maxInclusive value="P1M"/></xs:restriction></xs:simpleType>
+</xs:schema>
+)");
+  CHECK(compile_and_run(files, R"(
+    if (!calendar::validate_start(xb::date_time("2022-12-31T19:00:00-05:00"))) return 1;
+    if (calendar::validate_start(xb::date_time("2023-01-01T00:00:00"))) return 2;
+    if (!calendar::validate_start(xb::date_time("2023-01-02T00:00:00"))) return 3;
+    if (calendar::validate_limit(xb::duration("P30D"))) return 4;
+    if (!calendar::validate_limit(xb::duration("P27D"))) return 5;
+    return 0;
+  )",
+                        "temporal_bounds") == 0);
+}
+
+TEST_CASE("XML differences identify the first changed event independently of "
+          "bindings",
+          "[codegen][difference]") {
+  using xml_test::difference;
+  CHECK(difference("<a><b c=''/></a>", "<a><b/></a>") == "/a[1]/b[1]/@c");
+  CHECK(difference("<a/>", "<a c=''/>") == "/a[1]/@c");
+  CHECK(difference("<a><x/><y/></a>", "<a><y/><x/></a>") == "/a[1]/x[1]");
+  const std::string start =
+      "<a xmlns:i='http://www.w3.org/2001/XMLSchema-instance' ";
+  CHECK(difference(start + "i:nil='1'/>", "<a/>") ==
+        "/a[1]/@{http://www.w3.org/2001/XMLSchema-instance}nil");
+  CHECK(difference(start + "xmlns:t='urn:a' i:type='t:x'/>",
+                   start + "xmlns:u='urn:a' i:type='u:x'/>")
+            .empty());
+  CHECK_FALSE(difference(start + "xmlns:t='urn:a' i:type='t:x'/>",
+                         start + "xmlns:t='urn:b' i:type='t:x'/>")
+                  .empty());
+}
+
+TEST_CASE(
+    "global recursive and substitution bindings preserve XML in both modes",
+    "[codegen][binding][recursive]") {
+  auto schemas = parse_text_schema(
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:forest" targetNamespace="urn:forest" elementFormDefault="qualified">
+ <xs:complexType name="Node"><xs:sequence><xs:element name="child" type="Node" minOccurs="0" maxOccurs="unbounded"/></xs:sequence><xs:attribute name="label" type="xs:string"/></xs:complexType>
+ <xs:element name="tree" type="Node"/>
+ <xs:element name="head" type="xs:string"/>
+ <xs:element name="member" type="xs:string" substitutionGroup="head"/>
+ <xs:element name="abstractHead" type="xs:string" abstract="true"/>
+ <xs:element name="concrete" type="xs:string" substitutionGroup="abstractHead"/>
+</xs:schema>
+)");
+  const binding_document_list docs{
+      {"tree", "<tree xmlns='urn:forest' label=''><child><child "
+               "label='deep'/></child></tree>"},
+      {"head", "<head xmlns='urn:forest'>one</head>"},
+      {"member", "<member xmlns='urn:forest'>two</member>"},
+      {"concrete", "<concrete xmlns='urn:forest'>three</concrete>"}};
+  auto types = type_map::defaults();
+  for (auto mode : {output_mode::header_only, output_mode::split}) {
+    codegen_options options;
+    options.mode = mode;
+    codegen gen(schemas, types, options);
+    auto bindings = gen.element_bindings();
+    REQUIRE(bindings.size() == docs.size());
+    for (const auto& binding : bindings)
+      CHECK(binding.name.local_name() != "abstractHead");
+    CHECK(compile_and_run(
+              gen.generate(),
+              binding_program(
+                  bindings, docs,
+                  {{docs[0].second,
+                    "value.child.at(0)->child.at(0)->label==\"deep\""}},
+                  true),
+              "recursive_binding") == 0);
+  }
+}
+
+TEST_CASE(
+    "QName defaults use declaration bindings only on empty non-nil elements",
+    "[codegen][binding][qdefault]") {
+  const std::string schema =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:declaration">
+    <xs:element name="q" type="xs:QName" default="p:key" nillable="true"/>
+  </xs:schema>)";
+  const binding_document_list docs = {
+      {"q", "<q xmlns:p='urn:instance'/>"},
+      {"q", "<q xmlns:p='urn:instance'>p:key</q>"},
+      {"q",
+       "<q xmlns:i='http://www.w3.org/2001/XMLSchema-instance' i:nil='1'/>"}};
+  CHECK(run_binding_round_trip(
+            schema, docs, "generated.hpp", "qdefault", 1,
+            {{docs[0].second,
+              R"(std::get<1>(value)==xb::qname{"urn:declaration","key"})"},
+             {docs[1].second,
+              R"(std::get<1>(value)==xb::qname{"urn:instance","key"})"},
+             {docs[2].second, "value.index()==0"}}) == 0);
+}
+
+namespace {
+  using binding_signature = std::map<qname, std::vector<std::string>>;
+
+  binding_signature
+  signatures(const std::vector<element_binding>& bindings) {
+    binding_signature names;
+    for (const auto& b : bindings)
+      names.emplace(b.name, std::vector<std::string>{b.header, b.cpp_type,
+                                                     b.read_expression,
+                                                     b.write_statements});
+    return names;
+  }
+
+  bool
+  generated_example_passes(const xml_test::example& sample, output_mode mode,
+                           bool compile = true) {
+    auto types = type_map::defaults();
+    codegen_options opts;
+    opts.mode = mode;
+    const auto single = parse_text_schema(sample.schema());
+    const auto expected =
+        signatures(codegen(single, types, opts).element_bindings());
+    if (expected.size() != 2 || !expected.contains({"urn:records", "record"}) ||
+        !expected.contains({"urn:records", "copy"}))
+      return false;
+    for (bool reverse : {false, true}) {
+      schema_set schemas;
+      for (const auto& document : sample.parts(reverse)) {
+        expat_reader reader(document);
+        schemas.add(schema_parser().parse(reader));
+      }
+      schemas.resolve();
+      codegen gen(schemas, types, opts);
+      const auto files = gen.generate();
+      const auto bindings = gen.element_bindings();
+      if (bindings.size() != expected.size() ||
+          signatures(bindings) != expected || files != gen.generate())
+        return false;
+      if (compile &&
+          compile_and_run(
+              files, binding_program(bindings, sample.documents(), {}, true),
+              "schema_examples") != 0)
+        return false;
+    }
+    return true;
+  }
+} // namespace
+
+TEST_CASE("generated schemas and matching documents retain values and XML",
+          "[codegen][compile][examples]") {
+  const auto* replay = std::getenv("XB_PROPERTY_SEED");
+  const unsigned seed = replay ? std::stoul(replay) : 20260101u;
+  CAPTURE(seed);
+  random_engine engine(seed);
+  for (unsigned trial = 0; trial < 24; ++trial) {
+    const unsigned width = 2 + 2 * (trial % 3);
+    const auto original = xml_test::generate_example(engine, width);
+    for (auto mode : {output_mode::header_only, output_mode::split}) {
+      CAPTURE(mode, width, trial);
+      const auto fails = [&](const auto& sample) {
+        return !generated_example_passes(sample, mode, trial < 3);
+      };
+      if (fails(original)) {
+        auto sample = original;
+        for (std::size_t i = 0; i < original.attributes.size(); ++i) {
+          auto reduced = original.only_row(i);
+          if (fails(reduced)) {
+            sample = std::move(reduced);
+            break;
+          }
+        }
+        for (auto i = sample.columns.size(); i > 0; --i) {
+          auto reduced = sample.without_column(i - 1);
+          if (fails(reduced)) sample = std::move(reduced);
+        }
+        std::string examples;
+        for (const auto& doc : sample.documents())
+          examples += doc.second + "\n";
+        FAIL("XB_PROPERTY_SEED=" << seed << "\n"
+                                 << sample.schema() << "\n"
+                                 << examples);
+      }
+      SUCCEED();
+    }
+  }
+}
+
+TEST_CASE(
+    "mixed content keeps text distinct from string children and wildcards",
+    "[codegen][compile][mixed_slots]") {
+  const auto schema = repeat_schema_head + R"(
+    <xs:complexType name="T" mixed="true"><xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="a" type="xs:string"/><xs:element name="b" type="xs:string"/>
+      <xs:any namespace="##other" processContents="skip"/>
+    </xs:choice></xs:complexType>
+    <xs:element name="t" type="T"/></xs:schema>)";
+  const binding_document_list docs = {
+      {"t", "<t xmlns='urn:r'>a&amp;b<a>x</a><b>y</b><z "
+            "xmlns='urn:z'>w</z>tail</t>"}};
+  CHECK(run_binding_round_trip(
+            schema, docs, "r.hpp", "mixed_slots", 1,
+            {{docs[0].second,
+              "value.content.size()==5 && value.content[1].index()==1 && "
+              "value.content[2].index()==2 && value.content[3].index()==3"}},
+            true) == 0);
+}
+
+TEST_CASE("one namespace allocates collision-free names across documents",
+          "[codegen][compile][binding][documents]") {
+  const std::string named =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:m" xmlns="urn:m"><xs:complexType name="fooType"><xs:attribute name="id" type="xs:string"/></xs:complexType><xs:element name="named" type="fooType"/></xs:schema>
+)";
+  const std::string anonymous =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:m" xmlns="urn:m"><xs:element name="foo"><xs:complexType><xs:attribute name="code" type="xs:int"/></xs:complexType></xs:element></xs:schema>
+)";
+  const binding_document_list docs = {
+      {"named", "<named xmlns='urn:m' id='x'/>"},
+      {"foo", "<foo xmlns='urn:m' code='7'/>"}};
+  for (bool reverse : {false, true}) {
+    const std::vector<std::string> input = {reverse ? anonymous : named,
+                                            reverse ? named : anonymous};
+    CHECK(run_binding_round_trip(input, docs, "m.hpp", "multi_collision", 2,
+                                 {{docs[0].second, "value.id==\"x\""},
+                                  {docs[1].second, "value.code==7"}},
+                                 true) == 0);
+  }
+}
+
+TEST_CASE("repeated refs with the same local name retain namespace identity",
+          "[codegen][compile][binding][documents]") {
+  const std::string root =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a" xmlns:b="urn:b">
+    <xs:element name="root"><xs:complexType><xs:sequence>
+      <xs:element ref="a:item" maxOccurs="unbounded"/>
+      <xs:element ref="b:item" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType></xs:element></xs:schema>)";
+  const auto item = [](std::string ns) {
+    return "<xs:schema xmlns:xs='http://www.w3.org/2001/XMLSchema' "
+           "targetNamespace='" +
+           ns +
+           "'>"
+           "<xs:element name='item'><xs:complexType><xs:attribute name='id' "
+           "type='xs:string'/></xs:complexType></xs:element></xs:schema>";
+  };
+  schema_set schemas;
+  for (const auto& text : {root, item("urn:a"), item("urn:b")}) {
+    expat_reader reader(text);
+    schemas.add(schema_parser{}.parse(reader));
+  }
+  schemas.resolve();
+  auto types = type_map::defaults();
+  codegen gen(schemas, types);
+  const binding_document_list docs = {
+      {"root", "<root xmlns:a='urn:a' xmlns:b='urn:b'><a:item "
+               "id='one'/><b:item id='two'/></root>"}};
+  CHECK(
+      compile_and_run(
+          gen.generate(),
+          binding_program(
+              gen.element_bindings(), docs,
+              {{docs.front().second,
+                R"(value.item.at(0).id=="one" && value.item_.at(0).id=="two")"}},
+              true),
+          "same_local_name") == 0);
+}
+
+TEST_CASE("mutually recursive mixed content stores recursive alternatives by "
+          "value through pointers",
+          "[codegen][compile][mixed_slots]") {
+  const auto schema = repeat_schema_head + R"(
+    <xs:complexType name="A" mixed="true"><xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="b" type="B"/>
+    </xs:choice></xs:complexType>
+    <xs:complexType name="B" mixed="true"><xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="a" type="A"/>
+    </xs:choice></xs:complexType>
+    <xs:element name="t" type="A"/></xs:schema>)";
+  const binding_document_list docs = {
+      {"t", "<t xmlns='urn:r'>before<b><a>inner</a></b>after</t>"}};
+  CHECK(
+      run_binding_round_trip(
+          schema, docs, "r.hpp", "recursive_mixed", 1,
+          {{docs[0].second,
+            R"(std::get<0>(std::get<1>(std::get<1>(value.content.at(1))->content.at(0))->content.at(0))=="inner")"}},
+          true) == 0);
+}
+
+TEST_CASE("an inline declaration never hides a later named type",
+          "[codegen][compile][inline]") {
+  const std::string named =
+      R"(<xs:complexType name="a_type"><xs:attribute name="id" type="xs:string" use="required"/></xs:complexType><xs:element name="b" type="a_type"/>)";
+  const std::string local =
+      R"(<xs:element name="a"><xs:complexType><xs:attribute name="n" type="xs:int" use="required"/></xs:complexType></xs:element>)";
+  const binding_document_list docs = {{"a", "<a n='4'/>"},
+                                      {"b", "<b id='x'/>"}};
+  for (bool reverse : {false, true}) {
+    const auto schema =
+        R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">)" +
+        (reverse ? named + local : local + named) + "</xs:schema>";
+    CHECK(run_binding_round_trip(schema, docs, "generated.hpp", "inline_order",
+                                 2,
+                                 {{docs[0].second, "value.n==4"},
+                                  {docs[1].second, "value.id==\"x\""}},
+                                 true) == 0);
+  }
+}
+
+TEST_CASE("union members with the same storage honor distinct restrictions",
+          "[codegen][compile][member_bounds]") {
+  const std::string schema =
+      R"x(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:a" xmlns="urn:a">
+  <xs:simpleType name="Small"><xs:restriction base="xs:int"><xs:totalDigits value="2"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Big"><xs:restriction base="xs:int"><xs:minInclusive value="100"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Left"><xs:union memberTypes="Small xs:string"/></xs:simpleType>
+  <xs:simpleType name="Right"><xs:union memberTypes="Big xs:string"/></xs:simpleType>
+  <xs:element name="l" type="Left"/><xs:element name="r" type="Right"/>
+</xs:schema>
+)x";
+  const binding_document_list docs = {{"l", "<l xmlns='urn:a'>99</l>"},
+                                      {"l", "<l xmlns='urn:a'>100</l>"},
+                                      {"r", "<r xmlns='urn:a'>99</r>"},
+                                      {"r", "<r xmlns='urn:a'>100</r>"}};
+  CHECK(run_binding_round_trip(
+            schema, docs, "a.hpp", "member_bounds", 2,
+            {{docs[0].second, "value.index()==0 && a::validate_small(-99) && "
+                              "!a::validate_small(-100)"},
+             {docs[1].second, "value.index()==1"},
+             {docs[2].second, "value.index()==1"},
+             {docs[3].second, "value.index()==0"}},
+            true) == 0);
+}
+
+TEST_CASE("an inherited child does not consume following siblings",
+          "[codegen][compile][extension_siblings]") {
+  const std::string schema =
+      R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:complexType name="Base"><xs:sequence><xs:element name="note" type="xs:string"/></xs:sequence></xs:complexType>
+    <xs:complexType name="Extended"><xs:complexContent><xs:extension base="Base"><xs:sequence>
+      <xs:element name="amount" type="xs:int" minOccurs="0"/>
+    </xs:sequence></xs:extension></xs:complexContent></xs:complexType>
+    <xs:element name="root"><xs:complexType><xs:sequence>
+      <xs:element name="item" type="Extended" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType></xs:element></xs:schema>)";
+  const binding_document_list docs = {
+      {"root", "<root><item><note>x</note></item><item><note>y</"
+               "note><amount>4</amount></item></root>"}};
+  CHECK(run_binding_round_trip(
+            schema, docs, "generated.hpp", "extension_siblings", 1,
+            {{docs.front().second,
+              "value.item.size()==2 && value.item[0].note==\"x\" && "
+              "value.item[1].amount==4"}},
+            true) == 0);
+}
+
+TEST_CASE("generated XML validation combines inherited bounds and enumeration",
+          "[codegen][compile][member_bounds]") {
+  const auto files = generate_from_text(
+      R"xml(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:sensor" xmlns="urn:sensor">
+<xs:simpleType name="Code"><xs:restriction base="xs:string"><xs:minLength value="2"/><xs:maxLength value="3"/></xs:restriction></xs:simpleType>
+<xs:simpleType name="Side"><xs:restriction base="Code"><xs:enumeration value="AB"/><xs:enumeration value="XYZ"/></xs:restriction></xs:simpleType>
+<xs:simpleType name="Small"><xs:restriction base="xs:short"><xs:totalDigits value="2"/></xs:restriction></xs:simpleType>
+<xs:simpleType name="Count"><xs:restriction base="Small"><xs:enumeration value="-2"/><xs:enumeration value="90"/></xs:restriction></xs:simpleType>
+<xs:complexType name="Sample"><xs:sequence><xs:element name="code" type="Code"/><xs:element name="side" type="Side"/><xs:element name="count" type="Count"/><xs:element name="small" type="Small"/></xs:sequence></xs:complexType>
+</xs:schema>
+)xml");
+  REQUIRE(compile_and_run(files, R"cpp(
+    if (!sensor::validate_side("XYZ") || sensor::validate_side("XY")) return 1;
+    if (!sensor::validate_count(-2) || sensor::validate_count(-3)) return 2;
+    return 0;
+  )cpp",
+                          "inherited_enum") == 0);
+}
+
+TEST_CASE("QName lists and unions resolve value constraints in the declaration",
+          "[codegen][binding][qdefault]") {
+  const std::string schema = R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:schema">
+  <xs:simpleType name="Names"><xs:list itemType="xs:QName"/></xs:simpleType>
+  <xs:simpleType name="Key"><xs:union memberTypes="xs:int xs:QName"/></xs:simpleType>
+  <xs:element name="names" type="Names" default="p:first second"/>
+  <xs:element name="key" type="Key" fixed="p:third"/>
+</xs:schema>)";
+  const binding_document_list docs{
+      {"names", "<names xmlns:p='urn:instance'/>"},
+      {"names", "<names xmlns:p='urn:instance'>p:first second</names>"},
+      {"key", "<key xmlns:p='urn:instance'/>"},
+      {"key", "<key xmlns:q='urn:schema'>q:third</key>"}};
+  CHECK(
+      run_binding_round_trip(
+          schema, docs, "generated.hpp", "composite_qdefault", 2,
+          {{docs[0].second,
+            R"(value.at(0)==xb::qname{"urn:schema","first"} && value.at(1)==xb::qname{"","second"})"},
+           {docs[1].second,
+            R"(value.at(0)==xb::qname{"urn:instance","first"})"},
+           {docs[2].second,
+            R"(std::get<1>(value)==xb::qname{"urn:schema","third"})"},
+           {docs[3].second,
+            R"(std::get<1>(value)==xb::qname{"urn:schema","third"})"}}) == 0);
+}
+
+TEST_CASE("QName length has no value-space effect and list patterns use item "
+          "formatters",
+          "[codegen][compile][facet_format]") {
+  const auto files = generate_from_text(R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Key"><xs:restriction base="xs:QName">
+    <xs:maxLength value="1"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Numbers"><xs:list itemType="xs:int"/></xs:simpleType>
+  <xs:simpleType name="Pair"><xs:restriction base="Numbers">
+    <xs:pattern value="[0-9]+ [0-9]+"/>
+  </xs:restriction></xs:simpleType>
+</xs:schema>)");
+  CHECK(compile_and_run(files, R"(
+    return validate_key(xb::qname{"urn:prefix","long"}) &&
+           validate_pair({1, 2}) && !validate_pair({3}) ? 0 : 1;
+  )",
+                        "facet_format") == 0);
+}

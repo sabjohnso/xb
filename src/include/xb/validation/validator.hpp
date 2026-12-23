@@ -71,6 +71,7 @@
 #include <xb/validation/validation_error.hpp>
 #include <xb/xml_reader.hpp>
 
+#include <functional>
 #include <memory>
 
 namespace xb::validation {
@@ -79,6 +80,18 @@ namespace xb::validation {
   public:
     /// `errors` must live longer than the validator.
     validator(const grammar& g, error_sink& errors);
+    /// Called synchronously for each valid attribute or simple element
+    /// value, including supplied element defaults. A null name denotes
+    /// element content. The arguments are borrowed for the call only.
+    using value_observer =
+        std::function<void(const simple_type_checker&, const qname*,
+                           std::string_view, const namespace_resolver&)>;
+    validator(const grammar& g, error_sink& errors, value_observer observe);
+
+    /// Whether whitespace in the current element is structural.
+    bool
+    element_only() const;
+
     ~validator() override;
 
     validator(const validator&) = delete;

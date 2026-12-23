@@ -3,6 +3,7 @@
 #include <xb/qname.hpp>
 
 #include <cstddef>
+#include <optional>
 #include <string_view>
 
 namespace xb {
@@ -55,5 +56,14 @@ namespace xb {
     virtual std::size_t
     column() const = 0;
   };
+
+  /// An empty attribute has a value. Only an absent attribute yields nullopt.
+  inline std::optional<std::string_view>
+  find_attribute(const xml_reader& event, const qname& name) {
+    for (std::size_t i = 0; i < event.attribute_count(); ++i) {
+      if (event.attribute_name(i) == name) return event.attribute_value(i);
+    }
+    return std::nullopt;
+  }
 
 } // namespace xb

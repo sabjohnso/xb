@@ -1,5 +1,6 @@
 #include <xb/cpp_writer.hpp>
 
+#include <algorithm>
 #include <set>
 #include <sstream>
 #include <string>
@@ -235,8 +236,19 @@ namespace xb {
         if (!s.fields.empty()) os << '\n';
         // Use elaborated type specifier (const struct X&) to prevent
         // shadowing when a field name matches the struct name.
-        os << "  bool operator==(const struct " << s.name
-           << "&) const = default;\n";
+        os << "  bool operator==(const struct " << s.name;
+        if (std::ranges::any_of(s.fields, [](const auto& f) {
+              return f.type.find("std::unique_ptr<") != std::string::npos;
+            })) {
+          os << "& other) const {\n    return ";
+          for (const auto& field : s.fields) {
+            if (&field != &s.fields.front()) os << " && ";
+            os << "xb::recursive_equal{}(this->" << field.name << ", other."
+               << field.name << ")";
+          }
+          os << ";\n  }\n";
+        } else
+          os << "&) const = default;\n";
       }
 
       os << "};\n";
@@ -315,14 +327,17 @@ namespace xb {
       member_doc(os, docs, "Access " + n + " element at index.");
       def("const " + etype + "& " + n + "(std::size_t i) const",
           "return " + d + "[i];");
-      member_doc(os, docs, "Access " + n + " element at index.");
-      def(etype + "& " + n + "(std::size_t i)", "return " + d + "[i];");
+      if (!cls.read_only) {
+        member_doc(os, docs, "Access " + n + " element at index.");
+        def(etype + "& " + n + "(std::size_t i)", "return " + d + "[i];");
 
-      // Iterators (prefixed)
-      member_doc(os, docs, "Return iterator to the beginning of " + n + ".");
-      def(ftype + "::iterator " + n + "_begin()", "return " + d + ".begin();");
-      member_doc(os, docs, "Return iterator past the end of " + n + ".");
-      def(ftype + "::iterator " + n + "_end()", "return " + d + ".end();");
+        // Iterators (prefixed)
+        member_doc(os, docs, "Return iterator to the beginning of " + n + ".");
+        def(ftype + "::iterator " + n + "_begin()",
+            "return " + d + ".begin();");
+        member_doc(os, docs, "Return iterator past the end of " + n + ".");
+        def(ftype + "::iterator " + n + "_end()", "return " + d + ".end();");
+      }
       member_doc(os, docs, "Return iterator to the beginning of " + n + ".");
       def(ftype + "::const_iterator " + n + "_begin() const",
           "return " + d + ".begin();");
@@ -339,81 +354,85 @@ namespace xb {
       // Size and clear
       member_doc(os, docs, "Return the number of " + n + " elements.");
       def("std::size_t " + n + "_size() const", "return " + d + ".size();");
-      member_doc(os, docs, "Remove all " + n + " elements.");
-      def("void clear_" + n + "()", d + ".clear();");
+      if (!cls.read_only) {
+        member_doc(os, docs, "Remove all " + n + " elements.");
+        def("void clear_" + n + "()", d + ".clear();");
 
-      // Mutators
-      member_doc(os, docs, "Insert an element into " + n + ".");
-      def(ftype + "::iterator " + n + "_insert(" + ftype +
-              "::const_iterator pos, " + etype + " value)",
-          "return " + d + ".insert(pos, std::move(value));");
-      member_doc(os, docs, "Erase an element from " + n + ".");
-      def(ftype + "::iterator " + n + "_erase(" + ftype +
-              "::const_iterator pos)",
-          "return " + d + ".erase(pos);");
-      member_doc(os, docs, "Append an element to " + n + ".");
-      def("void " + n + "_push_back(" + etype + " value)",
-          d + ".push_back(std::move(value));");
-      member_doc(os, docs, "Remove the last " + n + " element.");
-      def("void " + n + "_pop_back()", d + ".pop_back();");
+        // Mutators
+        member_doc(os, docs, "Insert an element into " + n + ".");
+        def(ftype + "::iterator " + n + "_insert(" + ftype +
+                "::const_iterator pos, " + etype + " value)",
+            "return " + d + ".insert(pos, std::move(value));");
+        member_doc(os, docs, "Erase an element from " + n + ".");
+        def(ftype + "::iterator " + n + "_erase(" + ftype +
+                "::const_iterator pos)",
+            "return " + d + ".erase(pos);");
+        member_doc(os, docs, "Append an element to " + n + ".");
+        def("void " + n + "_push_back(" + etype + " value)",
+            d + ".push_back(std::move(value));");
+        member_doc(os, docs, "Remove the last " + n + " element.");
+        def("void " + n + "_pop_back()", d + ".pop_back();");
 
-      // emplace with forwarding
-      member_doc(os, docs, "Emplace an element into " + n + ".");
-      if (emit_body) {
-        os << "\n  template <typename... Args>\n";
-        os << "  " << ftype << "::iterator " << n << "_emplace(" << ftype
-           << "::const_iterator pos, Args&&... args) { return " << d
-           << ".emplace(pos, std::forward<Args>(args)...); }\n";
-      } else {
-        os << "\n  template <typename... Args>\n";
-        os << "  " << ftype << "::iterator " << n << "_emplace(" << ftype
-           << "::const_iterator pos, Args&&... args);\n";
+        // emplace with forwarding
+        member_doc(os, docs, "Emplace an element into " + n + ".");
+        if (emit_body) {
+          os << "\n  template <typename... Args>\n";
+          os << "  " << ftype << "::iterator " << n << "_emplace(" << ftype
+             << "::const_iterator pos, Args&&... args) { return " << d
+             << ".emplace(pos, std::forward<Args>(args)...); }\n";
+        } else {
+          os << "\n  template <typename... Args>\n";
+          os << "  " << ftype << "::iterator " << n << "_emplace(" << ftype
+             << "::const_iterator pos, Args&&... args);\n";
+        }
+
+        // insert_range
+        member_doc(os, docs, "Insert a range of elements into " + n + ".");
+        if (emit_body) {
+          os << "\n  template <typename Range>\n";
+          os << "  void " << n << "_insert_range(" << ftype
+             << "::const_iterator pos, Range&& range)"
+             << " { " << d
+             << ".insert(pos, std::begin(range), std::end(range)); }\n";
+        } else {
+          os << "\n  template <typename Range>\n";
+          os << "  void " << n << "_insert_range(" << ftype
+             << "::const_iterator pos, Range&& range);\n";
+        }
+
+        // append_range
+        member_doc(os, docs, "Append a range of elements to " + n + ".");
+        if (emit_body) {
+          os << "\n  template <typename Range>\n";
+          os << "  void " << n << "_append_range(Range&& range)"
+             << " { " << d << ".insert(" << d
+             << ".end(), std::begin(range), std::end(range)); }\n";
+        } else {
+          os << "\n  template <typename Range>\n";
+          os << "  void " << n << "_append_range(Range&& range);\n";
+        }
+
+        // emplace_back with forwarding
+        member_doc(os, docs, "Emplace an element at the end of " + n + ".");
+        if (emit_body) {
+          os << "\n  template <typename... Args>\n";
+          os << "  " << etype << "& " << n
+             << "_emplace_back(Args&&... args) { return " << d
+             << ".emplace_back(std::forward<Args>(args)...); }\n";
+        } else {
+          os << "\n  template <typename... Args>\n";
+          os << "  " << etype << "& " << n
+             << "_emplace_back(Args&&... args);\n";
+        }
       }
-
-      // insert_range
-      member_doc(os, docs, "Insert a range of elements into " + n + ".");
-      if (emit_body) {
-        os << "\n  template <typename Range>\n";
-        os << "  void " << n << "_insert_range(" << ftype
-           << "::const_iterator pos, Range&& range)"
-           << " { " << d
-           << ".insert(pos, std::begin(range), std::end(range)); }\n";
-      } else {
-        os << "\n  template <typename Range>\n";
-        os << "  void " << n << "_insert_range(" << ftype
-           << "::const_iterator pos, Range&& range);\n";
-      }
-
-      // append_range
-      member_doc(os, docs, "Append a range of elements to " + n + ".");
-      if (emit_body) {
-        os << "\n  template <typename Range>\n";
-        os << "  void " << n << "_append_range(Range&& range)"
-           << " { " << d << ".insert(" << d
-           << ".end(), std::begin(range), std::end(range)); }\n";
-      } else {
-        os << "\n  template <typename Range>\n";
-        os << "  void " << n << "_append_range(Range&& range);\n";
-      }
-
-      // emplace_back with forwarding
-      member_doc(os, docs, "Emplace an element at the end of " + n + ".");
-      if (emit_body) {
-        os << "\n  template <typename... Args>\n";
-        os << "  " << etype << "& " << n
-           << "_emplace_back(Args&&... args) { return " << d
-           << ".emplace_back(std::forward<Args>(args)...); }\n";
-      } else {
-        os << "\n  template <typename... Args>\n";
-        os << "  " << etype << "& " << n << "_emplace_back(Args&&... args);\n";
-      }
-
       // Unprefixed aliases for sole sequence
       if (sole_sequence) {
-        member_doc(os, docs, "Alias for " + n + "_begin.");
-        def(ftype + "::iterator begin()", "return " + d + ".begin();");
-        member_doc(os, docs, "Alias for " + n + "_end.");
-        def(ftype + "::iterator end()", "return " + d + ".end();");
+        if (!cls.read_only) {
+          member_doc(os, docs, "Alias for " + n + "_begin.");
+          def(ftype + "::iterator begin()", "return " + d + ".begin();");
+          member_doc(os, docs, "Alias for " + n + "_end.");
+          def(ftype + "::iterator end()", "return " + d + ".end();");
+        }
         member_doc(os, docs, "Alias for " + n + "_begin.");
         def(ftype + "::const_iterator begin() const",
             "return " + d + ".begin();");
@@ -448,11 +467,13 @@ namespace xb {
       // Indexed access
       def("const " + etype + "&", n + "(std::size_t i) const",
           "return " + d + "[i];");
-      def(etype + "&", n + "(std::size_t i)", "return " + d + "[i];");
+      if (!cls.read_only) {
+        def(etype + "&", n + "(std::size_t i)", "return " + d + "[i];");
 
-      // Iterators
-      def(ftype + "::iterator", n + "_begin()", "return " + d + ".begin();");
-      def(ftype + "::iterator", n + "_end()", "return " + d + ".end();");
+        // Iterators
+        def(ftype + "::iterator", n + "_begin()", "return " + d + ".begin();");
+        def(ftype + "::iterator", n + "_end()", "return " + d + ".end();");
+      }
       def(ftype + "::const_iterator", n + "_begin() const",
           "return " + d + ".begin();");
       def(ftype + "::const_iterator", n + "_end() const",
@@ -464,22 +485,27 @@ namespace xb {
 
       // Size and clear
       def("std::size_t", n + "_size() const", "return " + d + ".size();");
-      def("void", "clear_" + n + "()", d + ".clear();");
+      if (!cls.read_only) {
+        def("void", "clear_" + n + "()", d + ".clear();");
 
-      // Mutators
-      def(ftype + "::iterator",
-          n + "_insert(" + ftype + "::const_iterator pos, " + etype + " value)",
-          "return " + d + ".insert(pos, std::move(value));");
-      def(ftype + "::iterator", n + "_erase(" + ftype + "::const_iterator pos)",
-          "return " + d + ".erase(pos);");
-      def("void", n + "_push_back(" + etype + " value)",
-          d + ".push_back(std::move(value));");
-      def("void", n + "_pop_back()", d + ".pop_back();");
-
+        // Mutators
+        def(ftype + "::iterator",
+            n + "_insert(" + ftype + "::const_iterator pos, " + etype +
+                " value)",
+            "return " + d + ".insert(pos, std::move(value));");
+        def(ftype + "::iterator",
+            n + "_erase(" + ftype + "::const_iterator pos)",
+            "return " + d + ".erase(pos);");
+        def("void", n + "_push_back(" + etype + " value)",
+            d + ".push_back(std::move(value));");
+        def("void", n + "_pop_back()", d + ".pop_back();");
+      }
       // Unprefixed aliases for sole sequence
       if (sole_sequence) {
-        def(ftype + "::iterator", "begin()", "return " + d + ".begin();");
-        def(ftype + "::iterator", "end()", "return " + d + ".end();");
+        if (!cls.read_only) {
+          def(ftype + "::iterator", "begin()", "return " + d + ".begin();");
+          def(ftype + "::iterator", "end()", "return " + d + ".end();");
+        }
         def(ftype + "::const_iterator", "begin() const",
             "return " + d + ".begin();");
         def(ftype + "::const_iterator", "end() const",
@@ -504,6 +530,7 @@ namespace xb {
         if ((inner = extract_inner(f.type, "std::optional")) != "") {
           member_doc(os, docs, "Get the " + f.name + " value.");
           os << "\n  const " << ftype << "& " << f.name << "() const;\n";
+          if (cls.read_only) continue;
           member_doc(os, docs, "Set the " + f.name + " value.");
           os << "\n  void set_" << f.name << "(" << inner << " value);\n";
           member_doc(os, docs, "Clear the " + f.name + " value.");
@@ -513,6 +540,7 @@ namespace xb {
         } else {
           member_doc(os, docs, "Get the " + f.name + " value.");
           os << "\n  const " << ftype << "& " << f.name << "() const;\n";
+          if (cls.read_only) continue;
           member_doc(os, docs, "Set the " + f.name + " value.");
           os << "\n  void set_" << f.name << "(" << ftype << " value);\n";
         }
@@ -532,6 +560,7 @@ namespace xb {
           member_doc(os, docs, "Get the " + f.name + " value.");
           os << "\n  const " << ftype << "& " << f.name
              << "() const { return data_." << f.name << "; }\n";
+          if (cls.read_only) continue;
           member_doc(os, docs, "Set the " + f.name + " value.");
           os << "\n  void set_" << f.name << "(" << inner << " value) { data_."
              << f.name << " = std::move(value); }\n";
@@ -544,6 +573,7 @@ namespace xb {
           member_doc(os, docs, "Get the " + f.name + " value.");
           os << "\n  const " << ftype << "& " << f.name
              << "() const { return data_." << f.name << "; }\n";
+          if (cls.read_only) continue;
           member_doc(os, docs, "Set the " + f.name + " value.");
           os << "\n  void set_" << f.name << "(" << ftype << " value) { data_."
              << f.name << " = std::move(value); }\n";
@@ -598,6 +628,7 @@ namespace xb {
         if ((inner = extract_inner(f.type, "std::optional")) != "") {
           os << "const " << ftype << "& " << c << "::" << f.name
              << "() const { return data_." << f.name << "; }\n\n";
+          if (cls.read_only) continue;
           os << "void " << c << "::set_" << f.name << "(" << inner
              << " value) { data_." << f.name << " = std::move(value); }\n\n";
           os << "void " << c << "::clear_" << f.name << "() { data_." << f.name
@@ -607,6 +638,7 @@ namespace xb {
         } else {
           os << "const " << ftype << "& " << c << "::" << f.name
              << "() const { return data_." << f.name << "; }\n\n";
+          if (cls.read_only) continue;
           os << "void " << c << "::set_" << f.name << "(" << ftype
              << " value) { data_." << f.name << " = std::move(value); }\n\n";
         }
@@ -740,14 +772,15 @@ namespace xb {
 
     void
     write_namespace(std::ostream& os, const cpp_namespace& ns, file_kind kind) {
-      os << "\nnamespace " << ns.name << " {\n";
+      // A schema without a namespace must have external linkage in split mode.
+      if (!ns.name.empty()) os << "\nnamespace " << ns.name << " {\n";
       for (const auto& decl : ns.declarations) {
         if (has_visible_decl(decl, kind)) {
           os << '\n';
           write_decl(os, decl, kind);
         }
       }
-      os << "\n} // namespace " << ns.name << '\n';
+      if (!ns.name.empty()) os << "\n} // namespace " << ns.name << '\n';
     }
 
   } // namespace

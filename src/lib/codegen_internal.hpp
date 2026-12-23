@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xsd_builtin_names.hpp"
 #include <xb/cpp_code.hpp>
 #include <xb/namespace_uri.hpp>
 #include <xb/naming.hpp>
@@ -9,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -35,6 +37,7 @@ namespace xb {
     bool is_abstract = false;
     // For abstract elements expanded into substitution group members:
     std::vector<choice_alternative> sub_members;
+    occurrence occurs = {};
   };
 
   struct field_plan_entry;
@@ -83,6 +86,9 @@ namespace xb {
     // For the field of a repeated sequence or all group: a vector of one
     // struct per repetition.
     std::optional<repetition_plan> repetition;
+    // A local XML name alone cannot identify a field (XSTS idI002).
+    const particle* particle_source = nullptr;
+    std::size_t field_index = 0;
   };
 
   using field_plan = std::vector<field_plan_entry>;
@@ -93,11 +99,11 @@ namespace xb {
     const codegen_options& options;
     const std::string& current_ns;
     std::set<std::string>& referenced_namespaces;
-    const std::map<std::string, std::string>* union_variant_map = nullptr;
+    const std::map<qname, qname>* union_owners = nullptr;
     const std::set<qname>* cycle_types = nullptr;
     const std::set<std::string>* all_namespaces = nullptr;
     const std::set<std::string>* schema_type_names = nullptr;
-    const std::map<std::string, std::string>* type_rename_map = nullptr;
+    const std::map<qname, std::string>* type_rename_map = nullptr;
 
     // The same resolver with other options.  The caller keeps `other`
     // alive.  This is the only place that lists all the members, so a new
@@ -109,11 +115,20 @@ namespace xb {
               other,
               current_ns,
               referenced_namespaces,
-              union_variant_map,
+              union_owners,
               cycle_types,
               all_namespaces,
               schema_type_names,
               type_rename_map};
+    }
+
+    qname
+    union_owner(const qname& name) const {
+      if (union_owners) {
+        auto it = union_owners->find(name);
+        if (it != union_owners->end()) return it->second;
+      }
+      return name;
     }
 
     bool
@@ -123,12 +138,16 @@ namespace xb {
 
     std::string
     type_name(const std::string& xml_local_name) const {
-      // Check if this type was renamed to avoid C++ name collisions
+      return type_name(qname{current_ns, xml_local_name});
+    }
+
+    std::string
+    type_name(const qname& name) const {
       if (type_rename_map) {
-        auto it = type_rename_map->find(xml_local_name);
+        auto it = type_rename_map->find(name);
         if (it != type_rename_map->end()) return it->second;
       }
-      return apply_naming(xml_local_name, naming_category::type_,
+      return apply_naming(name.local_name(), naming_category::type_,
                           options.naming);
     }
 
@@ -151,7 +170,7 @@ namespace xb {
 
     bool
     is_wrapped() const {
-      return options.encapsulation == encapsulation_mode::wrapped;
+      return options.encapsulation != encapsulation_mode::raw_struct;
     }
 
     // Build a field access expression: "value.field" for raw structs,
@@ -191,7 +210,7 @@ namespace xb {
 
     std::string
     qualify_fn(const std::string& prefix, const qname& qn) const {
-      std::string fn = prefix + type_name(qn.local_name());
+      std::string fn = prefix + type_name(qn);
       return qualify_call(fn, qn);
     }
 
@@ -209,17 +228,45 @@ namespace xb {
     }
 
     std::string
-    resolve(const qname& type_name) const {
+    component_name(const qname& component) const {
+      if (component.local_name().starts_with('#')) {
+        if (const auto* st = schemas.find_simple_type(component))
+          return st->declaration_hint();
+        if (const auto* ct = schemas.find_complex_type(component))
+          return ct->declaration_hint();
+      }
+      return component.local_name();
+    }
+
+    void
+    require_mapping(const qname& type, const qname& component) const {
+      // XSD 1.1 Part 2, 3.3.19 requires a declared notation and an
+      // enumeration. A custom storage type alone cannot establish these.
+      if (type == qname{namespace_uri::xsd, "NOTATION"})
+        throw std::invalid_argument(
+            "Unsupported xs:NOTATION conversion in schema component '" +
+            component_name(component) + "'");
+      if (type.namespace_uri() == namespace_uri::xsd &&
+          detail::is_builtin_simple_type_name(type.local_name()) &&
+          !types.contains(type.local_name()))
+        throw std::invalid_argument(
+            "no C++ conversion for xs:" + type.local_name() +
+            " in schema component '" + component_name(component) + "'");
+    }
+
+    std::string
+    resolve(const qname& type_name, bool expand_aliases = false) const {
       if (type_name.namespace_uri().empty() && type_name.local_name().empty())
         return "std::string";
 
       if (type_name.namespace_uri() == namespace_uri::xsd) {
         if (auto* mapping = types.find(type_name.local_name()))
           return mapping->cpp_type;
+        if (type_name.local_name() == "anyType") return "xb::any_element";
       }
 
       if (auto* st = schemas.find_simple_type(type_name)) {
-        if (!type_name.namespace_uri().empty() &&
+        if (!expand_aliases && !type_name.namespace_uri().empty() &&
             type_name.namespace_uri() != current_ns)
           return qualify(type_name);
 
@@ -227,20 +274,21 @@ namespace xb {
 
         if (st->variety() == simple_type_variety::list &&
             st->item_type_name().has_value())
-          return "std::vector<" + resolve(st->item_type_name().value()) + ">";
+          return "std::vector<" +
+                 resolve(st->item_type_name().value(), expand_aliases) + ">";
 
         if (st->variety() == simple_type_variety::union_type) {
           std::string result = "std::variant<";
           bool first = true;
           for (const auto& member : st->member_type_names()) {
             if (!first) result += ", ";
-            result += resolve(member);
+            result += resolve(member, expand_aliases);
             first = false;
           }
           return result + ">";
         }
 
-        return resolve(st->base_type_name());
+        return resolve(st->base_type_name(), expand_aliases);
       }
 
       if (schemas.find_complex_type(type_name)) return qualify(type_name);
@@ -253,7 +301,7 @@ namespace xb {
 
     std::string
     qualify(const qname& qn) const {
-      std::string name = type_name(qn.local_name());
+      std::string name = type_name(qn);
 
       if (!qn.namespace_uri().empty() && qn.namespace_uri() != current_ns) {
         referenced_namespaces.insert(qn.namespace_uri());
@@ -264,7 +312,6 @@ namespace xb {
       return name;
     }
 
-  private:
     std::string
     resolve_namespace(const std::string& ns_uri) const {
       if (options.ns_style == namespace_style::short_name && all_namespaces)

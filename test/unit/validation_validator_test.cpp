@@ -3132,3 +3132,50 @@ TEST_CASE("validator: explicitTimezone distinguishes absent and zero offsets",
     }
   }
 }
+
+TEST_CASE("xsi:type cannot select a synthetic anonymous type name",
+          "[validation][validator][anonymous]") {
+  const auto g = compile_body(R"(
+    <xs:element name="a"><xs:complexType/></xs:element>
+    <xs:element name="b"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:element>
+    <xs:complexType name="c_type"/>
+    <xs:element name="c" type="c_type"/>)");
+  for (const std::string name : {"a", "b", "c"}) {
+    CHECK(errors_with(g, "<" + name + "/>").empty());
+    const auto errors = errors_with(
+        g, "<" + name +
+               " xmlns:i='http://www.w3.org/2001/XMLSchema-instance' i:type='" +
+               name + "_type'/>");
+    if (name == "c")
+      CHECK(errors.empty());
+    else
+      CHECK(one_error(errors, "is not defined"));
+  }
+}
+
+TEST_CASE("a value observer sees schema defaults and ignores indentation",
+          "[validation][observer]") {
+  const auto g = compile_body(R"(
+    <xs:element name="root"><xs:complexType><xs:sequence>
+      <xs:element name="n" type="xs:QName" xmlns:t="urn:decl" default="t:v"/>
+    </xs:sequence><xs:attribute name="a" type="xs:int"/></xs:complexType></xs:element>)");
+  throw_on_first_error errors;
+  std::vector<std::string> seen;
+  validator checker(g, errors,
+                    [&](const auto& type, const xb::qname* attr,
+                        std::string_view value, const auto& resolve) {
+                      if (attr)
+                        CHECK(type.same_value(value, "1"));
+                      else
+                        CHECK(resolve("t") == "urn:decl");
+                      seen.emplace_back(value);
+                    });
+  xb::expat_reader reader("<root a='01'>  <n xmlns:t='urn:other'/></root>");
+  while (reader.read()) {
+    checker.on_event(reader);
+    if (reader.node_type() == xb::xml_node_type::characters)
+      CHECK(checker.element_only());
+  }
+  checker.on_end_of_document();
+  CHECK(seen == std::vector<std::string>{"01", "t:v"});
+}

@@ -26,7 +26,8 @@
 ///
 /// Features of the validator (in the xb source tree,
 /// test/unit/validation_features_test.cpp checks them):
-///   - xsi:type.  The named type must exist, and it must derive from the
+///   - xsi:type.  Only named types are eligible. The named type must exist, and
+///   it must derive from the
 ///     type of the declaration (restriction, extension, or membership of a
 ///     union).  The type that the conditional type assignment selects is the
 ///     type of the declaration for this check.  An abstract type is an error.
@@ -56,9 +57,6 @@
 ///     Generated binding readers still use the narrower parse_cta_test syntax.
 ///   - Identity paths support child and attribute steps, unions, wildcards
 ///     and an initial .//. Constraint references using ref are unsupported.
-///   - xsi:type can name an anonymous type, through the name that the schema
-///     reader gives to it ({tns}<name>_type).  The schema model does not
-///     mark a type as anonymous, so the validator cannot refuse this name.
 ///   - The size of the state of the content model has a limit.  See
 ///     validator.hpp.
 ///   - A wildcard with processContents strict or lax uses the global

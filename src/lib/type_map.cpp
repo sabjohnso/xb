@@ -1,7 +1,7 @@
 #include <xb/type_map.hpp>
 
+#include "xsd_builtin_names.hpp"
 #include <algorithm>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -13,6 +13,7 @@ namespace xb {
     type_map map;
 
     // String types
+    map.set("anySimpleType", {"std::string", "<string>"});
     map.set("string", {"std::string", "<string>"});
     map.set("normalizedString", {"std::string", "<string>"});
     map.set("token", {"std::string", "<string>"});
@@ -79,50 +80,6 @@ namespace xb {
 
     const std::string typemap_ns = "http://xb.dev/typemap";
 
-    const std::set<std::string> known_xsd_types = {
-        "string",
-        "normalizedString",
-        "token",
-        "boolean",
-        "float",
-        "double",
-        "decimal",
-        "integer",
-        "nonPositiveInteger",
-        "negativeInteger",
-        "nonNegativeInteger",
-        "positiveInteger",
-        "long",
-        "int",
-        "short",
-        "byte",
-        "unsignedLong",
-        "unsignedInt",
-        "unsignedShort",
-        "unsignedByte",
-        "dateTime",
-        "date",
-        "time",
-        "duration",
-        "dateTimeStamp",
-        "dayTimeDuration",
-        "yearMonthDuration",
-        "hexBinary",
-        "base64Binary",
-        "anyURI",
-        "QName",
-        "ID",
-        "IDREF",
-        "IDREFS",
-        "Name",
-        "NCName",
-        "NMTOKEN",
-        "NMTOKENS",
-        "ENTITY",
-        "ENTITIES",
-        "language",
-    };
-
     bool
     is_whitespace_only(std::string_view sv) {
       return !sv.empty() && std::all_of(sv.begin(), sv.end(), [](char c) {
@@ -174,7 +131,7 @@ namespace xb {
       auto cpp_header =
           std::string(reader.attribute_value(qname("", "cpp-header")));
 
-      if (known_xsd_types.find(xsd_type) == known_xsd_types.end()) {
+      if (!detail::is_builtin_simple_type_name(xsd_type)) {
         throw std::runtime_error("type_map::load: unknown xsd-type '" +
                                  xsd_type + "'");
       }
@@ -192,7 +149,8 @@ namespace xb {
   void
   type_map::merge(const type_map& overrides) {
     for (const auto& [xsd_type, mapping] : overrides.entries_) {
-      if (entries_.find(xsd_type) == entries_.end()) {
+      if (!detail::is_builtin_simple_type_name(xsd_type) &&
+          !contains(xsd_type)) {
         throw std::runtime_error(
             "type_map::merge: cannot override unknown xsd-type '" + xsd_type +
             "'");

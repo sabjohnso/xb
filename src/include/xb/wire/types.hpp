@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <span>
+#include <stdexcept>
 
 namespace xb::wire {
 
@@ -20,6 +21,34 @@ namespace xb::wire {
     structural = 1,   // type + cardinality checks
     full = 2,         // all XSD facets enforced
   };
+
+  namespace detail {
+    // Check the complete extent before constructing a view of any item.
+    template <class Item, validation_level V>
+    void
+    check_counted_items(std::span<const std::byte> bytes, std::size_t count) {
+      constexpr auto width = Item::wire_size;
+      static_assert(width > 0, "counted items need a fixed nonzero size");
+      if (count > bytes.size() / width)
+        throw std::runtime_error("repeat count exceeds buffer");
+      if constexpr (V == validation_level::full)
+        for (std::size_t i = 0; i < count; ++i)
+          (void)Item(bytes.subspan(i * width, width));
+    }
+
+    template <class Item, validation_level V>
+    void
+    check_remaining_items(std::span<const std::byte> bytes) {
+      while (!bytes.empty()) {
+        const auto width = Item::compute_size(bytes);
+        if (!width || width > bytes.size())
+          throw std::runtime_error("incomplete repeated item");
+        if constexpr (V == validation_level::full)
+          (void)Item(bytes.first(width));
+        bytes = bytes.subspan(width);
+      }
+    }
+  } // namespace detail
 
   // --- buffer type aliases -------------------------------------------------
 

@@ -1,3 +1,4 @@
+#include "xml_names.hpp"
 #include <xb/namespace_uri.hpp>
 #include <xb/xml_value.hpp>
 
@@ -524,17 +525,20 @@ namespace xb {
   }
 
   qname
-  parse_qname(std::string_view text, const xml_reader& reader) {
-    auto colon = text.find(':');
-    if (colon != std::string_view::npos) {
-      auto prefix = text.substr(0, colon);
-      auto local = text.substr(colon + 1);
-      auto uri = reader.namespace_uri_for_prefix(prefix);
-      if (uri.empty() && prefix == "xml") uri = namespace_uri::xml;
-      return qname(std::string(uri), std::string(local));
-    }
-    // Unprefixed QName attribute values are in no namespace
-    return qname("", std::string(text));
+  parse_qname(std::string_view text, qname_context reader) {
+    const auto normalized = apply_whitespace(text, whitespace_mode::collapse);
+    if (const auto parts = split_qname(normalized)) {
+      const auto prefix = parts->prefix.value_or("");
+      const auto uri = prefix == "xml"
+                           ? std::string_view(namespace_uri::xml)
+                           : reader.namespace_uri_for_prefix(prefix);
+      if (!parts->prefix || !uri.empty())
+        return qname(std::string(uri), std::string(parts->local));
+      else
+        throw std::invalid_argument("unbound QName prefix: " +
+                                    std::string(prefix));
+    } else
+      throw std::invalid_argument("invalid QName: " + normalized);
   }
 
 } // namespace xb

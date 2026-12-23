@@ -2,6 +2,8 @@
 
 #include <xb/qname.hpp>
 
+#include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace xb {
@@ -24,6 +26,13 @@ namespace xb {
 
     virtual void
     namespace_declaration(std::string_view prefix, std::string_view uri) = 0;
+
+    /// Reserve a namespace binding for an xs:QName before closing the start
+    /// tag.
+    virtual std::string
+    qname_value(const qname&) {
+      throw std::logic_error("XML writer does not support QName values");
+    }
 
     virtual void
     xml_declaration() {}

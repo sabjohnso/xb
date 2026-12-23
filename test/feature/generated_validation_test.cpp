@@ -494,3 +494,24 @@ TEST_CASE("the validator needs no generated code: validate() works on a "
   val::validate(raw, order_grammar(), errors);
   CHECK(!errors.errors().empty());
 }
+
+TEST_CASE("optional string attributes retain presence through both readers") {
+  const auto memo =
+      GENERATE(std::optional<std::string>{}, std::optional<std::string>{""},
+               std::optional<std::string>{"desk"});
+  auto xml = valid_document;
+  if (memo) xml.insert(xml.find('>'), " memo=\"" + *memo + "\"");
+  for (auto read : {read_plain, read_throwing}) {
+    const auto value = read(xml);
+    CHECK(value.memo == memo);
+    const auto output = write_document(value);
+    xb::expat_reader reader(output);
+    REQUIRE(reader.read());
+    std::optional<std::string> written;
+    for (std::size_t i = 0; i < reader.attribute_count(); ++i)
+      if (reader.attribute_name(i) == xb::qname{"", "memo"})
+        written = reader.attribute_value(i);
+    CHECK(written == memo);
+    CHECK(read(output).memo == memo);
+  }
+}

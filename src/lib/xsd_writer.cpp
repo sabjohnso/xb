@@ -198,15 +198,45 @@ namespace xb {
     }
 
     void
+    write_simple_type(const simple_type&, write_ctx&);
+    void
+    write_complex_type(const complex_type&, write_ctx&);
+
+    void
+    write_definition(const inline_type& def, write_ctx& ctx) {
+      if (const auto* t = def.simple())
+        write_simple_type(*t, ctx);
+      else if (const auto* c = def.complex())
+        write_complex_type(*c, ctx);
+    }
+
+    void
+    write_type_ref(const qname& type, write_ctx& ctx) {
+      if (!type.local_name().empty() && !type.local_name().starts_with('#'))
+        ctx.attr("type", ctx.type_ref(type));
+    }
+
+    void
+    write_element_types(const element_decl& e, write_ctx& ctx) {
+      if (!e.inherits_head_type()) write_definition(e.definition(), ctx);
+      for (const auto& alt : e.type_alternatives()) {
+        ctx.start_xs("alternative");
+        if (alt.test) ctx.attr("test", *alt.test);
+        write_type_ref(alt.type_name, ctx);
+        write_definition(alt.definition, ctx);
+        ctx.end();
+      }
+    }
+
+    void
     write_attribute_use(const attribute_use& au, write_ctx& ctx) {
       ctx.start_xs("attribute");
       ctx.attr("name", au.name.local_name());
-      if (!au.type_name.local_name().empty()) {
-        ctx.attr("type", ctx.type_ref(au.type_name));
-      }
+      write_type_ref(au.type_name, ctx);
       if (au.required) { ctx.attr("use", "required"); }
       if (au.default_value) { ctx.attr("default", *au.default_value); }
       if (au.fixed_value) { ctx.attr("fixed", *au.fixed_value); }
+      write_definition(au.definition, ctx);
       ctx.end();
     }
 
@@ -237,11 +267,10 @@ namespace xb {
             if constexpr (std::is_same_v<T, element_decl>) {
               ctx.start_xs("element");
               ctx.attr("name", term.name().local_name());
-              if (!term.type_name().local_name().empty()) {
-                ctx.attr("type", ctx.type_ref(term.type_name()));
-              }
+              write_type_ref(term.type_name(), ctx);
               write_occurrence(p.occurs, ctx);
               if (term.nillable()) ctx.attr("nillable", "true");
+              write_element_types(term, ctx);
               ctx.end();
             } else if constexpr (std::is_same_v<T, element_ref>) {
               ctx.start_xs("element");
@@ -299,14 +328,19 @@ namespace xb {
       switch (st.variety()) {
         case simple_type_variety::atomic: {
           ctx.start_xs("restriction");
-          ctx.attr("base", ctx.type_ref(st.base_type_name()));
+          if (st.inline_types().empty())
+            ctx.attr("base", ctx.type_ref(st.base_type_name()));
+          else
+            write_simple_type(st.inline_types().front(), ctx);
           write_facets(st.facets(), ctx);
           ctx.end();
           break;
         }
         case simple_type_variety::list: {
           ctx.start_xs("list");
-          if (st.item_type_name()) {
+          if (!st.inline_types().empty())
+            write_simple_type(st.inline_types().front(), ctx);
+          else if (st.item_type_name()) {
             ctx.attr("itemType", ctx.type_ref(*st.item_type_name()));
           }
           ctx.end();
@@ -317,11 +351,14 @@ namespace xb {
           if (!st.member_type_names().empty()) {
             std::string members;
             for (const auto& m : st.member_type_names()) {
+              if (m.local_name().starts_with('#')) continue;
               if (!members.empty()) members += ' ';
               members += ctx.type_ref(m);
             }
-            ctx.attr("memberTypes", members);
+            if (!members.empty()) ctx.attr("memberTypes", members);
           }
+          for (const auto& member : st.inline_types())
+            write_simple_type(member, ctx);
           ctx.end();
           break;
         }
@@ -396,9 +433,7 @@ namespace xb {
     write_element_decl(const element_decl& e, write_ctx& ctx) {
       ctx.start_xs("element");
       ctx.attr("name", e.name().local_name());
-      if (!e.type_name().local_name().empty()) {
-        ctx.attr("type", ctx.type_ref(e.type_name()));
-      }
+      if (!e.inherits_head_type()) write_type_ref(e.type_name(), ctx);
       if (e.nillable()) ctx.attr("nillable", "true");
       if (e.abstract()) ctx.attr("abstract", "true");
       if (e.default_value()) ctx.attr("default", *e.default_value());
@@ -406,6 +441,7 @@ namespace xb {
       if (e.substitution_group()) {
         ctx.attr("substitutionGroup", ctx.type_ref(*e.substitution_group()));
       }
+      write_element_types(e, ctx);
       ctx.end();
     }
 
@@ -468,11 +504,11 @@ namespace xb {
     }
 
     for (const auto& st : s.simple_types()) {
-      write_simple_type(st, ctx);
+      if (!st.anonymous()) write_simple_type(st, ctx);
     }
 
     for (const auto& ct : s.complex_types()) {
-      write_complex_type(ct, ctx);
+      if (!ct.anonymous()) write_complex_type(ct, ctx);
     }
 
     for (const auto& mgd : s.model_group_defs()) {
@@ -481,6 +517,16 @@ namespace xb {
 
     for (const auto& agd : s.attribute_group_defs()) {
       write_attribute_group_def(agd, ctx);
+    }
+
+    for (const auto& a : s.attributes()) {
+      ctx.start_xs("attribute");
+      ctx.attr("name", a.name().local_name());
+      write_type_ref(a.type_name(), ctx);
+      if (a.default_value()) ctx.attr("default", *a.default_value());
+      if (a.fixed_value()) ctx.attr("fixed", *a.fixed_value());
+      write_definition(a.definition(), ctx);
+      ctx.end();
     }
 
     for (const auto& e : s.elements()) {

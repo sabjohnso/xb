@@ -287,12 +287,12 @@ build_and_run(const std::vector<cpp_file>& raw_files,
 }
 
 static std::vector<cpp_file>
-generate_fixml() {
+generate_fixml(output_mode mode = output_mode::split) {
   auto ss = parse_fixml_full();
 
   codegen_options opts;
   opts.namespace_map[fixml_ns] = "fixml";
-  opts.mode = output_mode::split;
+  opts.mode = mode;
 
   auto types = type_map::defaults();
   codegen gen(ss, types, opts);
@@ -325,9 +325,6 @@ TEST_CASE("FIXML generated code compiles", "[fixml][integration][compile]") {
 
 TEST_CASE("FIXML round-trip: simple HopGrp_Block_t",
           "[fixml][integration][roundtrip]") {
-  auto files = generate_fixml();
-  REQUIRE(!files.empty());
-
   std::string test_code = R"(
 int main() {
   using namespace fixml;
@@ -362,5 +359,10 @@ int main() {
 }
 )";
 
-  CHECK(build_and_run(files, "hopgrp_roundtrip", test_code));
+  for (auto mode : {output_mode::split, output_mode::header_only}) {
+    CAPTURE(mode);
+    auto files = generate_fixml(mode);
+    REQUIRE_FALSE(files.empty());
+    CHECK(build_and_run(files, "hopgrp_roundtrip", test_code));
+  }
 }

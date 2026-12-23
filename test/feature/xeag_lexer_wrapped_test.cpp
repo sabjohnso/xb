@@ -234,3 +234,14 @@ TEST_CASE("xeag-lexer wrapped: round-trip deeply nested groups",
   CHECK(lex2.match(0).name() == "NESTED");
   CHECK(lex2.match(0).choice_size() == 1);
 }
+
+TEST_CASE("xeag-lexer wrapped: skip requires chars or children",
+          "[xeag-lexer]") {
+  skip_type skip;
+  CHECK_FALSE(validate_skip_type(skip));
+  skip.choice_push_back(
+      skip_type_data::choice_element_type{pattern_literal_type{}});
+  CHECK(validate_skip_type(skip));
+  skip.set_chars(" ");
+  CHECK_FALSE(validate_skip_type(skip));
+}

@@ -4,7 +4,6 @@
 
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <variant>
 
 namespace xb {
@@ -33,54 +32,17 @@ namespace xb {
                              name_.local_name() + "'");
   }
 
-  namespace {
-
-    using uri_prefix_map = std::unordered_map<std::string, std::string>;
-
-    void
-    write_element(const any_element& elem, xml_writer& writer,
-                  uri_prefix_map declared, int& counter) {
-      writer.start_element(elem.name());
-
-      // Declare any namespace URIs not yet in scope.
-      auto ensure = [&](const std::string& uri) {
-        if (uri.empty() || declared.count(uri)) { return; }
-        std::string pfx = "ns" + std::to_string(counter++);
-        declared[uri] = pfx;
-        writer.namespace_declaration(pfx, uri);
-      };
-
-      ensure(elem.name().namespace_uri());
-      for (const auto& attr : elem.attributes()) {
-        ensure(attr.name().namespace_uri());
-      }
-
-      for (const auto& attr : elem.attributes()) {
-        writer.attribute(attr.name(), attr.value());
-      }
-
-      for (const auto& child : elem.children()) {
-        std::visit(
-            [&](const auto& v) {
-              using T = std::decay_t<decltype(v)>;
-              if constexpr (std::is_same_v<T, std::string>) {
-                writer.characters(v);
-              } else {
-                write_element(v, writer, declared, counter);
-              }
-            },
-            child);
-      }
-
-      writer.end_element();
-    }
-
-  } // namespace
-
   void
   any_element::write(xml_writer& writer) const {
-    int counter = 0;
-    write_element(*this, writer, {}, counter);
+    writer.start_element(name_);
+    for (const auto& attr : attributes_)
+      writer.attribute(attr.name(), attr.value());
+    for (const auto& child : children_) {
+      if (const auto* text = std::get_if<std::string>(&child))
+        writer.characters(*text);
+      else
+        std::get<any_element>(child).write(writer);
+    }
+    writer.end_element();
   }
-
 } // namespace xb

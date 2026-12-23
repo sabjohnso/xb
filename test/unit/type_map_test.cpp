@@ -11,9 +11,9 @@ using namespace xb;
 // defaults and find
 // ---------------------------------------------------------------------------
 
-TEST_CASE("type_map defaults has 41 entries", "[type_map]") {
+TEST_CASE("type_map defaults has 42 entries", "[type_map]") {
   auto map = type_map::defaults();
-  CHECK(map.size() == 41);
+  CHECK(map.size() == 42);
 }
 
 // XSD 1.1 Part 2 derives dateTimeStamp from dateTime, and dayTimeDuration
@@ -439,4 +439,20 @@ TEST_CASE("type_map defaults: ENTITY maps to std::string", "[type_map]") {
   REQUIRE(m != nullptr);
   CHECK(m->cpp_type == "std::string");
   CHECK(m->cpp_header == "<string>");
+}
+
+TEST_CASE("user mappings accept the remaining XSD built-ins", "[type_map]") {
+  for (std::string name : {"gYear", "gYearMonth", "gMonth", "gMonthDay", "gDay",
+                           "anySimpleType", "anyAtomicType", "NOTATION"}) {
+    DYNAMIC_SECTION(name) {
+      expat_reader reader(
+          "<xb:typemap xmlns:xb='http://xb.dev/typemap'><xb:mapping "
+          "xsd-type='" +
+          name + "' cpp-type='custom' cpp-header='custom.hpp'/></xb:typemap>");
+      auto map = type_map::defaults();
+      map.merge(type_map::load(reader));
+      REQUIRE(map.find(name));
+      CHECK(map.find(name)->cpp_type == "custom");
+    }
+  }
 }

@@ -6,6 +6,8 @@
 #include <xb/schema_set.hpp>
 #include <xb/type_map.hpp>
 
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -57,6 +59,13 @@ namespace xb {
     const schema_set& schemas_;
     const type_map& types_;
     codegen_options options_;
+    // All documents contributing to one namespace share an allocation.
+    std::map<qname, std::string> cpp_names_;
+    std::map<std::string, std::set<std::string>> names_by_namespace_;
+    // The first declaration of each ordered sequence of XSD member types.
+    std::map<qname, qname> union_owners_;
+    // The lexical parsers can differ even when the C++ overload is identical.
+    std::set<qname> union_formatters_;
 
   public:
     codegen(const schema_set& schemas, const type_map& types,
@@ -65,12 +74,17 @@ namespace xb {
     std::vector<cpp_file>
     generate() const;
 
+    /// The writer argument names the xml_writer variable in the caller.
     /// One binding for each global element of each schema that is not
-    /// abstract. The value of an element of a simple type is a value of
-    /// that simple type. The value of an element of a complex type is the
-    /// generated struct of the type (also for an anonymous type).
+    /// abstract. Simple elements use their mapped value and complex elements
+    /// use the generated type. A nillable declaration wraps that value in
+    /// xb::nillable<T>. A nil value retains its attributes. anyType maps to
+    /// an xb::any_element including the outer tag. Its content is opaque.
+    /// Text and attribute values retain their spelling, so prefixes inside
+    /// them cannot be interpreted after rewriting without a schema.
     std::vector<element_binding>
-    element_bindings() const;
+    element_bindings(
+        const std::string& writer = element_binding::writer_variable) const;
   };
 
 } // namespace xb

@@ -1,3 +1,5 @@
+#include "../suite_common/testing/scratch_directory.hpp"
+
 #include <xb/codegen.hpp>
 #include <xb/cpp_writer.hpp>
 
@@ -19,7 +21,8 @@ namespace fs = std::filesystem;
 static bool
 build_and_run_json(const std::vector<cpp_file>& files,
                    const std::string& test_name, const std::string& test_code) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_json_" + test_name);
+  const suite::testing::scratch_directory scratch;
+  const auto tmp_dir = scratch.path() / ("xb_json_" + test_name);
   fs::create_directories(tmp_dir);
 
   cpp_writer writer;
@@ -72,7 +75,6 @@ build_and_run_json(const std::vector<cpp_file>& files,
   if (rc != 0) {
     std::cerr << "Build failed for " << test_name << "\n";
     std::cerr << "Command: " << cmd << "\n";
-    fs::remove_all(tmp_dir);
     return false;
   }
 
@@ -82,7 +84,6 @@ build_and_run_json(const std::vector<cpp_file>& files,
     std::cerr << "Run failed for " << test_name << " (exit code " << rc
               << ")\n";
 
-  fs::remove_all(tmp_dir);
   return rc == 0;
 }
 

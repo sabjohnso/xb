@@ -2,6 +2,7 @@
 #include <xb/schema_error.hpp>
 #include <xb/schema_set.hpp>
 
+#include "component_index.hpp"
 #include "xsd_builtin_names.hpp"
 
 #include <stdexcept>
@@ -105,8 +106,43 @@ namespace xb {
 
   } // namespace
 
+  inline_type::inline_type(simple_type type) {
+    type.set_name({});
+    type.mark_anonymous();
+    definition_ = std::make_shared<const simple_type>(std::move(type));
+  }
+
+  inline_type::inline_type(complex_type type) {
+    type.set_name({});
+    type.mark_anonymous();
+    definition_ = std::make_shared<const complex_type>(std::move(type));
+  }
+
+  const simple_type*
+  inline_type::simple() const {
+    if (auto* p = std::get_if<std::shared_ptr<const simple_type>>(&definition_))
+      return p->get();
+    return nullptr;
+  }
+
+  const complex_type*
+  inline_type::complex() const {
+    if (auto* p =
+            std::get_if<std::shared_ptr<const complex_type>>(&definition_))
+      return p->get();
+    return nullptr;
+  }
+
+  bool
+  inline_type::operator==(const inline_type& other) const {
+    if (simple()) return other.simple() && *simple() == *other.simple();
+    if (complex()) return other.complex() && *complex() == *other.complex();
+    return !other.simple() && !other.complex();
+  }
+
   void
   schema_set::add(schema s) {
+    component_index(s, schemas_.size()).build();
     schemas_.push_back(std::move(s));
     resolved_ = false;
   }

@@ -151,6 +151,8 @@ namespace xb {
           }
           return "(!" + inner + ")";
         }
+        // In boolean position * asks whether any child element exists.
+        if (ctx_.child_presence && match('*')) return *ctx_.child_presence;
         return parse_comparison();
       }
 

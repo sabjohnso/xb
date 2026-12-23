@@ -1,3 +1,5 @@
+#include "../suite_common/testing/scratch_directory.hpp"
+
 // GCC emits a false -Wmaybe-uninitialized when particle values (whose
 // variant includes std::unique_ptr<model_group>) are emplaced/pushed
 // into containers at -O3. The analyzer traces destruction through the
@@ -33,7 +35,8 @@ namespace fs = std::filesystem;
 static bool
 build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
               const std::string& test_code) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_rt_" + test_name);
+  const suite::testing::scratch_directory scratch;
+  const auto tmp_dir = scratch.path() / ("xb_rt_" + test_name);
   fs::create_directories(tmp_dir);
 
   cpp_writer writer;
@@ -91,7 +94,6 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
   if (rc != 0) {
     std::cerr << "Build failed for " << test_name << "\n";
     std::cerr << "Command: " << cmd << "\n";
-    fs::remove_all(tmp_dir);
     return false;
   }
 
@@ -103,7 +105,6 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
               << ")\n";
   }
 
-  fs::remove_all(tmp_dir);
   return rc == 0;
 }
 
@@ -875,7 +876,7 @@ int main() {
   CHECK(build_and_run(files, "assertion_validate", test_code));
 }
 
-TEST_CASE("unsupported assertion generates compilable code that returns true",
+TEST_CASE("unsupported assertion stops generation for serialization",
           "[serialization][assertion]") {
   schema s;
   s.set_target_namespace("http://example.com/validation");
@@ -905,23 +906,7 @@ TEST_CASE("unsupported assertion generates compilable code that returns true",
   opts.mode = output_mode::split;
   opts.namespace_map["http://example.com/validation"] = "validation";
   codegen gen(ss, types, opts);
-  auto files = gen.generate();
-
-  std::string test_code = R"(
-int main() {
-  using namespace validation;
-
-  fancy_type val;
-  val.x = "hello";
-
-  // Unsupported assertion should always return true (degraded gracefully)
-  assert(validate_fancy_type(val));
-
-  return 0;
-}
-)";
-
-  CHECK(build_and_run(files, "assertion_unsupported_validate", test_code));
+  CHECK_THROWS_AS(gen.generate(), std::invalid_argument);
 }
 
 // ===== Facet & cardinality runtime validation tests =====

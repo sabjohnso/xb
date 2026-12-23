@@ -373,6 +373,14 @@ one time for each schema test, so it takes much longer than the validator
 run. A label is a regular expression: `-L '^xsts$'` selects only the
 validator run.
 
+The code generation driver compares input and output independently of
+the generated reader. It checks expanded names, child order, attribute
+presence, nil, dynamic types and mixed text. Simple values use XSD
+equality, including namespace resolution and element defaults. Prefixes,
+attribute order, indentation in element-only content, an explicit false
+nil flag and schema location hints do not affect this comparison. The
+driver reports the first differing path.
+
 ### Other conformance suites
 
 Two more optional modules work in the same way, each with its own

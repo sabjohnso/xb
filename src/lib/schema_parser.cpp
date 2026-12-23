@@ -9,6 +9,7 @@
 #include <xb/type_alternative.hpp>
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
@@ -439,18 +440,6 @@ namespace xb {
         return local_name(name, form, attributes_qualified);
       }
 
-      // True when a named type (simple or complex) has the name.
-      bool
-      declares_type(const qname& name) const {
-        return declared != nullptr &&
-               (std::any_of(declared->simple_types().begin(),
-                            declared->simple_types().end(),
-                            [&](const auto& t) { return t.name() == name; }) ||
-                std::any_of(declared->complex_types().begin(),
-                            declared->complex_types().end(),
-                            [&](const auto& t) { return t.name() == name; }));
-      }
-
     private:
       qname
       local_name(const std::string& name,
@@ -466,144 +455,10 @@ namespace xb {
       }
     };
 
-    // -- The names of the anonymous types
-    //
-    // Laws:
-    //   - The name of an anonymous type is the first of `base`, `base_2`,
-    //     `base_3` and so on, that no named type and no other anonymous type
-    //     has.
-    //   - The exception: an anonymous type of the same kind with the same
-    //     definition has the name already.  Then it is the same type and the
-    //     parser does not add a second one.
-
-    // What a name is, in the types that exist so far.
-    enum class name_use {
-      free, // no type has the name
-      same, // an anonymous type of the same kind has the name and the
-            // definition of the new type
-      taken // another type has the name
-    };
-
-    struct anonymous_placement {
-      std::string name;
-      bool reused = false;
-    };
-
-    template <typename Type>
-    bool
-    has_type_named(const std::vector<Type>& types, const qname& name) {
-      return std::any_of(types.begin(), types.end(),
-                         [&](const Type& t) { return t.name() == name; });
-    }
-
-    // The use of `name` for the anonymous type `candidate`.  `same_kind` are
-    // the anonymous types of the kind of `candidate`.  `other_kind` are the
-    // anonymous types of the other kind.
-    template <typename Type, typename Other>
-    name_use
-    use_of_name(const schema_scope& scope, const qname& name,
-                const std::vector<Type>& same_kind, const Type& candidate,
-                const std::vector<Other>& other_kind) {
-      const auto found =
-          std::find_if(same_kind.begin(), same_kind.end(),
-                       [&](const Type& t) { return t.name() == name; });
-      if (found != same_kind.end()) {
-        return found->same_definition(candidate) ? name_use::same
-                                                 : name_use::taken;
-      } else if (scope.declares_type(name) ||
-                 has_type_named(other_kind, name)) {
-        return name_use::taken;
-      } else {
-        return name_use::free;
-      }
-    }
-
-    // The first name from `base`, `base_2`, `base_3`, ... that is free, or
-    // the first name that the same type has.  `use_of` gives the use of a
-    // name.
-    template <typename UseOf>
-    anonymous_placement
-    place_anonymous_type(const schema_scope& scope, const std::string& base,
-                         UseOf use_of) {
-      for (unsigned suffix = 1;; ++suffix) {
-        const std::string name =
-            suffix == 1 ? base : base + "_" + std::to_string(suffix);
-        const name_use use = use_of(qname(scope.target_namespace, name));
-        if (use != name_use::taken) { return {name, use == name_use::same}; }
-      }
-    }
-
-    // Adds the anonymous complex type `type` to `complexes` with a name
-    // that starts with `base`.  Returns the name.  A type with the same
-    // definition and a name from `base` is not added a second time.
-    qname
-    add_anonymous_complex_type(const schema_scope& scope,
-                               const std::string& base, complex_type type,
-                               const std::vector<simple_type>& simples,
-                               std::vector<complex_type>& complexes) {
-      const auto placed =
-          place_anonymous_type(scope, base, [&](const qname& name) {
-            return use_of_name(scope, name, complexes, type, simples);
-          });
-      const qname name(scope.target_namespace, placed.name);
-      if (!placed.reused) {
-        type.set_name(name);
-        complexes.push_back(std::move(type));
-      }
-      return name;
-    }
-
-    // The same for an anonymous simple type.
-    qname
-    add_anonymous_simple_type(const schema_scope& scope,
-                              const std::string& base, simple_type type,
-                              std::vector<simple_type>& simples,
-                              const std::vector<complex_type>& complexes) {
-      const auto placed =
-          place_anonymous_type(scope, base, [&](const qname& name) {
-            return use_of_name(scope, name, simples, type, complexes);
-          });
-      const qname name(scope.target_namespace, placed.name);
-      if (!placed.reused) {
-        type.set_name(name);
-        simples.push_back(std::move(type));
-      }
-      return name;
-    }
-
-    // Throws when a named type of the schema has the name of one of the
-    // anonymous `types`.
-    template <typename Type>
-    void
-    require_unused_names(const schema_scope& scope,
-                         const std::vector<Type>& types) {
-      const auto clash =
-          std::find_if(types.begin(), types.end(), [&](const Type& type) {
-            return scope.declares_type(type.name());
-          });
-      if (clash == types.end()) {
-        return;
-      } else {
-        throw schema_input_error("schema_parser: the anonymous type '" +
-                                 clash->name().local_name() +
-                                 "' has the name of a named type");
-      }
-    }
-
-    // Law: after the call, no named type has the name of an anonymous type,
-    // or the call has thrown.  The named types are in the schema of `scope`,
-    // and the anonymous types are not.
-    void
-    require_no_named_type_with_anonymous_name(
-        const schema_scope& scope, const std::vector<simple_type>& simples,
-        const std::vector<complex_type>& complexes) {
-      require_unused_names(scope, simples);
-      require_unused_names(scope, complexes);
-    }
-
     // Result of parsing an xs:restriction element for a simple type.
     struct restriction_result {
       qname base_type;
+      std::vector<simple_type> children;
       facet_set facets;
       std::vector<assertion> assertions;
     };
@@ -613,32 +468,16 @@ namespace xb {
     // and a simple type can contain a restriction).
     simple_type
     parse_simple_type(xml_reader& reader, const schema_scope& scope,
-                      const std::string& name,
-                      std::vector<simple_type>& anon_simple_types,
-                      const std::vector<complex_type>& anon_complex_types);
-
-    // Register an anonymous simple type with deduplication.  The name of the
-    // type is not the name of an anonymous complex type.
-    qname
-    register_anon_simple_type(
-        const schema_scope& scope, simple_type st,
-        std::vector<simple_type>& anon_simple_types,
-        const std::vector<complex_type>& anon_complex_types) {
-      const std::string base = st.name().local_name();
-      return add_anonymous_simple_type(scope, base, std::move(st),
-                                       anon_simple_types, anon_complex_types);
-    }
+                      const std::string& name);
 
     // Parse the children of an xs:restriction element for a simple type.
     // When the 'base' attribute is absent, the base type is defined as an
     // inline <xs:simpleType> child (Bug 3).
     restriction_result
-    parse_restriction(xml_reader& reader, const schema_scope& scope,
-                      const std::string& parent_name,
-                      std::vector<simple_type>& anon_simple_types,
-                      const std::vector<complex_type>& anon_complex_types) {
+    parse_restriction(xml_reader& reader, const schema_scope& scope) {
       auto base_str = opt_attr(reader, "base");
       qname base_type;
+      std::vector<simple_type> children;
       if (base_str.has_value()) {
         base_type = resolve_qname(reader, base_str.value());
       }
@@ -656,11 +495,8 @@ namespace xb {
           if (reader.name().local_name() == "simpleType" &&
               base_type.local_name().empty()) {
             // Inline base type (Bug 3)
-            std::string synth = parent_name + "_base";
-            auto st = parse_simple_type(reader, scope, synth, anon_simple_types,
-                                        anon_complex_types);
-            base_type = register_anon_simple_type(
-                scope, std::move(st), anon_simple_types, anon_complex_types);
+            auto st = parse_simple_type(reader, scope, {});
+            children.push_back(std::move(st));
           } else if (reader.name().local_name() == "assertion") {
             auto test = req_attr(reader, "test");
             assertions.push_back({std::move(test)});
@@ -672,24 +508,21 @@ namespace xb {
         }
       }
 
-      return {std::move(base_type), std::move(facets), std::move(assertions)};
+      return {std::move(base_type), std::move(children), std::move(facets),
+              std::move(assertions)};
     }
 
     // Parse xs:simpleType.
-    // anon_simple_types collects any synthesized anonymous types that arise
-    // from inline children (list item types, union member types, restriction
-    // base types).
     simple_type
     parse_simple_type(xml_reader& reader, const schema_scope& scope,
-                      const std::string& name,
-                      std::vector<simple_type>& anon_simple_types,
-                      const std::vector<complex_type>& anon_complex_types) {
+                      const std::string& name) {
       std::size_t depth = reader.depth();
 
       const auto final =
           controls(reader, "final", scope.declared->final_default());
       simple_type_variety variety = simple_type_variety::atomic;
       qname base_type;
+      std::vector<simple_type> children;
       facet_set facets;
       std::optional<qname> item_type;
       std::vector<qname> member_types;
@@ -713,9 +546,9 @@ namespace xb {
           ann = parse_annotation(reader);
         } else if (local == "restriction") {
           variety = simple_type_variety::atomic;
-          auto result = parse_restriction(
-              reader, scope, name, anon_simple_types, anon_complex_types);
+          auto result = parse_restriction(reader, scope);
           base_type = std::move(result.base_type);
+          children = std::move(result.children);
           facets = std::move(result.facets);
           assertions = std::move(result.assertions);
         } else if (local == "list") {
@@ -734,13 +567,8 @@ namespace xb {
               if (reader.node_type() != xml_node_type::start_element) continue;
               if (reader.name().namespace_uri() == namespace_uri::xsd &&
                   reader.name().local_name() == "simpleType") {
-                std::string synth = name + "_item";
-                auto st =
-                    parse_simple_type(reader, scope, synth, anon_simple_types,
-                                      anon_complex_types);
-                item_type = register_anon_simple_type(scope, std::move(st),
-                                                      anon_simple_types,
-                                                      anon_complex_types);
+                auto st = parse_simple_type(reader, scope, {});
+                children.push_back(std::move(st));
               } else {
                 skip_element(reader);
               }
@@ -759,7 +587,6 @@ namespace xb {
           // Bug 2: parse inline member type children (may coexist with
           // memberTypes attribute)
           std::size_t union_depth = reader.depth();
-          unsigned member_idx = 0;
           while (read_skip_ws(reader)) {
             if (reader.node_type() == xml_node_type::end_element &&
                 reader.depth() == union_depth)
@@ -767,12 +594,8 @@ namespace xb {
             if (reader.node_type() != xml_node_type::start_element) continue;
             if (reader.name().namespace_uri() == namespace_uri::xsd &&
                 reader.name().local_name() == "simpleType") {
-              std::string synth =
-                  name + "_member_" + std::to_string(member_idx++);
-              auto st = parse_simple_type(
-                  reader, scope, synth, anon_simple_types, anon_complex_types);
-              member_types.push_back(register_anon_simple_type(
-                  scope, std::move(st), anon_simple_types, anon_complex_types));
+              auto st = parse_simple_type(reader, scope, {});
+              children.push_back(std::move(st));
             } else {
               skip_element(reader);
             }
@@ -782,10 +605,12 @@ namespace xb {
         }
       }
 
-      auto st = simple_type(qname(scope.target_namespace, name), variety,
-                            std::move(base_type), std::move(facets),
-                            std::move(item_type), std::move(member_types),
-                            std::move(assertions));
+      auto st = simple_type(
+          name.empty() ? qname{} : qname(scope.target_namespace, name), variety,
+          std::move(base_type), std::move(facets), std::move(item_type),
+          std::move(member_types), std::move(assertions));
+      st.set_inline_types(std::move(children));
+      if (name.empty()) st.mark_anonymous();
       st.set_final_controls(final);
       if (ann) st.set_doc_annotation(std::move(*ann));
       return st;
@@ -819,7 +644,10 @@ namespace xb {
           }
           // More steps than elements: the groups are a cycle.
           if (head != nullptr && steps <= elements.size()) {
-            elements[i].set_type_name(head->type_name());
+            if (head->definition().simple() || head->definition().complex())
+              elements[i].set_definition(head->definition());
+            else
+              elements[i].set_type_name(head->type_name());
           }
         }
       }
@@ -831,9 +659,7 @@ namespace xb {
     //   2. name="..." type="..." — named attribute with type reference
     //   3. name="..." with inline <xs:simpleType> child (Bug 5)
     attribute_use
-    parse_attribute_use(xml_reader& reader, const schema_scope& scope,
-                        std::vector<simple_type>& anon_simple_types,
-                        const std::vector<complex_type>& anon_complex_types) {
+    parse_attribute_use(xml_reader& reader, const schema_scope& scope) {
       auto ref_str = opt_attr(reader, "ref");
       if (ref_str.has_value()) {
         auto ref_name = resolve_qname(reader, ref_str.value());
@@ -853,6 +679,7 @@ namespace xb {
       auto atype_str = opt_attr(reader, "type");
       auto form = opt_attr(reader, "form");
       qname atype;
+      inline_type definition;
       if (atype_str.has_value()) {
         atype = resolve_qname(reader, atype_str.value());
       }
@@ -872,11 +699,8 @@ namespace xb {
           if (reader.node_type() != xml_node_type::start_element) continue;
           if (reader.name().namespace_uri() == namespace_uri::xsd &&
               reader.name().local_name() == "simpleType") {
-            std::string synth = aname + "_type";
-            auto st = parse_simple_type(reader, scope, synth, anon_simple_types,
-                                        anon_complex_types);
-            atype = register_anon_simple_type(
-                scope, std::move(st), anon_simple_types, anon_complex_types);
+            auto st = parse_simple_type(reader, scope, {});
+            definition = inline_type(std::move(st));
           } else {
             skip_element(reader);
           }
@@ -892,7 +716,8 @@ namespace xb {
                            fix,
                            use.value_or("") == "prohibited",
                            false,
-                           std::move(ns)};
+                           std::move(ns),
+                           std::move(definition)};
     }
 
     // Forward declarations for parse_complex_type_body (needed by
@@ -903,18 +728,14 @@ namespace xb {
         std::vector<attribute_use>& attributes,
         std::vector<attribute_group_ref>& attr_group_refs,
         std::optional<wildcard>& attr_wildcard, bool& is_mixed,
-        std::vector<simple_type>& anon_simple_types,
-        std::vector<complex_type>& anon_complex_types,
         std::optional<open_content>& oc, std::vector<assertion>& assertions,
         std::optional<annotation>* out_annotation = nullptr);
 
     // Parse the anonymous xs:complexType on which the reader is.  The
-    // result has no name: the caller gives it one.
+    // result has no name.
     complex_type
-    parse_anonymous_complex_type(
-        xml_reader& reader, const schema_scope& scope,
-        std::vector<simple_type>& anon_simple_types,
-        std::vector<complex_type>& anon_complex_types) {
+    parse_anonymous_complex_type(xml_reader& reader,
+                                 const schema_scope& scope) {
       const auto block =
           controls(reader, "block", scope.declared->block_default());
       const auto final =
@@ -928,26 +749,22 @@ namespace xb {
       std::vector<assertion> assertions;
       parse_complex_type_body(reader, scope, content, attributes,
                               attribute_group_refs, attribute_wildcard, mixed,
-                              anon_simple_types, anon_complex_types, oc,
-                              assertions);
+                              oc, assertions);
       auto ct = complex_type(
           qname(), false, mixed, std::move(content), std::move(attributes),
           std::move(attribute_group_refs), std::move(attribute_wildcard),
           std::move(oc), std::move(assertions));
+      ct.mark_anonymous();
       ct.set_block_controls(block);
       ct.set_final_controls(final);
       return ct;
     }
 
     // Parse one xs:alternative.  The reader is on the start tag.  The type
-    // is the type attribute or an inline type (Bug 4).  The inline type is
-    // named from `elem_name` and `alt_idx`.  The result is empty when the
+    // is the type attribute or an inline type. The result is empty when the
     // alternative has neither.
     std::optional<type_alternative>
-    parse_alternative(xml_reader& reader, const schema_scope& scope,
-                      const std::string& elem_name, unsigned alt_idx,
-                      std::vector<simple_type>& anon_simple_types,
-                      std::vector<complex_type>& anon_complex_types) {
+    parse_alternative(xml_reader& reader, const schema_scope& scope) {
       auto test = opt_attr(reader, "test");
       auto type_str = opt_attr(reader, "type");
       std::optional<type_alternative> result;
@@ -956,8 +773,6 @@ namespace xb {
         skip_element(reader);
         result = type_alternative{test, type_name};
       } else {
-        std::string synth = elem_name + "_alt_" + std::to_string(alt_idx);
-        std::optional<qname> inline_type;
         std::size_t alt_depth = reader.depth();
         while (read_skip_ws(reader)) {
           if (reader.node_type() == xml_node_type::end_element &&
@@ -969,22 +784,15 @@ namespace xb {
             continue;
           }
           if (reader.name().local_name() == "simpleType") {
-            auto st = parse_simple_type(reader, scope, synth, anon_simple_types,
-                                        anon_complex_types);
-            inline_type = add_anonymous_simple_type(scope, synth, std::move(st),
-                                                    anon_simple_types,
-                                                    anon_complex_types);
+            auto st = parse_simple_type(reader, scope, {});
+            result = type_alternative{test, {}, inline_type(std::move(st))};
           } else if (reader.name().local_name() == "complexType") {
-            auto ct = parse_anonymous_complex_type(
-                reader, scope, anon_simple_types, anon_complex_types);
-            inline_type = add_anonymous_complex_type(
-                scope, synth, std::move(ct), anon_simple_types,
-                anon_complex_types);
+            auto ct = parse_anonymous_complex_type(reader, scope);
+            result = type_alternative{test, {}, inline_type(std::move(ct))};
           } else {
             skip_element(reader);
           }
         }
-        if (inline_type) { result = type_alternative{test, *inline_type}; }
       }
       return result;
     }
@@ -1087,13 +895,10 @@ namespace xb {
     // Optionally captures annotation if present.
     std::vector<type_alternative>
     parse_alternatives(xml_reader& reader, std::size_t elem_depth,
-                       const schema_scope& scope, const std::string& elem_name,
-                       std::vector<simple_type>& anon_simple_types,
-                       std::vector<complex_type>& anon_complex_types,
+                       const schema_scope& scope,
                        std::vector<identity_constraint>& ids,
                        std::optional<annotation>* out_annotation = nullptr) {
       std::vector<type_alternative> alts;
-      unsigned alt_idx = 0;
       while (read_skip_ws(reader)) {
         if (reader.node_type() == xml_node_type::end_element &&
             reader.depth() == elem_depth) {
@@ -1108,11 +913,8 @@ namespace xb {
           auto ann = parse_annotation(reader);
           if (ann && out_annotation) *out_annotation = std::move(*ann);
         } else if (reader.name().local_name() == "alternative") {
-          auto alternative =
-              parse_alternative(reader, scope, elem_name, alt_idx,
-                                anon_simple_types, anon_complex_types);
+          auto alternative = parse_alternative(reader, scope);
           if (alternative) { alts.push_back(std::move(*alternative)); }
-          ++alt_idx;
         } else if (!read_identity(reader, scope, ids)) {
           skip_element(reader);
         }
@@ -1123,6 +925,7 @@ namespace xb {
     // What an xs:element declaration has in its children.
     struct element_content {
       qname type_name; // xs:anyType when the schema gives no type
+      inline_type definition;
       bool typed = false;
       std::vector<type_alternative> alternatives;
       std::vector<identity_constraint> ids;
@@ -1136,20 +939,14 @@ namespace xb {
     // tag has no attributes).  `declared_type` is the type attribute.
     element_content
     parse_element_content(xml_reader& reader, const schema_scope& scope,
-                          const std::string& name,
-                          const std::optional<qname>& declared_type,
-                          std::vector<simple_type>& anon_simple_types,
-                          std::vector<complex_type>& anon_complex_types) {
+                          const std::optional<qname>& declared_type) {
       element_content content;
       if (declared_type) {
         content.type_name = *declared_type;
         content.typed = true;
-        content.alternatives = parse_alternatives(
-            reader, reader.depth(), scope, name, anon_simple_types,
-            anon_complex_types, content.ids, &content.doc);
+        content.alternatives = parse_alternatives(reader, reader.depth(), scope,
+                                                  content.ids, &content.doc);
       } else {
-        const std::string base = name + "_type";
-        unsigned alt_idx = 0;
         std::size_t depth = reader.depth();
         while (read_skip_ws(reader)) {
           if (reader.node_type() == xml_node_type::end_element &&
@@ -1167,23 +964,15 @@ namespace xb {
             auto ann = parse_annotation(reader);
             if (ann) content.doc = std::move(*ann);
           } else if (local == "simpleType") {
-            auto st = parse_simple_type(reader, scope, base, anon_simple_types,
-                                        anon_complex_types);
-            content.type_name = add_anonymous_simple_type(
-                scope, base, std::move(st), anon_simple_types,
-                anon_complex_types);
+            auto st = parse_simple_type(reader, scope, {});
+            content.definition = inline_type(std::move(st));
             content.typed = true;
           } else if (local == "complexType") {
-            auto ct = parse_anonymous_complex_type(
-                reader, scope, anon_simple_types, anon_complex_types);
-            content.type_name = add_anonymous_complex_type(
-                scope, base, std::move(ct), anon_simple_types,
-                anon_complex_types);
+            auto ct = parse_anonymous_complex_type(reader, scope);
+            content.definition = inline_type(std::move(ct));
             content.typed = true;
           } else if (local == "alternative") {
-            auto alternative =
-                parse_alternative(reader, scope, name, alt_idx++,
-                                  anon_simple_types, anon_complex_types);
+            auto alternative = parse_alternative(reader, scope);
             if (alternative) {
               content.alternatives.push_back(std::move(*alternative));
             }
@@ -1201,16 +990,12 @@ namespace xb {
     // Parse a particle's term (element, element ref, group ref, nested
     // compositor, or wildcard) from inside a compositor
     particle
-    parse_particle(xml_reader& reader, const schema_scope& scope,
-                   std::vector<simple_type>& anon_simple_types,
-                   std::vector<complex_type>& anon_complex_types);
+    parse_particle(xml_reader& reader, const schema_scope& scope);
 
     // Parse a model group (sequence, choice, all) and its particle children
     model_group
     parse_compositor(xml_reader& reader, compositor_kind kind,
-                     const schema_scope& scope,
-                     std::vector<simple_type>& anon_simple_types,
-                     std::vector<complex_type>& anon_complex_types) {
+                     const schema_scope& scope) {
       model_group mg(kind);
       std::size_t depth = reader.depth();
 
@@ -1226,8 +1011,7 @@ namespace xb {
         }
 
         if (reader.name().local_name() != "annotation") {
-          mg.add_particle(parse_particle(reader, scope, anon_simple_types,
-                                         anon_complex_types));
+          mg.add_particle(parse_particle(reader, scope));
         } else {
           skip_element(reader);
         }
@@ -1239,9 +1023,7 @@ namespace xb {
     // Parse a local xs:element declaration (an element without ref).  The
     // reader is on the start tag.
     element_decl
-    parse_local_element(xml_reader& reader, const schema_scope& scope,
-                        std::vector<simple_type>& anon_simple_types,
-                        std::vector<complex_type>& anon_complex_types) {
+    parse_local_element(xml_reader& reader, const schema_scope& scope) {
       // The attributes must be read before the children (the reader holds
       // the attributes of the open element only).
       auto name = req_attr(reader, "name");
@@ -1259,14 +1041,14 @@ namespace xb {
         declared_type = resolve_qname(reader, type_str.value());
       }
 
-      auto content =
-          parse_element_content(reader, scope, name, declared_type,
-                                anon_simple_types, anon_complex_types);
+      auto content = parse_element_content(reader, scope, declared_type);
       auto decl =
           element_decl(scope.local_element_name(name, form), content.type_name,
                        nillable, abstract, default_value, fixed_value,
                        std::nullopt, std::move(content.alternatives));
       decl.set_namespaces(std::move(ns));
+      if (content.definition.simple() || content.definition.complex())
+        decl.set_definition(std::move(content.definition));
       decl.set_identities(std::move(content.ids));
       decl.set_block_controls(block);
       return decl;
@@ -1278,12 +1060,9 @@ namespace xb {
     // with the compositor as its only particle.
     model_group
     parse_top_compositor(xml_reader& reader, compositor_kind kind,
-                         const schema_scope& scope,
-                         std::vector<simple_type>& anon_simple_types,
-                         std::vector<complex_type>& anon_complex_types) {
+                         const schema_scope& scope) {
       const occurrence occurs = parse_occurrence(reader);
-      model_group group = parse_compositor(
-          reader, kind, scope, anon_simple_types, anon_complex_types);
+      model_group group = parse_compositor(reader, kind, scope);
       if (occurs == occurrence{}) {
         return group;
       } else {
@@ -1295,9 +1074,7 @@ namespace xb {
     }
 
     particle
-    parse_particle(xml_reader& reader, const schema_scope& scope,
-                   std::vector<simple_type>& anon_simple_types,
-                   std::vector<complex_type>& anon_complex_types) {
+    parse_particle(xml_reader& reader, const schema_scope& scope) {
       occurrence occurs = parse_occurrence(reader);
       const auto& local = reader.name().local_name();
 
@@ -1309,9 +1086,7 @@ namespace xb {
           return particle(element_ref{ref_qname}, occurs);
         }
 
-        return particle(parse_local_element(reader, scope, anon_simple_types,
-                                            anon_complex_types),
-                        occurs);
+        return particle(parse_local_element(reader, scope), occurs);
       }
 
       if (local == "group") {
@@ -1332,8 +1107,7 @@ namespace xb {
         if (local == "choice") ck = compositor_kind::choice;
         if (local == "all") ck = compositor_kind::all;
 
-        auto mg = parse_compositor(reader, ck, scope, anon_simple_types,
-                                   anon_complex_types);
+        auto mg = parse_compositor(reader, ck, scope);
         return particle(std::make_unique<model_group>(std::move(mg)), occurs);
       }
 
@@ -1387,13 +1161,10 @@ namespace xb {
     // element the result is false, and the reader does not move.
     bool
     parse_attribute_child(xml_reader& reader, const schema_scope& scope,
-                          std::vector<simple_type>& anon_simple_types,
-                          const std::vector<complex_type>& anon_complex_types,
                           complex_type_parts& parts) {
       const std::string local = reader.name().local_name();
       if (local == "attribute") {
-        parts.attributes.push_back(parse_attribute_use(
-            reader, scope, anon_simple_types, anon_complex_types));
+        parts.attributes.push_back(parse_attribute_use(reader, scope));
         return true;
       } else if (local == "attributeGroup") {
         auto ref_str = req_attr(reader, "ref");
@@ -1430,11 +1201,9 @@ namespace xb {
 
     // Parse an xs:extension or xs:restriction inside xs:simpleContent.
     void
-    parse_simple_content_derivation(
-        xml_reader& reader, const schema_scope& scope,
-        std::vector<simple_type>& anon_simple_types,
-        const std::vector<complex_type>& anon_complex_types,
-        complex_type_parts& parts) {
+    parse_simple_content_derivation(xml_reader& reader,
+                                    const schema_scope& scope,
+                                    complex_type_parts& parts) {
       const auto derivation = derivation_method_of(reader.name().local_name());
       auto base_name = resolve_qname(reader, req_attr(reader, "base"));
       facet_set facets;
@@ -1450,8 +1219,7 @@ namespace xb {
           skip_element(reader);
           continue;
         }
-        if (parse_attribute_child(reader, scope, anon_simple_types,
-                                  anon_complex_types, parts)) {
+        if (parse_attribute_child(reader, scope, parts)) {
           // The attribute children are in `parts` already.
         } else if (reader.name().local_name() == "assert") {
           parts.assertions.push_back(
@@ -1473,11 +1241,9 @@ namespace xb {
 
     // Parse an xs:extension or xs:restriction inside xs:complexContent.
     void
-    parse_complex_content_derivation(
-        xml_reader& reader, const schema_scope& scope,
-        std::vector<simple_type>& anon_simple_types,
-        std::vector<complex_type>& anon_complex_types,
-        complex_type_parts& parts) {
+    parse_complex_content_derivation(xml_reader& reader,
+                                     const schema_scope& scope,
+                                     complex_type_parts& parts) {
       const auto derivation = derivation_method_of(reader.name().local_name());
       auto base_name = resolve_qname(reader, req_attr(reader, "base"));
 
@@ -1495,8 +1261,7 @@ namespace xb {
         }
         const std::string local = reader.name().local_name();
         if (is_compositor_name(local)) {
-          mg = parse_top_compositor(reader, compositor_kind_of(local), scope,
-                                    anon_simple_types, anon_complex_types);
+          mg = parse_top_compositor(reader, compositor_kind_of(local), scope);
         } else if (local == "group") {
           // Group ref inside extension/restriction: the group's content in
           // a sequence model group.
@@ -1507,8 +1272,7 @@ namespace xb {
           parts.assertions.push_back(
               {req_attr(reader, "test"), xpath_namespace(reader, scope)});
           skip_element(reader);
-        } else if (!parse_attribute_child(reader, scope, anon_simple_types,
-                                          anon_complex_types, parts)) {
+        } else if (!parse_attribute_child(reader, scope, parts)) {
           skip_element(reader);
         }
       }
@@ -1547,10 +1311,7 @@ namespace xb {
                             std::vector<attribute_use>& attributes,
                             std::vector<attribute_group_ref>& attr_group_refs,
                             std::optional<wildcard>& attr_wildcard,
-                            bool& is_mixed,
-                            std::vector<simple_type>& anon_simple_types,
-                            std::vector<complex_type>& anon_complex_types,
-                            std::optional<open_content>& oc,
+                            bool& is_mixed, std::optional<open_content>& oc,
                             std::vector<assertion>& assertions,
                             std::optional<annotation>* out_annotation) {
       const bool apply_defaults =
@@ -1580,8 +1341,7 @@ namespace xb {
           if (ann && out_annotation) *out_annotation = std::move(*ann);
         } else if (is_compositor_name(local)) {
           auto mg =
-              parse_top_compositor(reader, compositor_kind_of(local), scope,
-                                   anon_simple_types, anon_complex_types);
+              parse_top_compositor(reader, compositor_kind_of(local), scope);
           content = content_type(element_content_kind(is_mixed),
                                  complex_content(qname(),
                                                  derivation_method::restriction,
@@ -1598,16 +1358,14 @@ namespace xb {
           }
         } else if (local == "simpleContent") {
           parse_derivation_children(reader, [&] {
-            parse_simple_content_derivation(reader, scope, anon_simple_types,
-                                            anon_complex_types, parts);
+            parse_simple_content_derivation(reader, scope, parts);
           });
         } else if (local == "complexContent") {
           if (const auto mixed = opt_attr(reader, "mixed")) {
             is_mixed = parse_boolean(*mixed);
           }
           parse_derivation_children(reader, [&] {
-            parse_complex_content_derivation(reader, scope, anon_simple_types,
-                                             anon_complex_types, parts);
+            parse_complex_content_derivation(reader, scope, parts);
           });
         } else if (local == "assert") {
           assertions.push_back(
@@ -1615,8 +1373,7 @@ namespace xb {
           skip_element(reader);
         } else if (local == "openContent") {
           oc = parse_open_content(reader, scope.target_namespace);
-        } else if (!parse_attribute_child(reader, scope, anon_simple_types,
-                                          anon_complex_types, parts)) {
+        } else if (!parse_attribute_child(reader, scope, parts)) {
           skip_element(reader);
         }
       }
@@ -1635,9 +1392,7 @@ namespace xb {
     // Parse a global xs:element declaration.  The reader is on the start
     // tag.
     global_element
-    parse_global_element(xml_reader& reader, const schema_scope& scope,
-                         std::vector<simple_type>& anon_simple_types,
-                         std::vector<complex_type>& anon_complex_types) {
+    parse_global_element(xml_reader& reader, const schema_scope& scope) {
       // The attributes must be read before the children (the reader holds
       // the attributes of the open element only).
       auto name = req_attr(reader, "name");
@@ -1669,14 +1424,14 @@ namespace xb {
         declared_type = resolve_qname(reader, type_str.value());
       }
 
-      auto content =
-          parse_element_content(reader, scope, name, declared_type,
-                                anon_simple_types, anon_complex_types);
+      auto content = parse_element_content(reader, scope, declared_type);
       auto declaration =
           element_decl(qname(scope.target_namespace, name), content.type_name,
                        nillable, abstract, default_val, fixed_val, subst_group,
                        std::move(content.alternatives));
       declaration.set_namespaces(std::move(ns));
+      if (content.definition.simple() || content.definition.complex())
+        declaration.set_definition(std::move(content.definition));
       declaration.set_identities(std::move(content.ids));
       declaration.set_block_controls(block);
       declaration.set_final_controls(final);
@@ -1722,10 +1477,6 @@ namespace xb {
     std::string target_ns = scope.target_namespace;
 
     // Build namespace context from the schema element
-    // Vectors for collecting anonymous types
-    std::vector<simple_type> anon_simple_types;
-    std::vector<complex_type> anon_complex_types;
-
     // The global elements.  `has_no_type[i]` is true when the schema gives
     // no type for `declared_elements[i]`.
     std::vector<element_decl> declared_elements;
@@ -1747,8 +1498,7 @@ namespace xb {
       const auto& local = reader.name().local_name();
 
       if (local == "element") {
-        auto global = parse_global_element(reader, scope, anon_simple_types,
-                                           anon_complex_types);
+        auto global = parse_global_element(reader, scope);
         declared_elements.push_back(std::move(global.declaration));
         has_no_type.push_back(!global.typed);
       } else if (local == "attribute") {
@@ -1758,6 +1508,7 @@ namespace xb {
         auto fixed_val = opt_attr(reader, "fixed");
         auto ns = bindings_of(reader, fixed_val ? fixed_val : default_val);
         qname type_name;
+        inline_type definition;
         if (type_str.has_value()) {
           type_name = resolve_qname(reader, type_str.value());
           skip_element(reader);
@@ -1771,11 +1522,8 @@ namespace xb {
             if (reader.node_type() != xml_node_type::start_element) continue;
             if (reader.name().namespace_uri() == namespace_uri::xsd &&
                 reader.name().local_name() == "simpleType") {
-              std::string synth = name + "_type";
-              auto st = parse_simple_type(
-                  reader, scope, synth, anon_simple_types, anon_complex_types);
-              type_name = register_anon_simple_type(
-                  scope, std::move(st), anon_simple_types, anon_complex_types);
+              auto st = parse_simple_type(reader, scope, {});
+              definition = inline_type(std::move(st));
             } else {
               skip_element(reader);
             }
@@ -1783,12 +1531,12 @@ namespace xb {
         }
         auto decl = attribute_decl(qname(target_ns, name), type_name,
                                    default_val, fixed_val);
+        if (definition.simple()) decl.set_definition(std::move(definition));
         decl.set_namespaces(std::move(ns));
         result.add_attribute(std::move(decl));
       } else if (local == "simpleType") {
         auto name = req_attr(reader, "name");
-        auto st = parse_simple_type(reader, scope, name, anon_simple_types,
-                                    anon_complex_types);
+        auto st = parse_simple_type(reader, scope, name);
         result.add_simple_type(std::move(st));
       } else if (local == "complexType") {
         auto name = req_attr(reader, "name");
@@ -1808,8 +1556,7 @@ namespace xb {
         std::optional<annotation> ct_ann;
 
         parse_complex_type_body(reader, scope, ct_content, ct_attrs, ct_agrefs,
-                                ct_awild, mixed, anon_simple_types,
-                                anon_complex_types, ct_oc, ct_asserts, &ct_ann);
+                                ct_awild, mixed, ct_oc, ct_asserts, &ct_ann);
 
         auto ct = complex_type(qname(target_ns, name), abstract, mixed,
                                std::move(ct_content), std::move(ct_attrs),
@@ -1837,8 +1584,7 @@ namespace xb {
           }
           const std::string gl = reader.name().local_name();
           if (is_compositor_name(gl)) {
-            mg = parse_compositor(reader, compositor_kind_of(gl), scope,
-                                  anon_simple_types, anon_complex_types);
+            mg = parse_compositor(reader, compositor_kind_of(gl), scope);
           } else {
             skip_element(reader);
           }
@@ -1866,8 +1612,7 @@ namespace xb {
             continue;
           }
           if (reader.name().local_name() == "attribute") {
-            attrs.push_back(parse_attribute_use(
-                reader, scope, anon_simple_types, anon_complex_types));
+            attrs.push_back(parse_attribute_use(reader, scope));
           } else if (reader.name().local_name() == "attributeGroup") {
             auto ref_str = req_attr(reader, "ref");
             agrefs.push_back(
@@ -1911,19 +1656,6 @@ namespace xb {
     inherit_substitution_group_types(declared_elements, has_no_type);
     for (auto& ed : declared_elements) {
       result.add_element(std::move(ed));
-    }
-
-    // A named type that comes after an anonymous type can have the name of
-    // that type.  The parser does not rename it.
-    require_no_named_type_with_anonymous_name(scope, anon_simple_types,
-                                              anon_complex_types);
-
-    // Add anonymous types to the schema
-    for (auto& st : anon_simple_types) {
-      result.add_simple_type(std::move(st));
-    }
-    for (auto& ct : anon_complex_types) {
-      result.add_complex_type(std::move(ct));
     }
 
     return result;

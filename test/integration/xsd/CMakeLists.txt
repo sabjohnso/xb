@@ -61,7 +61,15 @@ add_dependencies(xsd_translate_generate xb)
 
 # Only compile the xs namespace source — xml_ns has a codegen bug with empty
 # enum values that needs to be fixed separately.
-add_library(xb_xsd_generated_lib STATIC ${XSD_GEN_CPP} xsd_parse_stubs.cpp)
+add_library(xb_xsd_generated_lib STATIC)
+if(CMAKE_CONFIGURATION_TYPES)
+  foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES)
+    target_sources(xb_xsd_generated_lib PRIVATE
+      "$<$<CONFIG:${config}>:${CMAKE_CURRENT_BINARY_DIR}/xsd_generated/${config}/xml_schema.cpp>")
+  endforeach()
+else()
+  target_sources(xb_xsd_generated_lib PRIVATE ${XSD_GEN_CPP})
+endif()
 add_dependencies(xb_xsd_generated_lib xsd_translate_generate)
 target_include_directories(xb_xsd_generated_lib PUBLIC ${XSD_GEN_DIR})
 target_link_libraries(xb_xsd_generated_lib PUBLIC xb::library)

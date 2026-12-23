@@ -84,6 +84,7 @@ namespace xb {
     bool inline_methods = true;
     bool generate_member_docs = false;
     std::string doc_comment;
+    bool read_only = false;
 
     bool
     operator==(const cpp_class&) const = default;

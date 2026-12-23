@@ -45,7 +45,9 @@ namespace xb::validation::detail {
   type_checkers::type_checkers(const schema_index& index,
                                const simple_type_options& options)
       : index_(index), options_(options) {
-    universe_.add(all_simple_types(index));
+    // This is a projection of the existing component index. Reindexing a
+    // subset would lose the owners of inline types and change their keys.
+    universe_.schemas().push_back(all_simple_types(index));
   }
 
   const simple_type*

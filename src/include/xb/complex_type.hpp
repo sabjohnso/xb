@@ -16,7 +16,10 @@
 namespace xb {
 
   class complex_type {
+    friend class component_index;
     qname name_;
+    bool anonymous_ = false;
+    std::string declaration_hint_;
     bool abstract_ = false;
     bool mixed_ = false;
     content_type content_;
@@ -72,6 +75,21 @@ namespace xb {
     complex_type(complex_type&&) = default;
     complex_type&
     operator=(complex_type&&) = default;
+
+    const std::string&
+    declaration_hint() const {
+      return declaration_hint_;
+    }
+
+    bool
+    anonymous() const {
+      return anonymous_;
+    }
+
+    void
+    mark_anonymous() {
+      anonymous_ = true;
+    }
 
     const qname&
     name() const {
@@ -154,7 +172,8 @@ namespace xb {
 
     bool
     operator==(const complex_type& other) const {
-      return name_ == other.name_ && same_definition(other);
+      return name_ == other.name_ && anonymous_ == other.anonymous_ &&
+             same_definition(other);
     }
   };
 

@@ -21,7 +21,8 @@ xb generate [OPTIONS] SCHEMA...
 | `--namespace-map` | `-n` | -- | Namespace mapping (URI=NS). Repeatable |
 | `--header-only` | -- | -- | Generate single .hpp file |
 | `--file-per-type` | -- | -- | Generate one header per type |
-| `--encapsulation` | -- | `raw-struct` | `raw-struct` or `wrapped` |
+| `--encapsulation` | -- | `raw-struct` | `raw-struct`, `wrapped`, or `read-only` for getters without public setters |
+| `--anonymous-type-prefix` | -- | empty | Prefix for generated names of anonymous XSD types |
 | `--namespace-style` | -- | `short` | `short` (last URI segment) or `full` (mangled URI) |
 | `--header-suffix` | -- | `.hpp` | Suffix for generated headers |
 | `--source-suffix` | -- | `.cpp` | Suffix for generated sources |
@@ -33,7 +34,7 @@ xb generate [OPTIONS] SCHEMA...
 | `--separate-fwd-header` | -- | -- | Emit separate `_fwd` header files |
 | `--no-format` | -- | -- | Skip clang-format post-processing |
 | `--encoding` | -- | -- | BES file for binary type generation |
-| `--validation-level` | -- | `full` | Binary validation: `full`, `structural`, `discriminant` |
+| `--validation-level` | -- | `full` | [Binary validation](../binary-encoding/validation-levels.md) with `full`, `structural`, or `discriminant` |
 | `--binary-only` | -- | -- | Generate only binary types (suppress XML types) |
 | `--list-outputs` | -- | -- | Print expected output filenames and exit |
 
@@ -78,6 +79,12 @@ xb sample-doc --element NAME [OPTIONS] SCHEMA...
 | `--populate-optional` | -- | Include optional elements and attributes |
 | `--max-depth` | `20` | Recursion depth limit |
 | `--output` | stdout | Output file |
+
+The generator plans the document before writing it. It can omit optional
+recursive content or select a terminating choice. If a required cycle has
+no finite expansion, generation fails before emitting the root tag. For a
+union attribute, the generator tries members in declaration order and
+checks the candidate against both the member and the union.
 
 #### Examples
 

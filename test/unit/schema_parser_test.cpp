@@ -35,6 +35,14 @@ parse_xsd(const std::string& xml) {
   return parser.parse(reader);
 }
 
+// These tests inspect the component index used by schema consumers.
+static schema
+indexed_xsd(const std::string& xml) {
+  schema_set ss;
+  ss.add(parse_xsd(xml));
+  return std::move(ss.schemas().front());
+}
+
 // 1. Empty schema
 TEST_CASE("schema_parser: empty schema", "[schema_parser]") {
   auto s =
@@ -575,11 +583,12 @@ TEST_CASE("schema_parser: anonymous complex type on element",
     </xs:schema>
   )");
   REQUIRE(s.elements().size() == 1);
-  // Anonymous type gets synthetic name: element_name + "_type"
-  CHECK(s.elements()[0].type_name() == qname("urn:test", "order_type"));
-
-  REQUIRE(s.complex_types().size() == 1);
-  CHECK(s.complex_types()[0].name() == qname("urn:test", "order_type"));
+  const auto& e = s.elements().front();
+  CHECK(e.type_name() == qname{});
+  CHECK(s.complex_types().empty());
+  REQUIRE(e.definition().complex());
+  CHECK(e.definition().complex()->name() == qname{});
+  CHECK(e.definition().complex()->anonymous());
 }
 
 TEST_CASE("schema_parser: anonymous simple type on element",
@@ -598,10 +607,12 @@ TEST_CASE("schema_parser: anonymous simple type on element",
     </xs:schema>
   )");
   REQUIRE(s.elements().size() == 1);
-  CHECK(s.elements()[0].type_name() == qname("urn:test", "status_type"));
-
-  REQUIRE(s.simple_types().size() == 1);
-  CHECK(s.simple_types()[0].name() == qname("urn:test", "status_type"));
+  const auto& e = s.elements().front();
+  CHECK(e.type_name() == qname{});
+  CHECK(s.simple_types().empty());
+  REQUIRE(e.definition().simple());
+  CHECK(e.definition().simple()->name() == qname{});
+  CHECK(e.definition().simple()->anonymous());
 }
 
 // 28. Nillable and abstract elements
@@ -1189,15 +1200,14 @@ TEST_CASE("schema_parser: no annotation", "[schema_parser]") {
 }
 
 // ---------------------------------------------------------------------------
-// Duplicate anonymous type deduplication
+// Anonymous component identities
 // ---------------------------------------------------------------------------
 
 TEST_CASE("schema_parser: identical anonymous types across complex types "
-          "are deduplicated",
+          "keep distinct identities",
           "[schema_parser]") {
   // Two complex types both have a "timestamp" element with identical
-  // inline xs:simpleType restriction.  Without deduplication, the parser
-  // synthesizes "timestamp_type" twice and schema_set::resolve() throws.
+  // inline xs:simpleType restrictions. Both must resolve.
   auto s = parse_xsd(R"(
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                targetNamespace="urn:test" xmlns:t="urn:test">
@@ -1228,26 +1238,26 @@ TEST_CASE("schema_parser: identical anonymous types across complex types "
     </xs:schema>
   )");
 
-  // Should parse without throwing — identical anonymous types merged
+  // Identical definitions remain distinct components.
   xb::schema_set ss;
   ss.add(std::move(s));
   CHECK_NOTHROW(ss.resolve());
 
-  // Both elements should reference the same type
+  // Each element owns its type.
   auto* add_order = ss.find_complex_type(qname("urn:test", "AddOrder"));
   auto* trade = ss.find_complex_type(qname("urn:test", "Trade"));
   REQUIRE(add_order != nullptr);
   REQUIRE(trade != nullptr);
 
-  // The deduplication should produce exactly one timestamp_type
-  CHECK(ss.find_simple_type(qname("urn:test", "timestamp_type")) != nullptr);
+  CHECK(ss.find_simple_type(qname("urn:test", "timestamp_type")) == nullptr);
+  CHECK(ss.schemas().front().simple_types().size() == 2);
 }
 
 TEST_CASE("schema_parser: different anonymous types with same element name "
           "get distinct names",
           "[schema_parser]") {
   // Two complex types both have a "value" element but with DIFFERENT
-  // inline restrictions.  These must get distinct synthesized names.
+  // inline restrictions.  These must keep distinct identities.
   auto s = parse_xsd(R"(
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                targetNamespace="urn:test" xmlns:t="urn:test">
@@ -1314,25 +1324,13 @@ TEST_CASE("schema_parser: list with inline item type",
   }
   REQUIRE(list_st != nullptr);
   CHECK(list_st->variety() == simple_type_variety::list);
-  REQUIRE(list_st->item_type_name().has_value());
-
-  // The inline item type should have been synthesized as an anonymous type
-  auto item_name = list_st->item_type_name().value();
-  CHECK(!item_name.local_name().empty());
-
-  // The synthesized type should exist as a registered simple type
-  bool found_item = false;
-  for (const auto& st : s.simple_types()) {
-    if (st.name() == item_name) {
-      found_item = true;
-      CHECK(st.variety() == simple_type_variety::atomic);
-      CHECK(st.facets().enumeration.size() == 2);
-      CHECK(st.facets().enumeration[0] == "extension");
-      CHECK(st.facets().enumeration[1] == "restriction");
-      break;
-    }
-  }
-  CHECK(found_item);
+  CHECK_FALSE(list_st->item_type_name());
+  REQUIRE(list_st->inline_types().size() == 1);
+  const auto& item = list_st->inline_types().front();
+  CHECK(item.name() == qname{});
+  CHECK(item.variety() == simple_type_variety::atomic);
+  CHECK(item.facets().enumeration ==
+        std::vector<std::string>{"extension", "restriction"});
 }
 
 // Bug 2: xs:union with inline member types
@@ -1370,7 +1368,7 @@ TEST_CASE("schema_parser: union with inline member types",
   }
   REQUIRE(union_st != nullptr);
   CHECK(union_st->variety() == simple_type_variety::union_type);
-  REQUIRE(union_st->member_type_names().size() == 2);
+  REQUIRE(union_st->inline_types().size() == 2);
 }
 
 // Bug 2b: xs:union with mixed memberTypes attribute and inline children
@@ -1403,7 +1401,8 @@ TEST_CASE("schema_parser: union with mixed attribute and inline members",
   REQUIRE(union_st != nullptr);
   CHECK(union_st->variety() == simple_type_variety::union_type);
   // Should have 2 members: xs:string from attribute + inline anonymous type
-  REQUIRE(union_st->member_type_names().size() == 2);
+  REQUIRE(union_st->member_type_names().size() == 1);
+  CHECK(union_st->inline_types().size() == 1);
   CHECK(union_st->member_type_names()[0] == qname(xs_ns, "string"));
 }
 
@@ -1435,8 +1434,9 @@ TEST_CASE("schema_parser: restriction with inline base type",
   }
   REQUIRE(restr_st != nullptr);
   CHECK(restr_st->variety() == simple_type_variety::atomic);
-  // Base type should reference the synthesized anonymous list type
-  CHECK(!restr_st->base_type_name().local_name().empty());
+  CHECK(restr_st->base_type_name() == qname{});
+  REQUIRE(restr_st->inline_types().size() == 1);
+  CHECK(restr_st->inline_types()[0].variety() == simple_type_variety::list);
   CHECK(restr_st->facets().min_length.has_value());
   CHECK(restr_st->facets().min_length.value() == 1);
 }
@@ -1468,8 +1468,8 @@ TEST_CASE("schema_parser: alternative with inline type",
   REQUIRE(s.elements().size() == 1);
   const auto& elem = s.elements()[0];
   REQUIRE(elem.type_alternatives().size() == 1);
-  // The inline type should have a synthesized name
-  CHECK(!elem.type_alternatives()[0].type_name.local_name().empty());
+  CHECK(elem.type_alternatives()[0].type_name == qname{});
+  CHECK(elem.type_alternatives()[0].definition.complex());
 }
 
 // Bug 5: xs:attribute with inline simple type
@@ -1498,19 +1498,10 @@ TEST_CASE("schema_parser: attribute with inline simple type in complex type",
   REQUIRE(s.complex_types().size() == 1);
   const auto& ct = s.complex_types()[0];
   REQUIRE(ct.attributes().size() == 1);
-  // The attribute should have a type, not an empty qname
-  CHECK(!ct.attributes()[0].type_name.local_name().empty());
-
-  // The synthesized type should exist
-  bool found = false;
-  for (const auto& st : s.simple_types()) {
-    if (st.name() == ct.attributes()[0].type_name) {
-      found = true;
-      CHECK(st.facets().enumeration.size() == 3);
-      break;
-    }
-  }
-  CHECK(found);
+  CHECK(ct.attributes()[0].type_name == qname{});
+  const auto* st = ct.attributes()[0].definition.simple();
+  REQUIRE(st);
+  CHECK(st->facets().enumeration.size() == 3);
 }
 
 // ===== Group ref inside complexContent extension =====
@@ -1605,8 +1596,8 @@ namespace {
 
   const complex_type&
   root_anon_type(const schema& s) {
-    REQUIRE(s.complex_types().size() == 1);
-    return s.complex_types()[0];
+    REQUIRE(s.elements().front().definition().complex());
+    return *s.elements().front().definition().complex();
   }
 
   qname
@@ -1695,7 +1686,7 @@ TEST_CASE("schema_parser: global elements keep the target namespace",
 
 TEST_CASE("schema_parser: nested anonymous types use the schema defaults",
           "[schema_parser][form]") {
-  auto s = parse_xsd(R"(
+  auto s = indexed_xsd(R"(
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                targetNamespace="urn:form"
                elementFormDefault="qualified">
@@ -1897,7 +1888,7 @@ TEST_CASE("schema_parser: form applies inside a named group",
 
 TEST_CASE("schema_parser: form applies inside an alternative inline type",
           "[schema_parser][form]") {
-  auto s = parse_xsd(qualified_defaults_schema(R"(
+  auto s = indexed_xsd(qualified_defaults_schema(R"(
     <xs:element name="root" type="xs:anyType">
       <xs:alternative test="@k = 'a'">
         <xs:complexType>
@@ -1922,7 +1913,7 @@ TEST_CASE("schema_parser: form applies inside an alternative inline type",
 // particle.
 TEST_CASE("schema_parser: annotation in a compositor is not a particle",
           "[schema_parser][annotation]") {
-  auto s = parse_xsd(R"(
+  auto s = indexed_xsd(R"(
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                targetNamespace="urn:test" xmlns:tns="urn:test">
       <xs:complexType name="T">
@@ -1955,8 +1946,7 @@ TEST_CASE("schema_parser: annotation in a compositor is not a particle",
 // Laws:
 //   - A declaration keeps every attribute of its start tag, whatever its
 //     children are.
-//   - Every anonymous type has a name that no other type has, or it is the
-//     same type as another anonymous type with the same definition.
+//   - Each inline definition has its own identity in the component index.
 //   - An xs:boolean attribute is true for "true" and "1", false for "false"
 //     and "0", with the whitespace around the value removed.
 // ---------------------------------------------------------------------------
@@ -2069,8 +2059,8 @@ namespace {
 
   schema
   parse_local_element(const std::string& element) {
-    return parse_xsd(xsd_text("<xs:complexType name=\"T\"><xs:sequence>" +
-                              element + "</xs:sequence></xs:complexType>"));
+    return indexed_xsd(xsd_text("<xs:complexType name=\"T\"><xs:sequence>" +
+                                element + "</xs:sequence></xs:complexType>"));
   }
 
 } // namespace
@@ -2118,7 +2108,7 @@ TEST_CASE("schema_parser: anyAttribute in simpleContent is kept",
           "[schema_parser][conformance]") {
   for (const std::string derivation : {"extension", "restriction"}) {
     CAPTURE(derivation);
-    const auto s = parse_xsd(xsd_text(
+    const auto s = indexed_xsd(xsd_text(
         "<xs:complexType name=\"T\"><xs:simpleContent><xs:" + derivation +
         " base=\"xs:string\"><xs:attribute name=\"k\" type=\"xs:string\"/>"
         "<xs:anyAttribute namespace=\"##other\" processContents=\"lax\"/>"
@@ -2137,7 +2127,7 @@ TEST_CASE("schema_parser: anyAttribute in simpleContent is kept",
 TEST_CASE("schema_parser: a local and a global anonymous complex type with "
           "one element name get two names",
           "[schema_parser][conformance][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:element name="r"><xs:complexType><xs:sequence>
       <xs:element name="a"><xs:complexType>
         <xs:attribute name="local" type="xs:string"/>
@@ -2164,7 +2154,7 @@ TEST_CASE("schema_parser: a local and a global anonymous complex type with "
 TEST_CASE("schema_parser: a local and a global anonymous simple type with "
           "one element name get two names",
           "[schema_parser][conformance][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="T"><xs:sequence>
       <xs:element name="a"><xs:simpleType>
         <xs:restriction base="xs:int"><xs:minInclusive value="1"/>
@@ -2186,12 +2176,12 @@ TEST_CASE("schema_parser: a local and a global anonymous simple type with "
   CHECK_FALSE(local_type->facets().max_inclusive.has_value());
 }
 
-TEST_CASE("schema_parser: two identical global anonymous simple types are "
-          "not duplicated",
+TEST_CASE("schema_parser: identical local and global definitions have distinct "
+          "identities",
           "[schema_parser][conformance][anonymous]") {
   // A local element before the global element has the same name and the
-  // same definition: one type is enough.
-  const auto s = parse_xsd(xsd_text(R"(
+  // same definition. Each declaration owns a separate type.
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="T"><xs:sequence>
       <xs:element name="a"><xs:simpleType>
         <xs:restriction base="xs:int"><xs:minInclusive value="1"/>
@@ -2201,15 +2191,15 @@ TEST_CASE("schema_parser: two identical global anonymous simple types are "
       <xs:restriction base="xs:int"><xs:minInclusive value="1"/>
       </xs:restriction></xs:simpleType></xs:element>)"));
   CHECK(type_names_are_unique(s));
-  CHECK(s.simple_types().size() == 1);
-  CHECK(global_declaration(s, "a")->type_name() ==
+  CHECK(s.simple_types().size() == 2);
+  CHECK(global_declaration(s, "a")->type_name() !=
         local_declaration(s, "a")->type_name());
 }
 
 TEST_CASE("schema_parser: an anonymous simple type and an anonymous complex "
           "type with one element name get two names",
           "[schema_parser][conformance][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="T1"><xs:sequence>
       <xs:element name="a"><xs:simpleType>
         <xs:restriction base="xs:int"/></xs:simpleType></xs:element>
@@ -2227,7 +2217,7 @@ TEST_CASE("schema_parser: an anonymous simple type and an anonymous complex "
 TEST_CASE("schema_parser: a named type does not hide an anonymous type "
           "with the name that the anonymous type would get",
           "[schema_parser][conformance][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="a_type">
       <xs:attribute name="named" type="xs:string"/>
     </xs:complexType>
@@ -2247,7 +2237,7 @@ TEST_CASE("schema_parser: a named type does not hide an anonymous type "
 TEST_CASE("schema_parser: a named simple type does not hide an anonymous "
           "simple type with the name that the anonymous type would get",
           "[schema_parser][conformance][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:simpleType name="a_type">
       <xs:restriction base="xs:string"><xs:maxLength value="3"/>
       </xs:restriction></xs:simpleType>
@@ -2261,10 +2251,10 @@ TEST_CASE("schema_parser: a named simple type does not hide an anonymous "
   CHECK(anonymous->facets().min_length == std::optional<std::size_t>(5));
 }
 
-TEST_CASE("schema_parser: two identical anonymous complex types share one "
-          "name",
-          "[schema_parser][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+TEST_CASE(
+    "schema_parser: identical anonymous complex types have distinct identities",
+    "[schema_parser][anonymous]") {
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="P1"><xs:sequence>
       <xs:element name="x"><xs:complexType>
         <xs:attribute name="k" type="xs:string"/></xs:complexType></xs:element>
@@ -2275,15 +2265,15 @@ TEST_CASE("schema_parser: two identical anonymous complex types share one "
     </xs:sequence></xs:complexType>)"));
   const auto decls = local_declarations(s);
   REQUIRE(decls.size() == 2);
-  CHECK(decls[0]->type_name() == decls[1]->type_name());
+  CHECK(decls[0]->type_name() != decls[1]->type_name());
   CHECK(count_types(s, decls[0]->type_name()) == 1);
-  CHECK(s.complex_types().size() == 3);
+  CHECK(s.complex_types().size() == 4);
 }
 
 TEST_CASE("schema_parser: three different anonymous complex types get three "
           "names",
           "[schema_parser][anonymous]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:complexType name="P1"><xs:sequence>
       <xs:element name="x"><xs:complexType>
         <xs:attribute name="k1" type="xs:string"/></xs:complexType></xs:element>
@@ -2298,9 +2288,9 @@ TEST_CASE("schema_parser: three different anonymous complex types get three "
     </xs:sequence></xs:complexType>)"));
   const auto decls = local_declarations(s);
   REQUIRE(decls.size() == 3);
-  CHECK(decls[0]->type_name() == qname("", "x_type"));
-  CHECK(decls[1]->type_name() == qname("", "x_type_2"));
-  CHECK(decls[2]->type_name() == qname("", "x_type_3"));
+  for (const auto* d : decls)
+    CHECK(count_types(s, d->type_name()) == 1);
+  CHECK(s.complex_types().size() == 6);
   CHECK(type_names_are_unique(s));
 }
 
@@ -2425,9 +2415,7 @@ TEST_CASE("schema_parser: an xs:boolean attribute reads true, 1, false and 0",
     const auto anonymous =
         parse_xsd(xsd_text("<xs:element name=\"a\"><xs:complexType mixed" + v +
                            "/></xs:element>"));
-    CHECK(
-        find_complex(anonymous, anonymous.elements()[0].type_name())->mixed() ==
-        expected);
+    CHECK(anonymous.elements()[0].definition().complex()->mixed() == expected);
 
     const auto in_local = parse_local_element(
         "<xs:element name=\"a\"><xs:complexType mixed" + v + "/></xs:element>");
@@ -2575,8 +2563,7 @@ TEST_CASE("schema_parser: form and use=prohibited on a local attribute",
 //   - The value of an xs:whiteSpace facet is "preserve", "replace" or
 //     "collapse".  Any other value is a parse error.  The schema writer and
 //     the schema parser are inverse for the mode of the facet.
-//   - A parse never gives two types one name.  A named type that comes after
-//     an anonymous type with the same generated name is a parse error.
+//   - A later type name cannot hide an inline definition.
 //   - The attribute mixed of xs:complexContent overrides the attribute mixed
 //     of xs:complexType.
 // ---------------------------------------------------------------------------
@@ -2716,20 +2703,17 @@ TEST_CASE("schema_parser: the facets round-trip for every whiteSpace mode",
   }));
 }
 
-TEST_CASE("schema_parser: a named type after an anonymous type of the same "
-          "generated name is an error",
+TEST_CASE("a later named simple type remains distinct from the inline type",
           "[schema_parser][conformance][names]") {
-  CHECK_THROWS_AS(parse_xsd(xsd_text(R"(
-    <xs:element name="a"><xs:complexType><xs:sequence/></xs:complexType>
-    </xs:element>
-    <xs:complexType name="a_type"><xs:sequence/></xs:complexType>)")),
-                  std::runtime_error);
-  CHECK_THROWS_AS(parse_xsd(xsd_text(R"(
+  auto s = parse_xsd(xsd_text(R"(
     <xs:element name="a"><xs:simpleType><xs:restriction base="xs:int"/>
     </xs:simpleType></xs:element>
     <xs:simpleType name="a_type"><xs:restriction base="xs:int"/>
-    </xs:simpleType>)")),
-                  std::runtime_error);
+    </xs:simpleType>)"));
+  REQUIRE(s.simple_types().size() == 1);
+  CHECK(s.simple_types()[0].name() == qname("", "a_type"));
+  REQUIRE(s.elements()[0].definition().simple());
+  CHECK(s.elements()[0].definition().simple()->name() == qname{});
 }
 
 TEST_CASE("schema_parser: an inline attribute type does not take the name of "
@@ -2743,20 +2727,20 @@ TEST_CASE("schema_parser: an inline attribute type does not take the name of "
          </xs:simpleType></xs:attribute>)";
 
   SECTION("local attribute") {
-    const auto s = parse_xsd(
+    const auto s = indexed_xsd(
         xsd_text(element_a + "<xs:element name=\"r\"><xs:complexType>" +
                  inline_attribute + "</xs:complexType></xs:element>"));
     CHECK(type_names_are_unique(s));
     const auto* r = find_complex(s, s.elements()[1].type_name());
     REQUIRE(r != nullptr);
     REQUIRE(r->attributes().size() == 1);
-    CHECK(r->attributes()[0].type_name == qname("", "a_type_2"));
+    CHECK(find_simple(s, r->attributes()[0].type_name) != nullptr);
   }
   SECTION("global attribute") {
-    const auto s = parse_xsd(xsd_text(element_a + inline_attribute));
+    const auto s = indexed_xsd(xsd_text(element_a + inline_attribute));
     CHECK(type_names_are_unique(s));
     REQUIRE(s.attributes().size() == 1);
-    CHECK(s.attributes()[0].type_name() == qname("", "a_type_2"));
+    CHECK(find_simple(s, s.attributes()[0].type_name()) != nullptr);
   }
 }
 
@@ -2773,7 +2757,7 @@ TEST_CASE("schema_parser: mixed in complexContent overrides mixed in "
     const auto attribute = [](const std::string& value) {
       return value.empty() ? std::string() : " mixed=\"" + value + "\"";
     };
-    const auto s = parse_xsd(xsd_text(
+    const auto s = indexed_xsd(xsd_text(
         "<xs:complexType name=\"B\"/><xs:complexType name=\"T\"" +
         attribute(on_type) + "><xs:complexContent" + attribute(on_content) +
         "><xs:extension base=\"B\"><xs:sequence/></xs:extension>"
@@ -2788,7 +2772,7 @@ TEST_CASE("schema_parser: mixed in complexContent overrides mixed in "
 TEST_CASE("schema_parser: an alternative with an inline type in an element "
           "without a type",
           "[schema_parser][conformance][alternative]") {
-  const auto s = parse_xsd(xsd_text(R"(
+  const auto s = indexed_xsd(xsd_text(R"(
     <xs:element name="e">
       <xs:alternative test="@k = 'n'"><xs:simpleType>
         <xs:restriction base="xs:int"/></xs:simpleType></xs:alternative>
@@ -2812,7 +2796,7 @@ TEST_CASE("schema_parser: an assert in simpleContent is kept",
           "[schema_parser][conformance]") {
   for (const std::string derivation : {"extension", "restriction"}) {
     CAPTURE(derivation);
-    const auto s = parse_xsd(xsd_text(
+    const auto s = indexed_xsd(xsd_text(
         "<xs:complexType name=\"T\"><xs:simpleContent><xs:" + derivation +
         " base=\"xs:int\"><xs:attribute name=\"k\" type=\"xs:int\"/>"
         "<xs:assert test=\"@k = 1\"/></xs:" +
@@ -2827,7 +2811,7 @@ TEST_CASE("schema_parser: an assert in simpleContent is kept",
 
 TEST_CASE("schema_parser: wildcard exclusions use the local namespace scope",
           "[schema_parser]") {
-  const auto s = parse_xsd(R"(
+  const auto s = indexed_xsd(R"(
     <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
                targetNamespace="urn:t" xmlns:p="urn:outer">
       <xs:complexType name="Open">
@@ -2858,7 +2842,63 @@ TEST_CASE("schema_parser: invalid or unsupported exclusions are diagnosed",
         R"(notNamespace="##any")"}) {
     const std::string head =
         R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:complexType name="T"><xs:sequence><xs:any )";
-    CHECK_THROWS(parse_xsd(head + attrs +
-                           "/></xs:sequence></xs:complexType></xs:schema>"));
+    CHECK_THROWS(indexed_xsd(head + attrs +
+                             "/></xs:sequence></xs:complexType></xs:schema>"));
   }
+}
+
+TEST_CASE("inline definitions belong to the declaration",
+          "[schema_parser][inline]") {
+  expat_reader reader(R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="a"><xs:complexType><xs:attribute name="n"><xs:simpleType>
+      <xs:restriction base="xs:int"/></xs:simpleType></xs:attribute></xs:complexType></xs:element>
+    <xs:complexType name="a_type"/></xs:schema>)");
+  auto s = schema_parser().parse(reader);
+  REQUIRE(s.complex_types().size() == 1);
+  CHECK(s.simple_types().empty());
+  const auto& a = s.elements().front();
+  CHECK(a.type_name() == qname{});
+  REQUIRE(a.definition().complex());
+  const auto& attr = a.definition().complex()->attributes().front();
+  REQUIRE(attr.definition.simple());
+  CHECK(attr.definition.simple()->name() == qname{});
+  auto xml = xsd_write_string(s);
+  auto roundtrip = parse_xsd(xml);
+  CHECK(roundtrip.elements().front() == a);
+}
+
+TEST_CASE("moving indexed documents preserves inline union members",
+          "[schema_parser][inline]") {
+  auto document = parse_xsd(xsd_text(R"(
+    <xs:simpleType name="values">
+      <xs:union memberTypes="xs:int">
+        <xs:simpleType><xs:list><xs:simpleType>
+          <xs:restriction base="xs:boolean"/>
+        </xs:simpleType></xs:list></xs:simpleType>
+      </xs:union>
+    </xs:simpleType>)"));
+  const auto original = xsd_write_string(document);
+  schema_set source;
+  source.add(std::move(document));
+  source.resolve();
+  auto documents = source.take_schemas();
+  schema_set destination;
+  destination.add(parse_xsd(xsd_text(R"(
+    <xs:element name="first"><xs:simpleType>
+      <xs:restriction base="xs:date"/>
+    </xs:simpleType></xs:element>)")));
+  destination.add(std::move(documents.front()));
+  destination.resolve();
+  const auto& moved = destination.schemas().back();
+  REQUIRE(moved.simple_types().size() == 3);
+  const auto& members = moved.simple_types().front().member_type_names();
+  REQUIRE(members.size() == 2);
+  const auto* list = destination.find_simple_type(members.back());
+  REQUIRE(list);
+  REQUIRE(list->variety() == simple_type_variety::list);
+  REQUIRE(list->item_type_name());
+  const auto* item = destination.find_simple_type(*list->item_type_name());
+  REQUIRE(item);
+  CHECK(item->base_type_name() == qname{xs_ns, "boolean"});
+  CHECK(xsd_write_string(moved) == original);
 }

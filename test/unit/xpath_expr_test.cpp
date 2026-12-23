@@ -220,3 +220,9 @@ TEST_CASE("xpath: unsupported function returns nullopt", "[xpath_expr]") {
   auto result = translate_xpath_assertion("normalize-space(x) = 'y'", ctx);
   CHECK_FALSE(result.has_value());
 }
+
+TEST_CASE("xpath: child wildcard requires a known presence test",
+          "[xpath_expr]") {
+  xpath_context ctx{"value."};
+  CHECK_FALSE(translate_xpath_assertion("not(*)", ctx));
+}

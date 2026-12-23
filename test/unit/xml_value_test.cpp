@@ -298,9 +298,9 @@ TEST_CASE("parse_qname handles unprefixed name", "[xml_value][qname]") {
 
   auto result =
       xb::parse_qname(reader.attribute_value(xb::qname{"", "name"}), reader);
-  // Unprefixed QName attribute values do NOT use the default namespace
-  // per XML Namespaces spec — they are in no namespace.
-  CHECK(result.namespace_uri().empty());
+  CHECK(result.namespace_uri() == "urn:default");
+  CHECK_THROWS_AS(xb::parse_qname("missing:name", reader),
+                  std::invalid_argument);
   CHECK(result.local_name() == "foo");
 }
 

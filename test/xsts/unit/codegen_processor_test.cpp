@@ -238,17 +238,30 @@ TEST_CASE("A file that cannot be read is not checked",
   CHECK(instance.detail == "cannot read " + data("no-such-file.xml").string());
 }
 
-TEST_CASE("A schema whose generated code does not build is invalid, with "
-          "the first error of the compiler (ISSUES.org, issue 47)",
+TEST_CASE("A list binding compiles and round trips its items",
           "[xsts][codegen_processor]") {
-  const private_temporary_root root;
-  const auto before = temporary_directories();
   const auto list = load({"codegen-list.xsd"});
-  CHECK(list.outcome.result == verdict::invalid);
-  CHECK(list.outcome.detail.find("error:") != std::string::npos);
-  CHECK(list.outcome.detail.find('\n') == std::string::npos);
-  CHECK(list.schema == nullptr);
-  CHECK(temporary_directories() == before);
+  INFO(list.outcome.detail);
+  REQUIRE(list.schema);
+  scratch_directory dir;
+  const auto input = dir.path() / "numbers.xml";
+  xb::suite::write_file(input, "<numbers> 01  -2  3 </numbers>");
+  const auto result = list.schema->check(input);
+  INFO(result.detail);
+  CHECK(result.result == verdict::valid);
+}
+
+TEST_CASE("The processor reports the first valid but lossy edit",
+          "[xsts][codegen_processor]") {
+  const auto missing = check_with_program(R"(sed 's/ id="a1"//' "$1")");
+  CHECK(missing.result == verdict::invalid);
+  CHECK(missing.detail == "XML differs at /{urn:codegen}order[1]/@id");
+  const auto changed = check_with_program(R"(sed 's/>pen</>pencil</' "$1")");
+  CHECK(changed.result == verdict::invalid);
+  CHECK(changed.detail ==
+        "XML differs at /{urn:codegen}order[1]/{urn:codegen}item[1]/text()");
+  const auto equivalent = check_with_program(R"(sed 's/>2</>002</' "$1")");
+  CHECK(equivalent.result == verdict::valid);
 }
 
 TEST_CASE("The first line with an error of the compiler is the detail, and "

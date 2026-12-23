@@ -42,6 +42,7 @@ namespace xb {
   };
 
   class model_group {
+    friend class component_index;
     compositor_kind compositor_;
     std::vector<particle> particles_;
 

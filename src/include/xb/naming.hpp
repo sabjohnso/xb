@@ -12,7 +12,7 @@ namespace xb {
   enum class output_mode { header_only, split, file_per_type };
   enum class validation_mode { none, on_demand };
   enum class json_mode { none, enabled };
-  enum class encapsulation_mode { raw_struct, wrapped };
+  enum class encapsulation_mode { raw_struct, wrapped, read_only };
   enum class namespace_style { short_name, full_uri };
 
   /// Pattern-matching engine used by xs:pattern facet validation in
@@ -60,6 +60,7 @@ namespace xb {
     /// to link RE2 to gain linear-time matching guarantees against
     /// hostile inputs.
     validation_engine pattern_engine = validation_engine::std_regex;
+    std::string anonymous_type_prefix = {};
   };
 
   // -- Naming style conversions --

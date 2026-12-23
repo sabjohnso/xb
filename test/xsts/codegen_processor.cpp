@@ -1,6 +1,7 @@
 #include "codegen_processor.hpp"
 
 #include "program_source.hpp"
+#include "round_trip_difference.hpp"
 #include "schema_loader.hpp"
 #include "subprocess.hpp"
 #include "suite/file_io.hpp"
@@ -115,7 +116,7 @@ namespace xb::xsts {
           const auto validator =
               suite::check_text(grammar_, instance.string(), text);
           if (validator.result == verdict::valid) {
-            return run_round_trip(instance);
+            return run_round_trip(instance, text);
           } else {
             return validator;
           }
@@ -128,7 +129,8 @@ namespace xb::xsts {
 
     private:
       check_outcome
-      run_round_trip(const fs::path& instance) const {
+      run_round_trip(const fs::path& instance,
+                     const std::string& original) const {
         const auto directory = directory_->path();
         const auto written = directory / "written.xml";
         const auto errors = directory / "program.err";
@@ -137,7 +139,7 @@ namespace xb::xsts {
                          {(directory / "program").string(), instance.string()},
                          written, errors);
         if (status == 0) {
-          return check_written(read_text_or_empty(written));
+          return check_written(original, read_text_or_empty(written));
         } else {
           return {verdict::invalid,
                   program_failure(status, read_text_or_empty(errors))};
@@ -145,11 +147,14 @@ namespace xb::xsts {
       }
 
       check_outcome
-      check_written(const std::string& written) const {
+      check_written(const std::string& original,
+                    const std::string& written) const {
         const auto validator =
             suite::check_text(grammar_, "the written document", written);
         if (validator.result == verdict::valid) {
-          return validator;
+          const auto path = round_trip_difference(grammar_, original, written);
+          if (path.empty()) return validator;
+          return {verdict::invalid, "XML differs at " + path};
         } else {
           return {verdict::invalid,
                   "the validator rejects the written document: " +

@@ -28,8 +28,9 @@
 ///     valid (the generated code is not checked for such a document), also
 ///     when the instance is not well-formed.  Otherwise valid when the
 ///     program reads the instance, writes the value, reads the written text,
-///     finds the two values equal, and the validator accepts the written
-///     document.  Otherwise invalid; the detail names the step that failed:
+///     finds the two values equal, the validator accepts the output and
+///     the independent XML comparison agrees. A difference gives the first
+///     differing path. Other failures identify the step that failed.
 ///     "the program did not stop" (more than toolchain::run_time_limit
 ///     seconds), the first line of the standard error of the program, "the
 ///     program failed with status <n>" (no message), or "the validator

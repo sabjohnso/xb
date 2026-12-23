@@ -5,7 +5,6 @@
 
 #include <sstream>
 #include <string>
-#include <unordered_map>
 
 namespace xb {
 
@@ -13,24 +12,6 @@ namespace xb {
 
     class xml_renderer {
       xml_writer* writer_ = nullptr;
-      mutable std::unordered_map<std::string, std::string> ns_prefixes_;
-      mutable std::size_t prefix_counter_ = 0;
-
-      void
-      ensure_namespace(const qname& name) {
-        const auto& uri = name.namespace_uri();
-        if (uri.empty()) return;
-        if (ns_prefixes_.count(uri)) return;
-
-        std::string prefix;
-        if (ns_prefixes_.empty()) {
-          prefix = "";
-        } else {
-          prefix = "ns" + std::to_string(prefix_counter_++);
-        }
-        ns_prefixes_[uri] = prefix;
-        writer_->namespace_declaration(prefix, uri);
-      }
 
       void
       write_field(const test_field_value& field, const qname& element_name) {
@@ -40,14 +21,12 @@ namespace xb {
               if constexpr (std::is_same_v<T, std::string>) {
                 // Simple value: write as child element or attribute
                 writer_->start_element(field.field_name);
-                ensure_namespace(field.field_name);
                 writer_->characters(content);
                 writer_->end_element();
               } else if constexpr (std::is_same_v<
                                        T, std::vector<test_field_value>>) {
                 // Nested complex type
                 writer_->start_element(field.field_name);
-                ensure_namespace(field.field_name);
                 for (const auto& child : content)
                   write_field(child, field.field_name);
                 writer_->end_element();
@@ -73,11 +52,8 @@ namespace xb {
         {
           ostream_writer writer(oss);
           writer_ = &writer;
-          ns_prefixes_.clear();
-          prefix_counter_ = 0;
 
           writer_->start_element(element_name);
-          ensure_namespace(element_name);
 
           for (const auto& field : vec.fields)
             write_field(field, element_name);

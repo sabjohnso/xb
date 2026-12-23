@@ -2,15 +2,93 @@
 #define XB_WIRE_BINARY_CODEGEN_HPP
 
 #include <xb/wire/layout_engine.hpp>
+#include <xb/wire/types.hpp>
 
 #include <algorithm>
+#include <map>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <variant>
 
 namespace xb::wire {
 
+  // Each predicate tests a decoded field value named v.
+  using field_checks = std::map<std::string, std::vector<std::string>>;
+
   namespace detail {
+    inline void
+    emit_validators(std::ostringstream& out, const field_checks& checks) {
+      for (const auto& [field, predicates] : checks) {
+        out << "  static void check_" << field
+            << "(auto v) {\n"
+               "    if constexpr (V == xb::wire::validation_level::full) {\n";
+        for (const auto& predicate : predicates)
+          out << "      if (!(" << predicate << ")) throw std::runtime_error(\""
+              << field << ": XSD constraint violated\");\n";
+        out << "    }\n  }\n";
+      }
+    }
+
+    inline bool
+    is_repeat_count(const resolved_layout& layout, const std::string& field) {
+      return std::ranges::any_of(layout.repeats, [&](const auto& repeat) {
+        return !repeat.count_field.empty() && repeat.count_field == field;
+      });
+    }
+
+    inline void
+    emit_repeat_validators(std::ostringstream& out,
+                           const resolved_layout& layout) {
+      for (const auto& repeat : layout.repeats) {
+        if (repeat.count_field.empty()) continue;
+        out << "  void check_" << repeat.count_field << "(auto count) const {\n"
+            << "    xb::wire::detail::check_counted_items<"
+            << repeat.element_type << "_view<V>, V>(buf_.subspan("
+            << (repeat.offset_bits + 7) / 8 << "), count);\n  }\n";
+      }
+    }
+
+    inline void
+    emit_initial_checks(std::ostringstream& out, const field_checks& checks,
+                        const resolved_layout& layout,
+                        const std::string& name) {
+      if (layout.is_fixed || !layout.repeats.empty()) {
+        out << "    if constexpr (V >= xb::wire::validation_level::structural) "
+               "{\n";
+        if (layout.total_bits > 0)
+          out << "      if (buf.size() < wire_size) throw std::runtime_error(\""
+              << name << ": buffer too small\");\n";
+        for (const auto& repeat : layout.repeats) {
+          if (!repeat.count_field.empty())
+            out << "      check_" << repeat.count_field << "("
+                << repeat.count_field << "());\n";
+          else
+            out << "      xb::wire::detail::check_remaining_items<"
+                << repeat.element_type << "_view<V>, V>(buf.subspan("
+                << (repeat.offset_bits + 7) / 8 << "));\n";
+        }
+        out << "    }\n";
+      }
+      if (checks.empty()) return;
+      out << "    if constexpr (V == xb::wire::validation_level::full) {\n";
+      for (const auto& [field, predicates] : checks)
+        out << "      check_" << field << "(" << field << "());\n";
+      out << "    }\n";
+    }
+
+    inline std::string
+    level_name(validation_level level) {
+      switch (level) {
+        case validation_level::discriminant:
+          return "xb::wire::validation_level::discriminant";
+        case validation_level::structural:
+          return "xb::wire::validation_level::structural";
+        case validation_level::full:
+          return "xb::wire::validation_level::full";
+      }
+      throw std::invalid_argument("unknown validation level");
+    }
 
     // Map field width to unsigned C++ integer type name.
     inline std::string
@@ -203,6 +281,18 @@ namespace xb::wire {
       out << "  }\n";
     }
 
+    template <typename Defaults>
+    char
+    string_padding(const Defaults& defaults) {
+      if constexpr (requires { to_string(*defaults.string_padding); }) {
+        if (defaults.string_padding.has_value()) {
+          const auto name = to_string(*defaults.string_padding);
+          if (name == "null" || name == "zero") return '\0';
+        }
+      }
+      return ' ';
+    }
+
     // Emit accessor for a fixed-width string field (trimmed).
     // Strips trailing padding characters (space by default).
     inline void
@@ -297,8 +387,12 @@ namespace xb::wire {
     emit_aligned_int_mutator(std::ostringstream& out, const std::string& name,
                              const std::string& cpp_type,
                              const std::string& endian, unsigned offset_bytes,
-                             unsigned width_bytes) {
+                             unsigned width_bytes, bool checked) {
       out << "  void set_" << name << "(" << cpp_type << " v) {\n";
+      if (checked)
+        out << "    if constexpr (V >= xb::wire::validation_level::structural) "
+               "check_"
+            << name << "(v);\n";
       if (width_bytes == 1) {
         out << "    buf_[" << offset_bytes
             << "] = static_cast<std::byte>(v);\n";
@@ -314,9 +408,13 @@ namespace xb::wire {
     inline void
     emit_bitfield_mutator(std::ostringstream& out, const std::string& name,
                           const std::string& cpp_type, unsigned offset_bits,
-                          unsigned width_bits,
-                          const std::string& bit_order_str = "") {
+                          unsigned width_bits, const std::string& bit_order_str,
+                          bool checked) {
       out << "  void set_" << name << "(" << cpp_type << " v) {\n";
+      if (checked)
+        out << "    if constexpr (V >= xb::wire::validation_level::structural) "
+               "check_"
+            << name << "(v);\n";
       out << "    xb::wire::insert_bits<" << offset_bits << ", " << width_bits;
       if (!bit_order_str.empty()) out << ", " << bit_order_str;
       out << ">(buf_, static_cast<xb::wire::detail::uint_for_width_t<"
@@ -327,25 +425,38 @@ namespace xb::wire {
     // Emit mutator for a fixed-width string field
     inline void
     emit_string_mutator(std::ostringstream& out, const std::string& name,
-                        unsigned offset_bytes, unsigned width_bytes) {
+                        unsigned offset_bytes, unsigned width_bytes, char pad,
+                        bool checked) {
       out << "  void set_" << name << "(std::string_view v) {\n";
+      if (checked) {
+        out << "    if constexpr (V == xb::wire::validation_level::full) {\n"
+            << "      if (v.size() > " << width_bytes
+            << " || (!v.empty() && v.back() == " << static_cast<int>(pad)
+            << ")) throw std::runtime_error(\"" << name
+            << ": unrepresentable text\");\n"
+            << "      check_" << name << "(v);\n    }\n";
+      }
       out << "    auto n = std::min(v.size(), std::size_t{" << width_bytes
           << "});\n";
-      out << "    std::memcpy(buf_.data() + " << offset_bytes
+      out << "    if (n) std::memmove(buf_.data() + " << offset_bytes
           << ", v.data(), n);\n";
-      out << "    std::memset(buf_.data() + " << offset_bytes << " + n, ' ', "
-          << width_bytes << " - n);\n";
+      out << "    std::memset(buf_.data() + " << offset_bytes << " + n, "
+          << (pad == 0 ? "0" : "' '") << ", " << width_bytes << " - n);\n";
       out << "  }\n";
     }
 
     // Emit mutator for a raw binary field
     inline void
     emit_raw_mutator(std::ostringstream& out, const std::string& name,
-                     unsigned offset_bytes, unsigned width_bytes) {
+                     unsigned offset_bytes, unsigned width_bytes,
+                     bool checked) {
       out << "  void set_" << name << "(std::span<const std::byte> v) {\n";
+      if (checked)
+        out << "    if constexpr (V == xb::wire::validation_level::full) check_"
+            << name << "(v);\n";
       out << "    auto n = std::min(v.size(), std::size_t{" << width_bytes
           << "});\n";
-      out << "    std::memcpy(buf_.data() + " << offset_bytes
+      out << "    if (n) std::memmove(buf_.data() + " << offset_bytes
           << ", v.data(), n);\n";
       out << "  }\n";
     }
@@ -408,18 +519,7 @@ namespace xb::wire {
                   // String field?
                   if (field_is_string(v) && rf.offset_bits.has_value() &&
                       *rf.offset_bits % 8 == 0 && rf.width_bits % 8 == 0) {
-                    // Determine padding character from defaults
-                    char pad = ' '; // default: space
-                    if constexpr (requires { defaults.string_padding; }) {
-                      if (defaults.string_padding.has_value()) {
-                        using pt =
-                            std::decay_t<decltype(*defaults.string_padding)>;
-                        if constexpr (requires(pt p) { to_string(p); }) {
-                          auto s = to_string(*defaults.string_padding);
-                          if (s == "null" || s == "zero") pad = '\0';
-                        }
-                      }
-                    }
+                    const auto pad = string_padding(defaults);
                     emit_string_accessor(out, rf.name, *rf.offset_bits / 8,
                                          rf.width_bits / 8, pad);
                     emit_raw_string_accessor(out, rf.name, *rf.offset_bits / 8,
@@ -470,7 +570,7 @@ namespace xb::wire {
       template <typename Defaults>
       bool
       emit_mutator(std::ostringstream& out, const resolved_field& rf,
-                   const Defaults& defaults) const {
+                   const Defaults& defaults, bool checked = false) const {
         // No mutators for padding or constants
         if (rf.category == field_category::padding ||
             rf.category == field_category::constant)
@@ -487,7 +587,7 @@ namespace xb::wire {
                   if (field_is_raw(v) && rf.offset_bits.has_value() &&
                       *rf.offset_bits % 8 == 0 && rf.width_bits % 8 == 0) {
                     emit_raw_mutator(out, rf.name, *rf.offset_bits / 8,
-                                     rf.width_bits / 8);
+                                     rf.width_bits / 8, checked);
                     return true;
                   }
 
@@ -495,7 +595,8 @@ namespace xb::wire {
                   if (field_is_string(v) && rf.offset_bits.has_value() &&
                       *rf.offset_bits % 8 == 0 && rf.width_bits % 8 == 0) {
                     emit_string_mutator(out, rf.name, *rf.offset_bits / 8,
-                                        rf.width_bits / 8);
+                                        rf.width_bits / 8,
+                                        string_padding(defaults), checked);
                     return true;
                   }
 
@@ -511,11 +612,11 @@ namespace xb::wire {
                       is_byte_aligned(*rf.offset_bits, rf.width_bits)) {
                     emit_aligned_int_mutator(out, rf.name, cpp_type, endian,
                                              *rf.offset_bits / 8,
-                                             rf.width_bits / 8);
+                                             rf.width_bits / 8, checked);
                   } else if (rf.offset_bits.has_value()) {
                     emit_bitfield_mutator(out, rf.name, cpp_type,
                                           *rf.offset_bits, rf.width_bits,
-                                          bit_ord);
+                                          bit_ord, checked);
                   }
                   return true;
                 }
@@ -617,12 +718,11 @@ namespace xb::wire {
   /// Emit typed element accessor for each repeat with element-type.
   inline void
   emit_repeat_accessors(std::ostringstream& out, const resolved_layout& layout,
-                        bool is_const) {
+                        bool is_const, const std::string& level = "V") {
     for (const auto& rr : layout.repeats) {
       if (rr.element_type.empty()) continue;
 
-      auto view_class =
-          rr.element_type + "_view<xb::wire::validation_level::full>";
+      auto view_class = rr.element_type + "_view<" + level + ">";
       auto owned_class = rr.element_type + "_owned";
       unsigned header_bytes = (rr.offset_bits + 7) / 8;
 
@@ -634,6 +734,9 @@ namespace xb::wire {
         if (is_const) {
           out << "  auto element(std::size_t i) const -> " << view_class
               << " {\n";
+          out << "    if (i >= " << rr.count_field
+              << "()) throw std::runtime_error(\"repeat index out of "
+                 "bounds\");\n";
           out << "    auto off = " << header_bytes << " + i * " << owned_class
               << "::wire_size;\n";
           out << "    return " << view_class
@@ -641,9 +744,11 @@ namespace xb::wire {
               << owned_class << "::wire_size));\n";
           out << "  }\n";
         } else {
-          auto mut_view = rr.element_type +
-                          "_mutable_view<xb::wire::validation_level::full>";
+          auto mut_view = rr.element_type + "_mutable_view<" + level + ">";
           out << "  auto element(std::size_t i) -> " << mut_view << " {\n";
+          out << "    if (i >= " << rr.count_field
+              << "()) throw std::runtime_error(\"repeat index out of "
+                 "bounds\");\n";
           out << "    auto off = " << header_bytes << " + i * " << owned_class
               << "::wire_size;\n";
           out << "    return " << mut_view
@@ -652,6 +757,9 @@ namespace xb::wire {
           out << "  }\n";
           out << "  auto element(std::size_t i) const -> " << view_class
               << " {\n";
+          out << "    if (i >= " << rr.count_field
+              << "()) throw std::runtime_error(\"repeat index out of "
+                 "bounds\");\n";
           out << "    auto off = " << header_bytes << " + i * " << owned_class
               << "::wire_size;\n";
           out << "    return " << view_class
@@ -685,30 +793,27 @@ namespace xb::wire {
   template <typename Message, typename Defaults>
   std::string
   generate_view_class(const std::string& class_name, const Message& message,
-                      const resolved_layout& layout, const Defaults& defaults) {
+                      const resolved_layout& layout, const Defaults& defaults,
+                      validation_level level = validation_level::full,
+                      const field_checks& checks = {}) {
     std::ostringstream out;
 
     // wire_size computed early — used in both the constant and the check
     unsigned wire_bytes = (layout.total_bits + 7) / 8;
 
     out << "template <xb::wire::validation_level V = "
-           "xb::wire::validation_level::full>\n";
+        << detail::level_name(level) << ">\n";
     out << "class " << class_name << " {\n";
     out << "  std::span<const std::byte> buf_;\n";
     out << "  struct trusted_tag {};\n";
     out << "  constexpr " << class_name
         << "(std::span<const std::byte> buf, trusted_tag) : buf_(buf) {}\n";
+    detail::emit_validators(out, checks);
+    detail::emit_repeat_validators(out, layout);
     out << "public:\n";
     out << "  explicit " << class_name
         << "(std::span<const std::byte> buf) : buf_(buf) {\n";
-    if (layout.is_fixed && wire_bytes > 0) {
-      out << "    if constexpr (V >= xb::wire::validation_level::structural) "
-             "{\n";
-      out << "      if (buf.size() < wire_size)\n";
-      out << "        throw std::runtime_error(\"" << class_name
-          << ": buffer too small\");\n";
-      out << "    }\n";
-    }
+    detail::emit_initial_checks(out, checks, layout, class_name);
     out << "  }\n\n";
 
     // constexpr factory for trusted (pre-validated) buffers
@@ -778,6 +883,8 @@ namespace xb::wire {
 
         // Read discriminant using extract_bits
         std::string disc_type = detail::uint_type_for_width(disc_width);
+        out << "    if (buf.size() < " << (disc_offset + disc_width + 7) / 8
+            << ") return 0;\n";
         out << "    auto disc = static_cast<" << disc_type
             << ">(xb::wire::extract_bits<" << disc_offset << ", " << disc_width
             << ">(buf));\n";
@@ -810,8 +917,8 @@ namespace xb::wire {
   template <typename Message, typename Defaults>
   std::string
   generate_owned_class(const std::string& class_name, const Message& message,
-                       const resolved_layout& layout,
-                       const Defaults& defaults) {
+                       const resolved_layout& layout, const Defaults& defaults,
+                       validation_level level = validation_level::full) {
     std::ostringstream out;
 
     unsigned wire_bytes = (layout.total_bits + 7) / 8;
@@ -926,7 +1033,7 @@ namespace xb::wire {
     emit_choice_fields(out, message, layout, defaults, true);
 
     // Pass 4: typed repeat element accessors (read + write)
-    emit_repeat_accessors(out, layout, false);
+    emit_repeat_accessors(out, layout, false, detail::level_name(level));
 
     out << "  auto buffer() const -> std::span<const std::byte> { return "
            "buf_; }\n";
@@ -947,28 +1054,33 @@ namespace xb::wire {
   generate_mutable_view_class(const std::string& class_name,
                               const Message& message,
                               const resolved_layout& layout,
-                              const Defaults& defaults) {
+                              const Defaults& defaults,
+                              validation_level level = validation_level::full,
+                              const field_checks& checks = {}) {
     std::ostringstream out;
 
     unsigned wire_bytes = (layout.total_bits + 7) / 8;
 
     out << "template <xb::wire::validation_level V = "
-           "xb::wire::validation_level::full>\n";
+        << detail::level_name(level) << ">\n";
     out << "class " << class_name << " {\n";
     out << "  std::span<std::byte> buf_;\n";
+    detail::emit_validators(out, checks);
+    detail::emit_repeat_validators(out, layout);
     out << "public:\n";
     out << "  explicit " << class_name
         << "(std::span<std::byte> buf) : buf_(buf) {\n";
-    if (layout.is_fixed && wire_bytes > 0) {
-      out << "    if constexpr (V >= xb::wire::validation_level::structural) "
-             "{\n";
-      out << "      if (buf.size() < wire_size)\n";
-      out << "        throw std::runtime_error(\"" << class_name
-          << ": buffer too small\");\n";
-      out << "    }\n";
-    }
+    detail::emit_initial_checks(out, checks, layout, class_name);
     out << "  }\n\n";
 
+    if (layout.is_fixed) {
+      out << "  static auto begin_message(std::span<std::byte> bytes) {\n"
+          << "    return " << class_name
+          << "<xb::wire::validation_level::structural>(bytes);\n  }\n"
+          << "  auto finalize() const {\n"
+          << "    return " << class_name
+          << "<xb::wire::validation_level::full>(buf_);\n  }\n";
+    }
     detail::field_source<Message> source{message};
 
     bool has_wire_only = std::any_of(
@@ -981,7 +1093,9 @@ namespace xb::wire {
       if (rf.category == field_category::wire_only) continue;
       if (rf.category == field_category::data) out << "  // [data]\n";
       source.emit_accessor(out, rf, defaults);
-      source.emit_mutator(out, rf, defaults);
+      source.emit_mutator(out, rf, defaults,
+                          checks.contains(rf.name) ||
+                              detail::is_repeat_count(layout, rf.name));
       out << "\n";
     }
 
@@ -992,7 +1106,9 @@ namespace xb::wire {
         if (rf.category != field_category::wire_only) continue;
         out << "  // [wire-only]\n";
         source.emit_accessor(out, rf, defaults);
-        source.emit_mutator(out, rf, defaults);
+        source.emit_mutator(out, rf, defaults,
+                            checks.contains(rf.name) ||
+                                detail::is_repeat_count(layout, rf.name));
         out << "\n";
       }
     }
@@ -1118,14 +1234,15 @@ namespace xb::wire {
   inline std::string
   generate_discriminator(const std::string& function_name,
                          const discriminant_info& disc,
-                         const std::vector<message_entry>& entries) {
+                         const std::vector<message_entry>& entries,
+                         validation_level level = validation_level::full) {
     std::ostringstream out;
 
     auto disc_type = detail::uint_type_for_width(disc.width_bits);
 
     // Build variant type list
     out << "template <xb::wire::validation_level V = "
-           "xb::wire::validation_level::full>\n";
+        << detail::level_name(level) << ">\n";
     out << "auto " << function_name << "(std::span<const std::byte> buf)\n";
     out << "    -> std::variant<";
     for (std::size_t i = 0; i < entries.size(); ++i) {

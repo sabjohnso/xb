@@ -10,6 +10,7 @@
 #include <xb/dtd_translator.hpp>
 #include <xb/dtd_writer.hpp>
 #include <xb/expat_reader.hpp>
+#include <xb/http_transport.hpp>
 #include <xb/naming.hpp>
 #include <xb/ostream_writer.hpp>
 #include <xb/railroad.hpp>
@@ -22,7 +23,6 @@
 #include <xb/rng_writer.hpp>
 #include <xb/safe_output.hpp>
 #include <xb/schema_documents.hpp>
-#include <xb/http_transport.hpp>
 #include <xb/schema_fetcher.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
@@ -39,6 +39,7 @@
 #include <xb/wire/binary_codegen.hpp>
 #include <xb/wire/encoding.hpp>
 #include <xb/wire/encoding_resolver.hpp>
+#include <xb/wire/field_constraints.hpp>
 #include <xb/wire/layout_engine.hpp>
 #include <xb/wire/layout_validation.hpp>
 #include <xb/wsdl2_parser.hpp>
@@ -217,6 +218,17 @@ namespace {
     else if (mode_str == "file-per-type")
       mode = xb::output_mode::file_per_type;
 
+    const auto level_name = config.value("validation-level", "full");
+    auto level = xb::wire::validation_level::full;
+    if (level_name == "structural")
+      level = xb::wire::validation_level::structural;
+    else if (level_name == "discriminant")
+      level = xb::wire::validation_level::discriminant;
+    else if (level_name != "full") {
+      std::cerr << "xb: unknown validation level: " << level_name << "\n";
+      return exit_usage;
+    }
+
     // Check: BES-only mode requires --encoding
     bool binary_only = config.value("binary-only", false);
     std::string encoding_file = config.value("encoding", "");
@@ -324,6 +336,8 @@ namespace {
     // Set up codegen options
     xb::codegen_options codegen_opts;
     codegen_opts.namespace_map = namespace_map;
+    codegen_opts.anonymous_type_prefix =
+        config.value("anonymous-type-prefix", "");
     codegen_opts.mode = mode;
     codegen_opts.header_suffix = config.value("header-suffix", ".hpp");
     codegen_opts.source_suffix = config.value("source-suffix", ".cpp");
@@ -340,6 +354,8 @@ namespace {
     std::string encap_str = config.value("encapsulation", "raw-struct");
     if (encap_str == "wrapped")
       codegen_opts.encapsulation = xb::encapsulation_mode::wrapped;
+    else if (encap_str == "read-only")
+      codegen_opts.encapsulation = xb::encapsulation_mode::read_only;
 
     std::string ns_style_str = config.value("namespace-style", "short");
     if (ns_style_str == "full")
@@ -398,6 +414,7 @@ namespace {
         binary_header << "#include <string_view>\n";
         binary_header << "#include <variant>\n";
         binary_header << "#include <vector>\n\n";
+        binary_header << "#include <xb/decimal_digits.hpp>\n";
         binary_header << "#include <xb/wire/bits.hpp>\n";
         binary_header << "#include <xb/wire/byteswap.hpp>\n";
         binary_header << "#include <xb/wire/types.hpp>\n\n";
@@ -474,6 +491,8 @@ namespace {
         for (const auto& bound : sorted_messages) {
           auto& msg = *bound.message;
           auto layout = xb::wire::compute_layout(msg, defaults);
+          const auto checks = xb::wire::compile_field_checks(
+              schemas, bound.target_type, msg, layout, defaults);
 
           // Validate field widths against XSD type annotations
           auto field_errors = xb::wire::validate_message_fields(msg);
@@ -494,18 +513,19 @@ namespace {
           binary_header << "\n";
 
           // View class
-          binary_header << xb::wire::generate_view_class(base_name + "_view",
-                                                         msg, layout, defaults);
+          binary_header << xb::wire::generate_view_class(
+              base_name + "_view", msg, layout, defaults, level, checks);
           binary_header << "\n";
 
           // Mutable view class
           binary_header << xb::wire::generate_mutable_view_class(
-              base_name + "_mutable_view", msg, layout, defaults);
+              base_name + "_mutable_view", msg, layout, defaults, level,
+              checks);
           binary_header << "\n";
 
           // Owned class
           binary_header << xb::wire::generate_owned_class(
-              base_name + "_owned", msg, layout, defaults);
+              base_name + "_owned", msg, layout, defaults, level);
           binary_header << "\n";
 
           // Collect discriminator entry if message has a value
@@ -591,7 +611,7 @@ namespace {
                           }
 
                           binary_header << xb::wire::generate_discriminator(
-                              "discriminate", disc_info, disc_entries);
+                              "discriminate", disc_info, disc_entries, level);
                         }
                       }
                     }

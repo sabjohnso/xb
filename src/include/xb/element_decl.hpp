@@ -1,5 +1,6 @@
 #pragma once
 #include <xb/identity_constraint.hpp>
+#include <xb/inline_type.hpp>
 #include <xb/value_namespaces.hpp>
 
 #include <xb/derivation_controls.hpp>
@@ -15,8 +16,10 @@
 namespace xb {
 
   class element_decl {
+    friend class component_index;
     qname name_;
     qname type_name_;
+    inline_type definition_;
     bool nillable_ = false;
     bool abstract_ = false;
     std::optional<std::string> default_value_;
@@ -114,6 +117,17 @@ namespace xb {
       return name_;
     }
 
+    const inline_type&
+    definition() const {
+      return definition_;
+    }
+
+    void
+    set_definition(inline_type definition) {
+      type_name_ = {};
+      definition_ = std::move(definition);
+    }
+
     const qname&
     type_name() const {
       return type_name_;
@@ -156,6 +170,7 @@ namespace xb {
 
     void
     set_type_name(qname type_name) {
+      definition_ = {};
       type_name_ = std::move(type_name);
     }
 

@@ -10,6 +10,7 @@
 #include <xb/year_month_duration.hpp>
 
 #include <xb/qname.hpp>
+#include <xb/value_namespaces.hpp>
 #include <xb/whitespace_mode.hpp>
 #include <xb/xml_reader.hpp>
 
@@ -20,6 +21,34 @@
 #include <vector>
 
 namespace xb {
+
+  // XSD 1.1 Part 2 section 2.4.1.2. Only XML whitespace separates items.
+  template <class List, class Parse>
+  List
+  parse_list(std::string_view text, Parse parse_item) {
+    constexpr std::string_view separators = " \t\n\r";
+    List values;
+    auto start = text.find_first_not_of(separators);
+    while (start != text.npos) {
+      const auto end = text.find_first_of(separators, start);
+      values.push_back(parse_item(text.substr(start, end - start)));
+      start = text.find_first_not_of(separators, end);
+    }
+    return values;
+  }
+
+  template <class List, class Format>
+  std::string
+  format_list(const List& items, Format format_item) {
+    std::string text;
+    bool first = true;
+    for (const auto& item : items) {
+      if (!first) text += ' ';
+      text += format_item(item);
+      first = false;
+    }
+    return text;
+  }
 
   // Parse XML text to C++ value
   template <typename T>
@@ -80,13 +109,29 @@ namespace xb {
   std::string
   apply_whitespace(std::string_view text, whitespace_mode mode);
 
+  // Non-owning view of the bindings for a lexical value. Explicit content
+  // uses the reader, while a value constraint uses the schema declaration.
+  class qname_context {
+    const xml_reader* reader_ = nullptr;
+    const value_namespaces* declaration_ = nullptr;
+
+  public:
+    qname_context(const xml_reader& reader) : reader_(&reader) {}
+
+    qname_context(const value_namespaces& ns) : declaration_(&ns) {}
+
+    std::string_view
+    namespace_uri_for_prefix(std::string_view prefix) const {
+      return reader_ ? reader_->namespace_uri_for_prefix(prefix)
+                     : (*declaration_)(prefix);
+    }
+  };
+
   // Parse a QName attribute value with namespace prefix resolution.
-  // Splits "prefix:local" and resolves the prefix via the reader's
-  // namespace bindings.  Unprefixed names are in no namespace (per
-  // XML Namespaces spec, QName attribute values don't use the default
-  // namespace).
+  // XSD 1.1 Part 2 section 3.3.18. Unprefixed QName values use the
+  // default namespace, including when the value occurs in an attribute.
   qname
-  parse_qname(std::string_view text, const xml_reader& reader);
+  parse_qname(std::string_view text, qname_context reader);
 
   // Hex binary parse/format
   std::vector<std::byte>

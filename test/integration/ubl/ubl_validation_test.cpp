@@ -39,46 +39,6 @@ namespace {
     return loaded;
   }
 
-  bool
-  ends_with(const std::string& text, const std::string& suffix) {
-    return text.size() >= suffix.size() &&
-           text.compare(text.size() - suffix.size(), suffix.size(), suffix) ==
-               0;
-  }
-
-  // Known defect of the sample document generator (doc_generator): it
-  // writes an empty text for a field whose type is a complex type with
-  // simple content that extends another complex type (the UBL amount, date,
-  // quantity and identifier types).  It also leaves out the attributes of
-  // the base type.  This function writes the missing values.  The test
-  // "the sample of the generator needs the repair" shows that the repair is
-  // needed.  Remove the repair when the generator is fixed.
-  void
-  repair_empty_leaves(integration::xml_node& node) {
-    if (node.children.empty() && node.text.empty()) {
-      const auto& name = node.name.local_name();
-      if (ends_with(name, "Amount")) {
-        node.text = "1.00";
-        node.attributes.emplace_back(qname{"", "currencyID"}, "EUR");
-      } else if (ends_with(name, "Date")) {
-        node.text = "2000-01-01";
-      } else if (ends_with(name, "Quantity")) {
-        node.text = "1";
-      } else if (name == "ID") {
-        node.text = "A1";
-      }
-    }
-    for (auto& child : node.children)
-      repair_empty_leaves(child);
-  }
-
-  integration::xml_node
-  repaired_sample(const schema_set& schemas, const qname& element) {
-    auto tree = integration::sample_tree(schemas, element);
-    repair_empty_leaves(tree);
-    return tree;
-  }
-
 } // namespace
 
 TEST_CASE("UBL grammar compiles", "[ubl][integration][validation]") {
@@ -91,15 +51,7 @@ TEST_CASE("UBL samples are valid and their mutants are not",
   for (const auto& element : roots) {
     DYNAMIC_SECTION(element.local_name()) {
       REQUIRE(schemas.find_element(element) != nullptr);
-      integration::check_tree_and_mutants(grammar,
-                                          repaired_sample(schemas, element));
+      integration::check_sample_and_mutants(grammar, schemas, element);
     }
   }
-}
-
-TEST_CASE("UBL: the sample of the generator needs the repair",
-          "[ubl][integration][validation]") {
-  const auto& [schemas, grammar] = ubl();
-  const auto raw = integration::sample_tree(schemas, roots.front());
-  CHECK(!integration::errors_of(grammar, integration::serialize(raw)).empty());
 }

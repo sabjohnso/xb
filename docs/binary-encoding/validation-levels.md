@@ -1,68 +1,69 @@
 # Validation Levels
 
-View types accept a template parameter controlling how much validation is
-performed when the view is constructed from a buffer. This lets you trade
-safety for speed on hot paths.
+Generated read-only and mutable views take an optional
+`xb::wire::validation_level` template argument. The default is `full`.
+The CLI option `--validation-level` sets the default for generated views,
+nested views and dispatch. An explicit template argument overrides it.
 
-## Three Levels
+## Checking an existing buffer
 
-```cpp
-namespace xb::wire {
-    enum class validation_level {
-        full,           // validates everything
-        structural,     // validates buffer size only
-        discriminant    // no validation (fastest)
-    };
-}
-```
+For a fixed layout, `structural` and `full` check the buffer size before
+reading fields. A `full` view also checks constrained fields immediately,
+even fields the application never reads. Its setters check proposed values
+before writing any bytes. Ordinary getters do no further facet checks.
 
-### `full` (Default)
+For a typed repeat, a structural view checks that the header and all
+counted items fit, or that a repeat filling the remaining bytes ends on
+an item boundary. A full view also validates the nested items before it
+exposes the parent. Changing a count checks the proposed extent and, at
+full validation, the items it would expose. A failed edit leaves the
+buffer unchanged.
 
-Validates buffer size, discriminant fields, and field constraints:
+The generator follows each restriction back to its base. For byte-aligned
+fields in a fixed layout, full views enforce these constraints.
 
-```cpp
-// Implicit — full validation is the default
-SensorReading_view view(buffer);
+| Field | Supported restrictions |
+|---|---|
+| Fixed-width integer with matching signedness | Inclusive and exclusive bounds, enumeration and total digits |
+| ASCII string | Length, minimum and maximum length, and enumeration |
+| Raw bytes mapped to hexBinary or base64Binary | Length, minimum and maximum length |
 
-// Explicit
-SensorReading_view<xb::wire::validation_level::full> view(buffer);
-```
+String checks use the value after removing the configured wire padding.
+A checked setter rejects text that would be truncated or lose a trailing
+padding character. Checked raw setters require one complete field.
+Unsupported restrictions such as a pattern produce a generation error
+identifying the field and facet.
 
-Throws if:
+The `structural` and `discriminant` levels skip facet checks.
+`discriminant` also skips the size check. Use it only when the caller has
+already checked the buffer length. Dispatch selects a message from its
+discriminant. Direct view construction assumes the caller selected the
+correct message type.
 
-- Buffer is too small for `wire_size`
-- Discriminant field doesn't match `discriminant-value`
-- Field constraints are violated
+## Building a message
 
-**Use for:** untrusted input, network boundaries, debugging.
-
-### `structural`
-
-Validates buffer size only — no discriminant or constraint checks:
-
-```cpp
-SensorReading_view<xb::wire::validation_level::structural> view(buffer);
-```
-
-Throws if:
-
-- Buffer is too small for `wire_size`
-
-**Use for:** trusted input where you've already dispatched by message type
-but want bounds safety.
-
-### `discriminant`
-
-No validation at all:
+A zero-filled buffer can violate a required minimum. Start a fixed-layout
+message with a structural view and finalize it after setting the fields.
 
 ```cpp
-SensorReading_view<xb::wire::validation_level::discriminant> view(buffer);
+std::array<std::byte, Reading_mutable_view<>::wire_size> storage{};
+auto draft = Reading_mutable_view<>::begin_message(storage);
+draft.set_qty(2);
+auto checked = draft.finalize();
 ```
 
-Never throws (undefined behavior if buffer is too small).
+Finalization constructs a full mutable view over the same bytes. It throws
+`std::runtime_error` if a field is invalid. The draft remains available for
+correction. After success, use only the checked view to edit the message.
 
-**Use for:** hot-path decoding when the buffer is known-good — you've
-already validated it upstream or the data comes from a trusted source.
+## Trusted buffers and aliases
+
+`Reading_view<>::from_trusted(bytes)` bypasses all checks. The caller must
+establish the correct message type, sufficient length and all field
+constraints beforehand. Every view borrows its buffer. Keep the storage
+alive and stable while a view is in use. If another owner, a draft, or a
+lower-level view changes the bytes, construct a fresh full view before
+relying on validity again.
 
 ## Choosing a Level
 

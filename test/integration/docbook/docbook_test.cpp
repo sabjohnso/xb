@@ -229,89 +229,51 @@ TEST_CASE("DocBook generates C++ code", "[docbook][integration][codegen]") {
   INFO("Generated " << files.size() << " files");
 }
 
-// ===== Phase E: Compilation =====
-
-static bool
-compile_generated_files(const std::vector<cpp_file>& files,
-                        const std::string& test_name) {
-  integration::compilation build;
-  const auto& tmp_dir = build.directory();
-
-  cpp_writer writer;
-
-  for (const auto& file : files) {
-    auto path = tmp_dir / file.filename;
-    std::ofstream out(path);
-    out << writer.write(file);
-  }
-
-  // Write a main.cpp that includes only header files
-  auto main_path = tmp_dir / "main.cpp";
-  {
-    std::ofstream out(main_path);
+TEST_CASE("DocBook generated readers and writers round trip an article",
+          "[docbook][integration][compile][roundtrip]") {
+  auto schemas = translate_rng();
+  auto types = type_map::defaults();
+  for (auto mode : {output_mode::split, output_mode::header_only}) {
+    CAPTURE(mode);
+    auto opts = docbook_codegen_options();
+    opts.mode = mode;
+    const auto files = codegen(schemas, types, opts).generate();
+    REQUIRE_FALSE(files.empty());
+    integration::compilation build;
+    cpp_writer writer;
     for (const auto& file : files) {
-      if (file.kind == file_kind::header)
-        out << "#include \"" << file.filename << "\"\n";
+      std::ofstream(build.directory() / file.filename) << writer.write(file);
+      if (file.kind == file_kind::source) build.add_source(file.filename);
     }
-    out << "int main() { return 0; }\n";
+    std::ofstream(build.directory() / "main.cpp")
+        << R"cpp(#include "docbook.hpp"
+#include <xb/expat_reader.hpp>
+#include <xb/ostream_writer.hpp>
+#include <sstream>
+
+int main() {
+  const std::string xml = "<article xmlns='http://docbook.org/ns/docbook'><title>Example</title><para>Hello</para></article>";
+  xb::expat_reader reader(xml);
+  reader.read();
+  auto value=docbook::read_article(reader);
+  if(!value.title_ || value.para_.size()!=1 || std::get<0>(value.para_[0]->content.at(0))!="Hello") return 1;
+  std::ostringstream os;
+  {
+    xb::ostream_writer writer(os);
+    writer.start_element({"http://docbook.org/ns/docbook","article"});
+    writer.namespace_declaration("","http://docbook.org/ns/docbook");
+    docbook::write_article(value,writer);
+    writer.end_element();
   }
-
-  // Collect source files for compilation.
-  for (const auto& file : files) {
-    if (file.kind == file_kind::source) { build.add_source(file.filename); }
-  }
-
-  auto cmd = build.check_command();
-
-  std::cerr << "Compile command: " << cmd << "\n";
-  int rc = std::system(cmd.c_str());
-
-  if (rc != 0) {
-    std::cerr << "Full compilation failed, trying headers-only syntax check\n";
-    // Fallback: syntax-only check on headers
-    cmd = build.syntax_command();
-    rc = std::system(cmd.c_str());
-    if (rc != 0) {
-      std::cerr << "Headers-only check also failed for " << test_name << "\n";
-    } else {
-      std::cerr << "Headers compile OK (source files skipped)\n";
-      return true;
-    }
-  }
-
-  return rc == 0;
+  xb::expat_reader again(os.str());
+  again.read();
+  if(again.name()!=xb::qname{"http://docbook.org/ns/docbook","article"}) return 2;
+  auto second=docbook::read_article(again);
+  return second.title_ && std::get<0>(second.title_->content.at(0))=="Example" &&
+    second.para_.size()==1 && std::get<0>(second.para_[0]->content.at(0))=="Hello" ? 0 : 3;
 }
-
-TEST_CASE("DocBook generated code compiles",
-          "[docbook][integration][compile]") {
-  auto files = generate_docbook();
-
-  REQUIRE(!files.empty());
-  CHECK(compile_generated_files(files, "full_schema"));
-}
-
-// ===== Phase F: Round-trip (stretch goal) =====
-
-TEST_CASE("DocBook round-trip: minimal article",
-          "[docbook][integration][roundtrip]") {
-  auto files = generate_docbook();
-  REQUIRE(!files.empty());
-
-  // Verify key DocBook types are generated in the header
-  bool has_article = false;
-  bool has_para = false;
-  bool has_book = false;
-  for (const auto& f : files) {
-    if (f.kind == file_kind::header) {
-      cpp_writer writer;
-      auto content = writer.write(f);
-      if (content.find("struct article") != std::string::npos)
-        has_article = true;
-      if (content.find("struct para") != std::string::npos) has_para = true;
-      if (content.find("struct book") != std::string::npos) has_book = true;
-    }
+)cpp";
+    REQUIRE(std::system(build.build_command().c_str()) == 0);
+    CHECK(build.run() == 0);
   }
-  CHECK(has_article);
-  CHECK(has_para);
-  CHECK(has_book);
 }

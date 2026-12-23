@@ -14,10 +14,14 @@
 namespace xb {
 
   class simple_type {
+    friend class component_index;
     qname name_;
+    bool anonymous_ = false;
+    std::string declaration_hint_;
     simple_type_variety variety_ = simple_type_variety::atomic;
     qname base_type_name_;
     facet_set facets_;
+    std::vector<simple_type> inline_types_;
     std::optional<qname> item_type_name_;
     std::vector<qname> member_type_names_;
     std::vector<assertion> assertions_;
@@ -36,6 +40,18 @@ namespace xb {
       final_controls_ = value;
     }
 
+    // An inline restriction base or list item is the sole child.
+    // Union children follow the named members in document order.
+    const std::vector<simple_type>&
+    inline_types() const {
+      return inline_types_;
+    }
+
+    void
+    set_inline_types(std::vector<simple_type> types) {
+      inline_types_ = std::move(types);
+    }
+
     simple_type() = default;
 
     simple_type(qname name, simple_type_variety variety, qname base_type_name,
@@ -49,6 +65,21 @@ namespace xb {
           item_type_name_(std::move(item_type_name)),
           member_type_names_(std::move(member_type_names)),
           assertions_(std::move(assertions)) {}
+
+    const std::string&
+    declaration_hint() const {
+      return declaration_hint_;
+    }
+
+    bool
+    anonymous() const {
+      return anonymous_;
+    }
+
+    void
+    mark_anonymous() {
+      anonymous_ = true;
+    }
 
     const qname&
     name() const {
@@ -107,7 +138,7 @@ namespace xb {
       return final_controls_ == other.final_controls_ &&
              variety_ == other.variety_ &&
              base_type_name_ == other.base_type_name_ &&
-             facets_ == other.facets_ &&
+             inline_types_ == other.inline_types_ && facets_ == other.facets_ &&
              item_type_name_ == other.item_type_name_ &&
              member_type_names_ == other.member_type_names_ &&
              assertions_ == other.assertions_;

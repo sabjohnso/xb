@@ -113,7 +113,15 @@ namespace xb::validation {
         compile_global_attributes();
         compile_global_elements();
         derive_ancestors();
-        out_.type_ids = type_ids_;
+        // Derivation and element declarations need every rule. Only named
+        // types are visible to xsi:type (XSD 1.1 Part 1, 3.3.4.1).
+        out_.type_ids = std::move(type_ids_);
+        for (const auto& schema : schemas_.schemas()) {
+          for (const auto& type : schema.simple_types())
+            if (type.anonymous()) out_.type_ids.erase(type.name());
+          for (const auto& type : schema.complex_types())
+            if (type.anonymous()) out_.type_ids.erase(type.name());
+        }
         out_.values = checkers_.take_rules();
         return std::move(out_);
       }

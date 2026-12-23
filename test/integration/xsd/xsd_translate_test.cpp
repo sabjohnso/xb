@@ -1,3 +1,4 @@
+#include <map>
 // XSD Bootstrap Translation Test
 //
 // This test validates the generated-parse-then-translate approach:
@@ -46,83 +47,64 @@ translate_include(const xs::include_type& inc) {
   return {inc.schema_location};
 }
 
-// Translate xs::local_element → xb::particle with element_decl.
+static inline_type
+translate_definition(const auto& choice) {
+  inline_type definition;
+  std::visit(
+      [&](const auto& v) {
+        using T = std::decay_t<decltype(v)>;
+        if constexpr (std::is_same_v<T,
+                                     std::unique_ptr<xs::local_simple_type>>) {
+          if (v) {
+            simple_type_variety variety = simple_type_variety::atomic;
+            qname base_type;
+            std::visit(
+                [&](const auto& inner) {
+                  using IT = std::decay_t<decltype(inner)>;
+                  if constexpr (std::is_same_v<
+                                    IT,
+                                    std::unique_ptr<xs::restriction_type_2>>) {
+                    if (inner && inner->base.has_value())
+                      base_type = inner->base.value();
+                  } else if constexpr (std::is_same_v<IT, std::unique_ptr<
+                                                              xs::list_type>>) {
+                    variety = simple_type_variety::list;
+                  } else if constexpr (std::is_same_v<
+                                           IT,
+                                           std::unique_ptr<xs::union_type>>) {
+                    variety = simple_type_variety::union_type;
+                  }
+                },
+                v->choice);
+            definition =
+                inline_type(simple_type({}, variety, std::move(base_type)));
+          }
+        } else if constexpr (std::is_same_v<
+                                 T, std::unique_ptr<xs::local_complex_type>>) {
+          if (v) {
+            content_type ct;
+            definition =
+                inline_type(complex_type({}, false, false, std::move(ct)));
+          }
+        }
+      },
+      choice);
+  return definition;
+}
+
 static particle
 translate_local_element_particle(const xs::local_element& le,
                                  const std::string& tns) {
-  qname name;
-  if (le.name.has_value()) name = qname(tns, le.name.value());
-
-  qname type_name;
-  if (le.type.has_value())
-    type_name = le.type.value();
-  else if (le.choice.has_value())
-    type_name = qname(tns, le.name.value_or("anon") + "_type");
-  else
-    type_name = qname(xs_ns, "anyType");
-
-  bool nillable = le.nillable.value_or(false);
-  return particle(element_decl(name, type_name, nillable), occurrence{1, 1});
+  element_decl decl(qname(tns, le.name.value_or("")),
+                    le.type.value_or(qname(xs_ns, "anyType")),
+                    le.nillable.value_or(false));
+  if (le.choice) decl.set_definition(translate_definition(*le.choice));
+  return particle(std::move(decl), occurrence{1, 1});
 }
 
-// Translate xs::top_level_element → xb::element_decl
-// Also synthesizes anonymous types into out_schema.
 static element_decl
-translate_element(const xs::top_level_element& elem, const std::string& tns,
-                  schema& out_schema) {
-  qname type_name;
-
-  if (elem.type.has_value()) {
-    type_name = elem.type.value();
-  } else if (elem.choice.has_value()) {
-    // Inline type — synthesize a name and create the type
-    std::string synth = elem.name + "_type";
-    type_name = qname(tns, synth);
-
-    std::visit(
-        [&](const auto& v) {
-          using T = std::decay_t<decltype(v)>;
-          if constexpr (std::is_same_v<
-                            T, std::unique_ptr<xs::local_simple_type>>) {
-            if (v) {
-              simple_type_variety variety = simple_type_variety::atomic;
-              qname base_type;
-              std::visit(
-                  [&](const auto& inner) {
-                    using IT = std::decay_t<decltype(inner)>;
-                    if constexpr (std::is_same_v<IT,
-                                                 std::unique_ptr<
-                                                     xs::restriction_type_2>>) {
-                      if (inner && inner->base.has_value())
-                        base_type = inner->base.value();
-                    } else if constexpr (std::is_same_v<
-                                             IT,
-                                             std::unique_ptr<xs::list_type>>) {
-                      variety = simple_type_variety::list;
-                    } else if constexpr (std::is_same_v<
-                                             IT,
-                                             std::unique_ptr<xs::union_type>>) {
-                      variety = simple_type_variety::union_type;
-                    }
-                  },
-                  v->choice);
-              out_schema.add_simple_type(
-                  simple_type(type_name, variety, std::move(base_type)));
-            }
-          } else if constexpr (std::is_same_v<T, std::unique_ptr<
-                                                     xs::local_complex_type>>) {
-            if (v) {
-              content_type ct;
-              out_schema.add_complex_type(
-                  complex_type(type_name, false, false, std::move(ct)));
-            }
-          }
-        },
-        elem.choice.value());
-  } else {
-    type_name = qname(xs_ns, "anyType");
-  }
-
+translate_element(const xs::top_level_element& elem, const std::string& tns) {
+  auto type_name = elem.type.value_or(qname(xs_ns, "anyType"));
   bool nillable = elem.nillable.value_or(false);
   auto default_val = elem.default_.has_value()
                          ? std::optional<std::string>(elem.default_.value())
@@ -131,8 +113,10 @@ translate_element(const xs::top_level_element& elem, const std::string& tns,
                        ? std::optional<std::string>(elem.fixed.value())
                        : std::nullopt;
 
-  return element_decl(qname(tns, elem.name), type_name, nillable, false,
-                      default_val, fixed_val);
+  element_decl decl(qname(tns, elem.name), type_name, nillable, false,
+                    default_val, fixed_val);
+  if (elem.choice) decl.set_definition(translate_definition(*elem.choice));
+  return decl;
 }
 
 // Translate xs::extension_type → xb::complex_content
@@ -426,7 +410,7 @@ translate_schema(const xs::schema_type& src) {
           } else if constexpr (std::is_same_v<T, xs::top_level_complex_type>) {
             result.add_complex_type(translate_complex_type_decl(v, tns));
           } else if constexpr (std::is_same_v<T, xs::top_level_element>) {
-            result.add_element(translate_element(v, tns, result));
+            result.add_element(translate_element(v, tns));
           } else if constexpr (std::is_same_v<T, xs::named_group>) {
             result.add_model_group_def(translate_group(v, tns));
           } else if constexpr (std::is_same_v<T, xs::named_attribute_group>) {
@@ -550,19 +534,6 @@ TEST_CASE("XSD translate: schema_type → xb::schema preserves type counts",
   auto generated = parse_with_generated_reader(xs_xsd);
   auto translated = translate_schema(generated);
 
-  // The translation currently captures only top-level named types from the
-  // schemaTop group.  The schema_parser additionally synthesizes anonymous
-  // types from inline definitions (e.g., element "any" with an inline
-  // complexType gets a synthesized "any_type").  The counts differ by
-  // these synthesized types.
-  //
-  // Named type counts from the XSD schema-for-schemas:
-  //   16 named simple types, 35 named complex types
-  //   13 named model groups, 3 named attribute groups
-  //   43+ elements (some elements define inline anonymous types)
-  //
-  // The schema_parser produces more because it synthesizes anonymous types.
-
   // Translated types should be a subset of expected types
   CHECK(translated.simple_types().size() > 0);
   CHECK(translated.simple_types().size() <= expected.simple_types().size());
@@ -595,7 +566,6 @@ TEST_CASE("XSD translate: schema_type → xb::schema preserves type names",
   auto translated = translate_schema(generated);
 
   // Every translated type name should exist in the expected set.
-  // (Expected has more types due to anonymous synthesis.)
   std::set<std::string> expected_complex_names;
   for (const auto& ct : expected.complex_types())
     expected_complex_names.insert(ct.name().local_name());
@@ -697,7 +667,7 @@ TEST_CASE("XSD translate: attribute group details", "[xsd][translate]") {
   CHECK(occurs->attributes().size() >= 2);
 }
 
-TEST_CASE("XSD translate: anonymous types synthesized from elements",
+TEST_CASE("XSD translate: elements retain their anonymous definitions",
           "[xsd][translate]") {
   fs::path schema_dir = STRINGIFY(XB_XSD_SCHEMA_DIR);
   fs::path xs_xsd = schema_dir / "XMLSchema.xsd";
@@ -705,30 +675,19 @@ TEST_CASE("XSD translate: anonymous types synthesized from elements",
   auto generated = parse_with_generated_reader(xs_xsd);
   auto translated = translate_schema(generated);
 
-  // Elements with inline types should have synthesized type entries.
-  // Count elements that reference a synthesized type name ending in _type.
-  int inline_type_count = 0;
-  for (const auto& e : translated.elements()) {
-    if (e.type_name().local_name().find("_type") != std::string::npos) {
-      // Check if the synthesized type was actually created
-      bool found = false;
-      for (const auto& st : translated.simple_types()) {
-        if (st.name() == e.type_name()) {
-          found = true;
-          break;
-        }
+  const auto expected = parse_with_schema_parser(xs_xsd);
+  auto owners = [](const schema& s) {
+    std::map<qname, bool> result;
+    for (const auto& e : s.elements()) {
+      if (e.definition().simple() || e.definition().complex()) {
+        CHECK(e.type_name() == qname{});
+        result.emplace(e.name(), e.definition().complex() != nullptr);
       }
-      for (const auto& ct : translated.complex_types()) {
-        if (ct.name() == e.type_name()) {
-          found = true;
-          break;
-        }
-      }
-      if (found) ++inline_type_count;
     }
-  }
-  // The XSD schema-for-schemas has many elements with inline types
-  CHECK(inline_type_count > 0);
+    return result;
+  };
+  REQUIRE(!owners(expected).empty());
+  CHECK(owners(translated) == owners(expected));
 }
 
 TEST_CASE("XSD translate: model groups have particles", "[xsd][translate]") {

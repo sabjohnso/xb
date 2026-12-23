@@ -17,3 +17,19 @@ TEST_CASE("xeag-lexer header-only: basic construction",
   REQUIRE(lex.match.size() == 1);
   CHECK(lex.match[0].name == "X");
 }
+
+TEST_CASE("xeag-lexer: exactly one pattern source", "[xeag-lexer]") {
+  match_type m;
+  m.name = "TOKEN";
+  CHECK_FALSE(validate_match_type(m));
+  m.value = "";
+  CHECK(validate_match_type(m));
+  m.chars = "a-z";
+  CHECK_FALSE(validate_match_type(m));
+  m.value.reset();
+  CHECK(validate_match_type(m));
+  m.choice.emplace_back(pattern_literal_type{});
+  CHECK_FALSE(validate_match_type(m));
+  m.chars.reset();
+  CHECK(validate_match_type(m));
+}

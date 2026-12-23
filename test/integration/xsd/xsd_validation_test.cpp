@@ -1,10 +1,6 @@
 // Validation of documents in the language of XMLSchema.xsd (the schema for
 // schemas).
 //
-// The sample document generator cannot write these documents.  It takes each
-// type in the namespace of XML Schema for a built-in type, and writes "0" for
-// it.  So the samples are small fixture files in the directory "samples".
-//
 // Each mutant of a sample has one defect.
 
 #include "../validation_support.hpp"
@@ -72,4 +68,13 @@ TEST_CASE("XSD samples are valid and their mutants are not",
       integration::check_tree_and_mutants(grammar, tree, f.options);
     }
   }
+}
+
+TEST_CASE("XSD sample generation resolves the schema declaration",
+          "[xsd][integration][validation]") {
+  const auto& [schemas, grammar] = xsd();
+  const auto tree = integration::sample_tree(schemas, qname{xs_ns, "schema"});
+  CHECK(tree.name == qname{xs_ns, "schema"});
+  CHECK(tree.text.empty());
+  CHECK(integration::errors_of(grammar, integration::serialize(tree)).empty());
 }

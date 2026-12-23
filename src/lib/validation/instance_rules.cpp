@@ -41,14 +41,6 @@ namespace xb::validation::detail {
 
   } // namespace
 
-  std::optional<std::string_view>
-  find_attribute(const xml_reader& event, const qname& name) {
-    for (std::size_t i = 0; i < event.attribute_count(); ++i) {
-      if (event.attribute_name(i) == name) return event.attribute_value(i);
-    }
-    return std::nullopt;
-  }
-
   std::size_t
   selected_type(const element_rule& element, const xml_reader& event) {
     const auto chosen =

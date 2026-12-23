@@ -406,6 +406,30 @@ namespace xb {
     impl_->declare_namespace(std::string(prefix), std::string(uri));
   }
 
+  std::string
+  ostream_writer::qname_value(const qname& name) {
+    if (impl_->tag_pending) {
+      const auto& uri = name.namespace_uri();
+      if (uri.empty()) {
+        // An unprefixed value must stay in no namespace. Reserve the empty
+        // default and let the pending element acquire a prefix if needed.
+        if (impl_->declares_default_here()) {
+          for (auto& declaration : impl_->pending_ns_decls)
+            if (declaration.prefix.empty()) declaration.uri.clear();
+          impl_->set_default_namespace("", ++impl_->next_serial);
+        } else if (!impl_->default_ns.uri.empty() ||
+                   !impl_->pending_name.namespace_uri().empty()) {
+          impl_->declare_namespace("", "");
+        }
+        return name.local_name();
+      }
+      if (uri == namespace_uri::xml) return "xml:" + name.local_name();
+      if (!impl_->bound_prefix(uri)) impl_->declare_attribute_namespace(uri);
+      return std::string(*impl_->bound_prefix(uri)) + ":" + name.local_name();
+    } else
+      throw std::logic_error("QName value needs an open start tag");
+  }
+
   void
   ostream_writer::xml_declaration() {
     impl_->os << R"(<?xml version="1.0" encoding="UTF-8"?>)" << '\n';

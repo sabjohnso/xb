@@ -1,6 +1,7 @@
 // The lexical rules of the number types: decimal, integer, float and double.
 
 #include "lexical_rules.hpp"
+#include <xb/decimal_digits.hpp>
 
 #include <algorithm>
 #include <charconv>
@@ -215,23 +216,8 @@ namespace xb::validation::detail {
 
   digit_counts
   count_digits(std::string_view decimal_text) {
-    std::string_view digits = decimal_text.substr(sign_length(decimal_text));
-    const auto point = digits.find('.');
-    std::string_view whole = digits.substr(0, point);
-    std::string_view fraction = point == std::string_view::npos
-                                    ? std::string_view{}
-                                    : digits.substr(point + 1);
-    const auto first = whole.find_first_not_of('0');
-    whole = first == std::string_view::npos ? std::string_view{}
-                                            : whole.substr(first);
-    const auto last = fraction.find_last_not_of('0');
-    fraction = last == std::string_view::npos ? std::string_view{}
-                                              : fraction.substr(0, last + 1);
-    // XSD: a value needs at least one digit, and the point counts the
-    // digits after it also when the integer part is zero.
-    const std::size_t total =
-        std::max<std::size_t>(1, whole.size() + fraction.size());
-    return digit_counts{total, fraction.size()};
+    const auto counts = xb::decimal_digits(decimal_text);
+    return {counts.total, counts.fraction};
   }
 
 } // namespace xb::validation::detail

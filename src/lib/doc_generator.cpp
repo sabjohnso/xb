@@ -7,8 +7,8 @@
 #include <set>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <vector>
+#include <xb/validation/simple_type_checker.hpp>
 
 namespace xb {
 
@@ -34,6 +34,9 @@ namespace xb {
       if (local_name == "decimal" || local_name == "float" ||
           local_name == "double")
         return "0.0";
+      if (local_name == "dateTimeStamp") return "2000-01-01T00:00:00Z";
+      if (local_name == "yearMonthDuration") return "P0M";
+      if (local_name == "dayTimeDuration") return "PT0S";
       if (local_name == "date") return "2000-01-01";
       if (local_name == "dateTime") return "2000-01-01T00:00:00";
       if (local_name == "time") return "00:00:00";
@@ -55,21 +58,52 @@ namespace xb {
 
     bool
     is_xsd_builtin(const qname& type_name) {
-      return type_name.namespace_uri() == namespace_uri::xsd;
+      return validation::is_builtin_simple_type(type_name) ||
+             type_name == qname{namespace_uri::xsd, "anyType"};
     }
+
+    struct sample_value_plan {
+      std::string text;
+      bool allocate_id = false;
+
+      // A repeated particle shares one plan. Assign an ID only when that
+      // occurrence is emitted, after backtracking has finished.
+      std::string
+      render(std::size_t& next_id) const {
+        return allocate_id ? "id" + std::to_string(next_id++) : text;
+      }
+    };
+
+    // Preserve repetition counts without expanding large minOccurs in memory.
+    // A group contributes children, but has no element of its own.
+    struct sample {
+      const element_decl* element = nullptr;
+      std::size_t count = 1;
+      std::vector<std::pair<qname, sample_value_plan>> attributes;
+      std::optional<sample_value_plan> text;
+      std::vector<sample> children;
+
+      void
+      write(xml_writer& writer, std::size_t& next_id) const {
+        for (std::size_t i = 0; i < count; ++i) {
+          if (element) {
+            writer.start_element(element->name());
+            for (const auto& [name, value] : attributes)
+              writer.attribute(name, value.render(next_id));
+            if (text) writer.characters(text->render(next_id));
+          }
+          for (const auto& child : children)
+            child.write(writer, next_id);
+          if (element) writer.end_element();
+        }
+      }
+    };
 
     class generator_impl {
       const schema_set& schemas_;
       doc_generator_options options_;
-      xml_writer* writer_ = nullptr;
-
-      // Namespace prefix management
-      mutable std::unordered_map<std::string, std::string> ns_prefixes_;
-      mutable std::size_t prefix_counter_ = 0;
-
-      // Recursion tracking
-      mutable std::size_t depth_ = 0;
-      mutable std::set<qname> type_stack_;
+      std::set<const complex_type*> active_;
+      std::set<const model_group*> groups_;
 
     public:
       generator_impl(const schema_set& schemas, doc_generator_options options)
@@ -77,317 +111,216 @@ namespace xb {
 
       void
       generate(const qname& element_name, xml_writer& writer) {
-        writer_ = &writer;
-        ns_prefixes_.clear();
-        prefix_counter_ = 0;
-        depth_ = 0;
-        type_stack_.clear();
-
         const auto* elem = schemas_.find_element(element_name);
         if (!elem)
           throw std::runtime_error("element not found: " +
                                    element_name.local_name());
-
-        write_element(*elem);
+        std::size_t next_id = 1;
+        if (auto plan = plan_element(*elem))
+          plan->write(writer, next_id);
+        else
+          throw std::runtime_error(
+              "cannot generate " + element_name.local_name() +
+              ": required content is recursive or exceeds max_depth");
       }
 
     private:
-      void
-      ensure_namespace(const qname& name) {
-        const auto& uri = name.namespace_uri();
-        if (uri.empty()) return;
-        if (ns_prefixes_.count(uri)) return;
-
-        // First namespace uses default (empty prefix), subsequent get ns0,
-        // ns1, ...
-        std::string prefix;
-        if (ns_prefixes_.empty()) {
-          prefix = "";
-        } else {
-          prefix = "ns" + std::to_string(prefix_counter_++);
-        }
-        ns_prefixes_[uri] = prefix;
-        writer_->namespace_declaration(prefix, uri);
-      }
-
-      void
-      write_element(const element_decl& elem) {
-        // Handle abstract elements: find first concrete substitution member
+      std::optional<sample>
+      plan_element(const element_decl& elem) {
         if (elem.abstract()) {
-          const auto* concrete = find_concrete_substitution(elem.name());
-          if (concrete) {
-            write_element(*concrete);
-            return;
-          }
-          // No concrete substitution found; emit empty element
+          for (const auto& schema : schemas_.schemas())
+            for (const auto& member : schema.elements())
+              if (member.substitution_group() == elem.name() &&
+                  !member.abstract())
+                if (auto plan = plan_element(member)) return plan;
+          return std::nullopt;
         }
-
-        writer_->start_element(elem.name());
-        ensure_namespace(elem.name());
-
-        if (elem.fixed_value()) {
-          writer_->characters(*elem.fixed_value());
-        } else if (elem.default_value()) {
-          writer_->characters(*elem.default_value());
-        } else {
-          write_type_content(elem.type_name());
+        sample result;
+        result.element = &elem;
+        if (auto& value =
+                elem.fixed_value() ? elem.fixed_value() : elem.default_value())
+          result.text = sample_value_plan{*value};
+        const auto& name = elem.type_name();
+        if (is_xsd_builtin(name)) {
+          if (!result.text) result.text = default_value_for_type(name);
+        } else if (const auto* type = schemas_.find_complex_type(name)) {
+          // Revisiting a type cannot make a previously unavailable terminating
+          // branch fit. Backtrack to the nearest optional particle or choice.
+          if (active_.size() >= options_.max_depth ||
+              !active_.insert(type).second)
+            return std::nullopt;
+          const bool fits = plan_type(*type, result);
+          active_.erase(type);
+          if (!fits) return std::nullopt;
+        } else if (!result.text && schemas_.find_simple_type(name)) {
+          result.text = default_value_for_type(name);
         }
-
-        writer_->end_element();
+        return result;
       }
 
-      const element_decl*
-      find_concrete_substitution(const qname& abstract_name) const {
-        for (const auto& s : schemas_.schemas()) {
-          for (const auto& e : s.elements()) {
-            if (e.substitution_group() &&
-                *e.substitution_group() == abstract_name && !e.abstract()) {
-              return &e;
+      // XSD 1.1 Part 1 section 3.4.2. The most derived use wins, including
+      // a prohibition. Content of an extension follows its base content.
+      bool
+      plan_type(const complex_type& type, sample& result) {
+        std::set<qname> mentioned;
+        std::set<const complex_type*> bases;
+        std::vector<const model_group*> content;
+        bool inherit_content = true;
+        auto* current = &type;
+        while (current) {
+          if (!bases.insert(current).second)
+            throw std::runtime_error("cyclic base type: " +
+                                     current->name().local_name());
+          add_attributes(*current, mentioned, result);
+          const auto& detail = current->content().detail;
+          if (const auto* simple = std::get_if<simple_content>(&detail)) {
+            current = schemas_.find_complex_type(simple->base_type_name);
+            if (!current && !result.text)
+              result.text = default_value_for_type(simple->base_type_name);
+          } else if (const auto* complex =
+                         std::get_if<complex_content>(&detail)) {
+            if (inherit_content && complex->content_model)
+              content.push_back(&*complex->content_model);
+            inherit_content &=
+                complex->derivation == derivation_method::extension;
+            current = schemas_.find_complex_type(complex->base_type_name);
+          } else
+            break;
+        }
+        for (auto it = content.rbegin(); it != content.rend(); ++it)
+          if (!plan_group(**it, result)) return false;
+        return true;
+      }
+
+      std::set<qname> active_attributes_;
+
+      template <class Owner>
+      void
+      add_attributes(const Owner& owner, std::set<qname>& mentioned,
+                     sample& result) {
+        for (const auto& attr : owner.attributes()) {
+          if (!mentioned.insert(attr.name).second || attr.prohibited ||
+              (!attr.required && !options_.populate_optional))
+            continue;
+          auto value = attr.fixed_value ? attr.fixed_value : attr.default_value;
+          auto name = attr.type_name;
+          if (attr.is_reference) {
+            if (auto* global = schemas_.find_attribute(attr.name)) {
+              name = global->type_name();
+              if (!value)
+                value = global->fixed_value() ? global->fixed_value()
+                                              : global->default_value();
             }
           }
+          result.attributes.emplace_back(attr.name,
+                                         value ? sample_value_plan{*value}
+                                               : default_value_for_type(name));
         }
-        return nullptr;
-      }
-
-      void
-      write_type_content(const qname& type_name) {
-        if (is_xsd_builtin(type_name)) {
-          writer_->characters(
-              default_value_for_builtin(type_name.local_name()));
-          return;
-        }
-
-        // Check for complex type
-        const auto* ct = schemas_.find_complex_type(type_name);
-        if (ct) {
-          write_complex_type_content(*ct);
-          return;
-        }
-
-        // Check for simple type
-        const auto* st = schemas_.find_simple_type(type_name);
-        if (st) {
-          write_simple_type_value(*st);
-          return;
-        }
-
-        // Unknown type: emit empty
-      }
-
-      void
-      write_complex_type_content(const complex_type& ct) {
-        // Depth/recursion check
-        if (depth_ >= options_.max_depth || type_stack_.count(ct.name()))
-          return;
-
-        depth_++;
-        type_stack_.insert(ct.name());
-
-        // Emit attributes
-        write_attributes(ct);
-
-        // Content dispatch
-        switch (ct.content().kind) {
-          case content_kind::empty:
-            break;
-
-          case content_kind::simple: {
-            const auto* sc = std::get_if<simple_content>(&ct.content().detail);
-            if (sc) write_simple_content_value(*sc);
-            break;
-          }
-
-          case content_kind::element_only:
-          case content_kind::mixed: {
-            const auto* cc = std::get_if<complex_content>(&ct.content().detail);
-            if (cc) {
-              // If extension, emit base type's content model first
-              if (cc->derivation == derivation_method::extension) {
-                write_base_type_content(cc->base_type_name);
-              }
-              // Emit own content model
-              if (cc->content_model) write_model_group(*cc->content_model);
-            }
-            break;
+        for (const auto& ref : owner.attribute_group_refs()) {
+          if (const auto* group = schemas_.find_attribute_group_def(ref.ref)) {
+            if (!active_attributes_.insert(ref.ref).second)
+              throw std::runtime_error("cyclic attribute group: " +
+                                       ref.ref.local_name());
+            add_attributes(*group, mentioned, result);
+            active_attributes_.erase(ref.ref);
           }
         }
-
-        type_stack_.erase(ct.name());
-        depth_--;
       }
 
-      void
-      write_base_type_content(const qname& base_name) {
-        if (is_xsd_builtin(base_name)) return;
-        const auto* base_ct = schemas_.find_complex_type(base_name);
-        if (!base_ct) return;
-
-        // Emit base type's content (without incrementing depth for the
-        // extension chain, but we need its content model)
-        const auto* cc =
-            std::get_if<complex_content>(&base_ct->content().detail);
-        if (cc) {
-          if (cc->derivation == derivation_method::extension)
-            write_base_type_content(cc->base_type_name);
-          if (cc->content_model) write_model_group(*cc->content_model);
-        }
+      sample_value_plan
+      default_value_for_type(const qname& name) const {
+        if (auto candidate = sample_value(name))
+          return std::move(*candidate);
+        else
+          throw std::runtime_error("no valid sample for union " +
+                                   name.local_name());
       }
 
-      void
-      write_attributes(const complex_type& ct) {
-        // Direct attributes
-        for (const auto& attr : ct.attributes()) {
-          if (!attr.required && !options_.populate_optional) continue;
-
-          qname attr_name = attr.name;
-          std::string value;
-          if (attr.fixed_value)
-            value = *attr.fixed_value;
-          else if (attr.default_value)
-            value = *attr.default_value;
-          else
-            value = default_value_for_type(attr.type_name);
-
-          writer_->attribute(attr_name, value);
-        }
-
-        // Attribute group refs
-        for (const auto& agr : ct.attribute_group_refs()) {
-          write_attribute_group(agr.ref);
-        }
-      }
-
-      void
-      write_attribute_group(const qname& group_name) {
-        const auto* agd = schemas_.find_attribute_group_def(group_name);
-        if (!agd) return;
-
-        for (const auto& attr : agd->attributes()) {
-          if (!attr.required && !options_.populate_optional) continue;
-
-          std::string value;
-          if (attr.fixed_value)
-            value = *attr.fixed_value;
-          else if (attr.default_value)
-            value = *attr.default_value;
-          else
-            value = default_value_for_type(attr.type_name);
-
-          writer_->attribute(attr.name, value);
-        }
-
-        // Recursive attribute group refs
-        for (const auto& agr : agd->attribute_group_refs())
-          write_attribute_group(agr.ref);
-      }
-
-      std::string
-      default_value_for_type(const qname& type_name) const {
-        if (is_xsd_builtin(type_name))
-          return default_value_for_builtin(type_name.local_name());
-
-        const auto* st = schemas_.find_simple_type(type_name);
-        if (st) return resolve_simple_type_value(*st);
-
-        return "string";
-      }
-
-      void
-      write_simple_content_value(const simple_content& sc) {
-        // Walk the base type chain to find a built-in
-        qname current = sc.base_type_name;
+      std::optional<sample_value_plan>
+      sample_value(const qname& name) const {
+        auto current = name;
+        std::set<qname> seen;
         while (!is_xsd_builtin(current)) {
+          if (!seen.insert(current).second)
+            throw std::runtime_error("cyclic simple type: " +
+                                     current.local_name());
           const auto* st = schemas_.find_simple_type(current);
-          if (!st) break;
-          // Check facets on the simple type
-          if (!st->facets().enumeration.empty()) {
-            writer_->characters(st->facets().enumeration.front());
-            return;
-          }
+          if (!st) return sample_value_plan{"string"};
+          const auto& facets = st->facets();
+          if (!st->member_type_names().empty()) return union_value(name, *st);
+          if (!facets.enumeration.empty())
+            return sample_value_plan{facets.enumeration.front()};
+          if (facets.min_inclusive)
+            return sample_value_plan{*facets.min_inclusive};
+          if (facets.length)
+            return sample_value_plan{std::string(*facets.length, 'a')};
+          if (facets.min_length)
+            return sample_value_plan{std::string(*facets.min_length, 'a')};
           current = st->base_type_name();
         }
-        if (is_xsd_builtin(current))
-          writer_->characters(default_value_for_builtin(current.local_name()));
+        return sample_value_plan{
+            default_value_for_builtin(current.local_name()),
+            current.local_name() == "ID"};
       }
 
-      void
-      write_simple_type_value(const simple_type& st) {
-        writer_->characters(resolve_simple_type_value(st));
-      }
-
-      std::string
-      resolve_simple_type_value(const simple_type& st) const {
-        // Check facets: enumeration first
-        if (!st.facets().enumeration.empty())
-          return st.facets().enumeration.front();
-
-        // min_inclusive
-        if (st.facets().min_inclusive) return *st.facets().min_inclusive;
-
-        // length / min_length
-        if (st.facets().length) return std::string(*st.facets().length, 'a');
-        if (st.facets().min_length)
-          return std::string(*st.facets().min_length, 'a');
-
-        // Walk base type chain
-        qname current = st.base_type_name();
-        while (!is_xsd_builtin(current)) {
-          const auto* base = schemas_.find_simple_type(current);
-          if (!base) break;
-          if (!base->facets().enumeration.empty())
-            return base->facets().enumeration.front();
-          if (base->facets().min_inclusive)
-            return *base->facets().min_inclusive;
-          current = base->base_type_name();
+      std::optional<sample_value_plan>
+      union_value(const qname& name, const simple_type& type) const {
+        auto check = validation::compile_simple_type(schemas_, name);
+        for (const auto& member : type.member_type_names()) {
+          if (auto candidate = sample_value(member);
+              candidate &&
+              !validation::compile_simple_type(schemas_, member)
+                   .check(candidate->text) &&
+              !check.check(candidate->text))
+            return candidate;
         }
-        if (is_xsd_builtin(current))
-          return default_value_for_builtin(current.local_name());
-        return "string";
+        return std::nullopt;
       }
 
-      void
-      write_model_group(const model_group& group) {
-        switch (group.compositor()) {
-          case compositor_kind::sequence:
-          case compositor_kind::all:
-          case compositor_kind::interleave:
-            for (const auto& p : group.particles())
-              write_particle(p);
-            break;
-
-          case compositor_kind::choice:
-            if (!group.particles().empty())
-              write_particle(group.particles().front());
-            break;
+      bool
+      plan_group(const model_group& group, sample& parent) {
+        if (!groups_.insert(&group).second) return false;
+        const bool choice = group.compositor() == compositor_kind::choice;
+        bool fits = !choice;
+        for (const auto& p : group.particles()) {
+          fits = plan_particle(p, parent);
+          if (fits == choice) break;
         }
+        groups_.erase(&group);
+        return fits;
       }
 
-      void
-      write_particle(const particle& p) {
-        std::size_t count = p.occurs.min_occurs;
-        if (count == 0 && options_.populate_optional) count = 1;
-        if (count == 0) return;
-
-        for (std::size_t i = 0; i < count; ++i) {
-          std::visit(
-              [this](const auto& term) {
-                using T = std::decay_t<decltype(term)>;
-                if constexpr (std::is_same_v<T, element_decl>) {
-                  write_element(term);
-                } else if constexpr (std::is_same_v<T, element_ref>) {
-                  const auto* resolved = schemas_.find_element(term.ref);
-                  if (resolved) write_element(*resolved);
-                } else if constexpr (std::is_same_v<T, group_ref>) {
-                  const auto* g = schemas_.find_model_group_def(term.ref);
-                  if (g) write_model_group(g->group());
-                } else if constexpr (std::is_same_v<
-                                         T, std::unique_ptr<model_group>>) {
-                  if (term) write_model_group(*term);
-                }
-                // wildcard: skip
-              },
-              p.term);
+      bool
+      plan_particle(const particle& p, sample& parent) {
+        const bool optional = p.occurs.min_occurs == 0;
+        if (p.occurs.max_occurs == 0 ||
+            (optional && !options_.populate_optional))
+          return true;
+        std::optional<sample> child;
+        if (const auto* elem = std::get_if<element_decl>(&p.term)) {
+          child = plan_element(*elem);
+        } else if (const auto* ref = std::get_if<element_ref>(&p.term)) {
+          if (const auto* resolved = schemas_.find_element(ref->ref))
+            child = plan_element(*resolved);
+        } else {
+          const model_group* group = nullptr;
+          if (const auto* ref = std::get_if<group_ref>(&p.term)) {
+            if (const auto* def = schemas_.find_model_group_def(ref->ref))
+              group = &def->group();
+          } else if (const auto* nested =
+                         std::get_if<std::unique_ptr<model_group>>(&p.term))
+            group = nested->get();
+          else
+            return true; // wildcard
+          sample nested;
+          if (group && plan_group(*group, nested)) child = std::move(nested);
         }
+        if (child) {
+          child->count = optional ? 1 : p.occurs.min_occurs;
+          parent.children.push_back(std::move(*child));
+          return true;
+        }
+        return optional;
       }
     };
 

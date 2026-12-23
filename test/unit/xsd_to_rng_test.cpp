@@ -1,3 +1,6 @@
+#include <set>
+#include <xb/expat_reader.hpp>
+#include <xb/schema_parser.hpp>
 #include <xb/xsd_to_rng.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -745,3 +748,20 @@ TEST_CASE("xsd_to_rng: name collision adds .type suffix", "[xsd_to_rng]") {
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+
+TEST_CASE("inline definitions have distinct legal RELAX NG names",
+          "[xsd_to_rng][inline]") {
+  expat_reader r(R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="a"><xs:complexType/></xs:element>
+    <xs:complexType name="a_type"/>
+    <xs:attribute name="a"><xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType></xs:attribute>
+    </xs:schema>)");
+  auto grammar = xsd_to_rng(make_ss(schema_parser().parse(r)));
+  std::set<std::string> names;
+  for (const auto& d : grammar.get<grammar_pattern>().defines) {
+    CHECK(d.name.find('#') == std::string::npos);
+    CHECK(names.insert(d.name).second);
+  }
+  CHECK(names.size() == 4);
+  CHECK(names.contains("a_type"));
+}

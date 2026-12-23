@@ -34,10 +34,6 @@ namespace xb::validation::detail {
     std::string problem;
   };
 
-  /// The value of the attribute `name` of the current element of `event`.
-  std::optional<std::string_view>
-  find_attribute(const xml_reader& event, const qname& name);
-
   /// The index of the type that the conditional type assignment of
   /// `element` selects for the current element of `event`.
   std::size_t

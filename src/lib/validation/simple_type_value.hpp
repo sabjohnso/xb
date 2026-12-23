@@ -16,6 +16,7 @@
 //   - Values of a type without an order (strings, booleans, binary data)
 //     are only equivalent or unordered.
 
+#include "../temporal_value.hpp"
 #include <xb/decimal.hpp>
 
 #include <compare>
@@ -52,26 +53,10 @@ namespace xb::validation::detail {
     list
   };
 
-  /// A point on the time line of the proleptic Gregorian calendar: the
-  /// seconds since 1970-01-01T00:00:00 and the nanoseconds of the second
-  /// (0 to 999999999).
-  struct instant {
-    std::int64_t seconds = 0;
-    std::int32_t nanoseconds = 0;
-  };
-
-  /// A date or time value: the local time, and the zone if the text has one.
-  struct temporal {
-    instant local;
-    std::optional<std::int32_t> zone_minutes;
-  };
-
-  /// A duration value: a signed number of months, and a signed time span.
-  /// The nanoseconds are 0 to 999999999.  They count forward from seconds.
-  struct duration_value {
-    std::int64_t months = 0;
-    instant span;
-  };
+  using temporal_detail::days_from_civil;
+  using temporal_detail::duration_value;
+  using temporal_detail::instant;
+  using temporal_detail::temporal;
 
   struct value;
 
@@ -83,11 +68,6 @@ namespace xb::validation::detail {
     value_data data;
     std::vector<value> items; // the items of a list value
   };
-
-  /// The days since 1970-01-01 of a date of the proleptic Gregorian
-  /// calendar.  The year 0 is the year 1 BC.
-  std::int64_t
-  days_from_civil(std::int64_t year, unsigned month, unsigned day);
 
   /// The number of days in a month of a year.
   unsigned

@@ -1,6 +1,7 @@
 #include <xb/namespace_uri.hpp>
 #include <xb/xsd_to_rng.hpp>
 
+#include <map>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -26,16 +27,36 @@ namespace xb {
       const schema_set& schemas;
       std::vector<rng::define> defines;
       std::unordered_set<std::string> emitted;
-      std::unordered_set<std::string> element_names;
+      std::map<qname, std::string> type_names;
 
       explicit translator(const schema_set& ss) : schemas(ss) {}
 
-      // Collect all element local names to detect collisions with type names
       void
-      collect_element_names() {
+      allocate_names() {
+        std::unordered_set<std::string> reserved;
         for (const auto& s : schemas.schemas()) {
-          for (const auto& e : s.elements()) {
-            element_names.insert(e.name().local_name());
+          for (const auto& e : s.elements())
+            reserved.insert(e.name().local_name());
+          for (const auto& g : s.model_group_defs())
+            reserved.insert(define_name_for_model_group(g));
+          for (const auto& g : s.attribute_group_defs())
+            reserved.insert(define_name_for_attr_group(g));
+        }
+        auto allocate = [&](const auto& type) {
+          auto name = type.anonymous() ? type.declaration_hint()
+                                       : type.name().local_name();
+          if (reserved.contains(name)) name += ".type";
+          auto base = name;
+          for (unsigned i = 2; !reserved.insert(name).second; ++i)
+            name = base + "." + std::to_string(i);
+          type_names.emplace(type.name(), std::move(name));
+        };
+        for (bool anonymous : {false, true}) {
+          for (const auto& s : schemas.schemas()) {
+            for (const auto& t : s.complex_types())
+              if (t.anonymous() == anonymous) allocate(t);
+            for (const auto& t : s.simple_types())
+              if (t.anonymous() == anonymous) allocate(t);
           }
         }
       }
@@ -43,20 +64,6 @@ namespace xb {
       std::string
       define_name_for_element(const element_decl& e) {
         return e.name().local_name();
-      }
-
-      std::string
-      define_name_for_complex_type(const complex_type& ct) {
-        auto name = ct.name().local_name();
-        if (element_names.count(name)) { name += ".type"; }
-        return name;
-      }
-
-      std::string
-      define_name_for_simple_type(const simple_type& st) {
-        auto name = st.name().local_name();
-        if (element_names.count(name)) { name += ".type"; }
-        return name;
       }
 
       std::string
@@ -85,13 +92,13 @@ namespace xb {
         }
         // Check for named simple type
         if (auto* st = schemas.find_simple_type(type_name)) {
-          auto dname = define_name_for_simple_type(*st);
+          auto dname = type_names.at(st->name());
           emit_simple_type(*st);
           return rng::make_pattern(rng::ref_pattern{dname});
         }
         // Check for named complex type
         if (auto* ct = schemas.find_complex_type(type_name)) {
-          auto dname = define_name_for_complex_type(*ct);
+          auto dname = type_names.at(ct->name());
           emit_complex_type(*ct, type_name.namespace_uri());
           return rng::make_pattern(rng::ref_pattern{dname});
         }
@@ -313,7 +320,7 @@ namespace xb {
 
       void
       emit_complex_type(const complex_type& ct, const std::string& ns) {
-        auto dname = define_name_for_complex_type(ct);
+        auto dname = type_names.at(ct.name());
         if (emitted.count(dname)) return;
         emitted.insert(dname);
 
@@ -324,7 +331,7 @@ namespace xb {
 
       void
       emit_simple_type(const simple_type& st) {
-        auto dname = define_name_for_simple_type(st);
+        auto dname = type_names.at(st.name());
         if (emitted.count(dname)) return;
         emitted.insert(dname);
 
@@ -427,7 +434,7 @@ namespace xb {
 
       rng::pattern
       translate() {
-        collect_element_names();
+        allocate_names();
 
         // Emit all global elements, complex types, simple types,
         // model group defs, attribute group defs

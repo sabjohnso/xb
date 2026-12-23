@@ -1,4 +1,5 @@
 #pragma once
+#include <xb/inline_type.hpp>
 #include <xb/value_namespaces.hpp>
 
 #include <xb/qname.hpp>
@@ -9,8 +10,10 @@
 namespace xb {
 
   class attribute_decl {
+    friend class component_index;
     qname name_;
     qname type_name_;
+    inline_type definition_;
     std::optional<std::string> default_value_;
     std::optional<std::string> fixed_value_;
 
@@ -39,6 +42,17 @@ namespace xb {
     const qname&
     name() const {
       return name_;
+    }
+
+    const inline_type&
+    definition() const {
+      return definition_;
+    }
+
+    void
+    set_definition(inline_type definition) {
+      type_name_ = {};
+      definition_ = std::move(definition);
     }
 
     const qname&
@@ -75,6 +89,7 @@ namespace xb {
     /// empty: the type is in the global declaration.
     bool is_reference = false;
     value_namespaces namespaces = {};
+    inline_type definition = {};
 
     /// True when the use has no type name and is not required.  The code
     /// generator skips such a use.  The use can be a prohibited attribute,

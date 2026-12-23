@@ -6,6 +6,7 @@
 namespace xb {
 
   class model_group_def {
+    friend class component_index;
     qname name_;
     model_group group_;
 

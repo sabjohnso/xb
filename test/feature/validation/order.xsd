@@ -46,6 +46,7 @@
       </xs:simpleType>
     </xs:attribute>
     <xs:attribute name="priority" type="o:priority" default="normal"/>
+    <xs:attribute name="memo" type="xs:string"/>
   </xs:complexType>
 
   <xs:element name="order" type="o:order"/>

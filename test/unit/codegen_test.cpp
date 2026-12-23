@@ -1512,8 +1512,9 @@ TEST_CASE("write function enum attribute uses to_string",
   CHECK(fn->body.find("to_string(value.side)") != std::string::npos);
 }
 
-// Serialization TDD step 8: Choice (variant) -> std::visit
-TEST_CASE("write function choice uses std::visit", "[codegen][serialization]") {
+// Serialization TDD step 8: Choice (variant) -> index
+TEST_CASE("write function choice dispatches by variant index",
+          "[codegen][serialization]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
 
@@ -1540,7 +1541,7 @@ TEST_CASE("write function choice uses std::visit", "[codegen][serialization]") {
 
   auto* fn = find_function(files[0], "write_choice_type");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("std::visit") != std::string::npos);
+  CHECK(fn->body.find("value.choice.index()") != std::string::npos);
 }
 
 // Serialization TDD step 9: Simple content -> writer.characters()
@@ -1810,7 +1811,7 @@ TEST_CASE("read function required attribute parses from attr",
 }
 
 // Deserialization TDD step 5: Optional attribute
-TEST_CASE("read function optional attribute checks empty",
+TEST_CASE("read function optional attribute checks presence",
           "[codegen][deserialization]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
@@ -1833,8 +1834,8 @@ TEST_CASE("read function optional attribute checks empty",
 
   auto* fn = find_function(files[0], "read_with_opt_attr");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("if (!") != std::string::npos);
-  CHECK(fn->body.find(".empty()") != std::string::npos);
+  CHECK(fn->body.find("xb::find_attribute(reader,") != std::string::npos);
+  CHECK(fn->body.find("if (attr_value)") != std::string::npos);
 }
 
 // Deserialization TDD step 6: Enum attribute -> from_string
@@ -1903,7 +1904,7 @@ TEST_CASE("read function choice dispatches by element name",
 
   auto* fn = find_function(files[0], "read_choice_type");
   REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("result.choice =") != std::string::npos);
+  CHECK(fn->body.find("result.choice.emplace") != std::string::npos);
   CHECK(fn->body.find("\"text\"") != std::string::npos);
   CHECK(fn->body.find("\"code\"") != std::string::npos);
 }
@@ -3639,7 +3640,7 @@ TEST_CASE("simple type with assertion generates validate function",
   CHECK(fn->body.find("value > 0") != std::string::npos);
 }
 
-TEST_CASE("unsupported XPath in assertion: WARNING comment, returns true",
+TEST_CASE("unsupported assertion stops generation for codegen",
           "[codegen][assertion]") {
   schema s;
   s.set_target_namespace("http://example.com/test");
@@ -3663,13 +3664,7 @@ TEST_CASE("unsupported XPath in assertion: WARNING comment, returns true",
   auto types = default_types();
 
   codegen gen(ss, types);
-  auto files = gen.generate();
-
-  auto* fn = find_function(files[0], "validate_fancy_type");
-  REQUIRE(fn != nullptr);
-  CHECK(fn->body.find("WARNING") != std::string::npos);
-  CHECK(fn->body.find("return true") != std::string::npos);
-  CHECK(fn->parameters.find("[[maybe_unused]]") != std::string::npos);
+  CHECK_THROWS_AS(gen.generate(), std::invalid_argument);
 }
 
 // ===== Facet validation: range facets =====
@@ -5497,7 +5492,7 @@ namespace {
   // The content of a repeated sequence that a repetition struct does not
   // hold.  Each case gives the schema of the type T with that content.
   schema
-  rg_unsupported_nested_sequence() {
+  rg_nested_sequence() {
     return rg_schema(rg_list(rg_group(
         compositor_kind::sequence,
         rg_list(rg_element("a", "string"),
@@ -5507,7 +5502,7 @@ namespace {
   }
 
   schema
-  rg_unsupported_nested_group_reference() {
+  rg_nested_group_reference() {
     auto s = rg_schema(rg_list(
         rg_group(compositor_kind::sequence,
                  rg_list(rg_element("a", "string"),
@@ -5520,7 +5515,7 @@ namespace {
   }
 
   schema
-  rg_unsupported_substitution_group() {
+  rg_substitution_group() {
     auto s = rg_schema(rg_list(rg_group(
         compositor_kind::sequence,
         rg_list(rg_element("a", "string"),
@@ -5534,7 +5529,7 @@ namespace {
   }
 
   schema
-  rg_unsupported_conditional_type() {
+  rg_conditional_type() {
     std::vector<type_alternative> alts = {
         {std::string("@k = '1'"), qname{rg_ns, "AType"}},
         {std::nullopt, qname{rg_ns, "BType"}},
@@ -5556,31 +5551,20 @@ namespace {
 
 } // namespace
 
-// A repeated group with such a member is not a vector of repetitions.  The
-// generator gives the code that it gave before the repetition structs: the
-// members are fields of the type, and each of them is a vector.
-TEST_CASE("a repeated group with a nested sequence, a group reference to a "
-          "sequence, a substitution group or a conditional type still "
-          "generates, with the members as vectors of the type",
+TEST_CASE("a repeated group keeps nested, referenced, substitution and "
+          "conditional members together",
           "[codegen][occurrence][group]") {
-  const auto nested_sequence = generate_one(rg_unsupported_nested_sequence());
-  CHECK(rg_fields(nested_sequence, "t") ==
-        "std::vector<std::string> a;std::vector<int32_t> c;");
-  CHECK(find_struct(nested_sequence, "t_group") == nullptr);
-
-  const auto group_reference =
-      generate_one(rg_unsupported_nested_group_reference());
-  CHECK(rg_fields(group_reference, "t") ==
-        "std::vector<std::string> a;std::vector<int32_t> c;");
-
-  const auto substitution = generate_one(rg_unsupported_substitution_group());
-  CHECK(rg_fields(substitution, "t") ==
-        "std::vector<std::string> a;"
-        "std::vector<std::variant<std::string>> shape;");
-
-  const auto conditional = generate_one(rg_unsupported_conditional_type());
-  CHECK(rg_fields(conditional, "t") ==
-        "std::vector<std::variant<a_type, b_type>> item;");
+  for (const auto& file : {generate_one(rg_nested_sequence()),
+                           generate_one(rg_nested_group_reference())}) {
+    CHECK(rg_fields(file, "t") == "std::vector<t_group> group;");
+    CHECK(rg_fields(file, "t_group") == "std::string a;int32_t c;");
+  }
+  const auto substitution = generate_one(rg_substitution_group());
+  CHECK(rg_fields(substitution, "t_group") ==
+        "std::string a;std::variant<std::string> shape;");
+  const auto conditional = generate_one(rg_conditional_type());
+  CHECK(rg_fields(conditional, "t_group") ==
+        "std::variant<a_type, b_type> item;");
 }
 
 namespace {
@@ -6406,7 +6390,7 @@ TEST_CASE(
   REQUIRE(fn != nullptr);
   // Read function must assign to the variant field, not to individual element
   // fields (which don't exist as separate struct members)
-  CHECK(fn->body.find("result.choice =") != std::string::npos);
+  CHECK(fn->body.find("result.choice.emplace") != std::string::npos);
   // Must NOT generate field-access like result.a or result.b
   CHECK(fn->body.find("result.a") == std::string::npos);
   CHECK(fn->body.find("result.b") == std::string::npos);
@@ -6452,7 +6436,7 @@ TEST_CASE(
   auto* fn = find_function(files[0], "read_opt_container_type");
   REQUIRE(fn != nullptr);
   // Read function must assign to the variant field
-  CHECK(fn->body.find("result.choice =") != std::string::npos);
+  CHECK(fn->body.find("result.choice.emplace") != std::string::npos);
   // Must NOT generate field-access like result.x or result.y
   CHECK(fn->body.find("result.x") == std::string::npos);
   CHECK(fn->body.find("result.y") == std::string::npos);
@@ -6782,8 +6766,8 @@ TEST_CASE("codegen: optional choice compiles correctly",
   CHECK(header_code.find("std::optional<choice_element_type>") !=
         std::string::npos);
 
-  // The read function should use assignment (=), not push_back
-  CHECK(source_code.find("result.choice =") != std::string::npos);
+  // An optional choice constructs its variant in place
+  CHECK(source_code.find("result.choice.emplace") != std::string::npos);
   CHECK(source_code.find("result.choice.push_back") == std::string::npos);
 
   // The write function should use if-has-value, not range-for
@@ -7437,18 +7421,12 @@ TEST_CASE("two schemas in two namespaces that share a union member list "
   CHECK(count_variant_aliases(files) == 1);
   const auto* alias = find_alias(files[1], "count");
   REQUIRE(alias != nullptr);
-  CHECK(alias->target == "num");
+  CHECK(alias->target == "a::num");
 }
 
-// Known defect (issue 74 of ISSUES.org; remove the [!shouldfail] tag when it
-// is fixed): the read code of the second schema names the namespace of
-// the second schema (b::parse_num), and namespace b has no parse_num. The
-// first schema declares the parse function (a::parse_num). The alias
-// "using count = num;" in namespace b has the same fault. This test states
-// the intended law.
 TEST_CASE("the read code of a union that two namespaces share names the "
           "parse function of the first",
-          "[codegen][union][!shouldfail]") {
+          "[codegen][union]") {
   const std::string second = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:b"
            targetNamespace="urn:b">
@@ -7598,12 +7576,8 @@ TEST_CASE("element_bindings: a named type and an anonymous type with one "
   CHECK(bar.read_expression == "c::read_foo_type(reader)");
 }
 
-// ISSUES.org issue 73: the generator writes the read and write functions of
-// only one of the two types, so the function that the binding of "bar"
-// names does not exist. This test states the intended law. Remove the
-// [!shouldfail] tag when issue 73 is fixed.
 TEST_CASE("every function that a binding names exists in the generated code",
-          "[codegen][binding][!shouldfail]") {
+          "[codegen][binding]") {
   const auto ss = parse_schemas({collision_schema});
   const auto types = default_types();
   const codegen gen(ss, types);
@@ -7639,14 +7613,7 @@ TEST_CASE("the main header includes xb/xml_io.hpp when a bound element comes "
 
 TEST_CASE("two namespaces that each declare a union of a:Color and xs:string: "
           "the bindings and generate use the first union",
-          "[codegen][union][binding][!shouldfail]") {
-  // Known defect (issue 74 of ISSUES.org; remove the [!shouldfail] tag when
-  // it is fixed). The unions have one member list. generate resolves the
-  // members of the second union from namespace b ("a::color") and those of
-  // the first from namespace a ("color"), so it declares two unions. The
-  // bindings resolve both from outside any namespace, take the first union
-  // for both, and name its parse function in namespace b (b::parse_mix),
-  // which does not exist. This test states the intended law.
+          "[codegen][union][binding]") {
   const std::string first = R"(
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:a"
            targetNamespace="urn:a">
@@ -7673,7 +7640,7 @@ TEST_CASE("two namespaces that each declare a union of a:Color and xs:string: "
   CHECK(count_variant_aliases(files) == 1);
   const auto* alias = find_alias(files[1], "other");
   REQUIRE(alias != nullptr);
-  CHECK(alias->target == "mix");
+  CHECK(alias->target == "a::mix");
   CHECK(binding_named(gen.element_bindings(), "o").read_expression ==
         "a::parse_mix(xb::read_text(reader))");
 }

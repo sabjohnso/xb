@@ -10,6 +10,7 @@
 namespace xb {
 
   class attribute_group_def {
+    friend class component_index;
     qname name_;
     std::vector<attribute_use> attributes_;
     std::vector<attribute_group_ref> attribute_group_refs_;

@@ -3,6 +3,8 @@
 #include <xb/schema.hpp>
 #include <xb/xml_reader.hpp>
 
+#include <string>
+
 namespace xb {
 
   class schema_parser {

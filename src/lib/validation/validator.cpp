@@ -89,8 +89,16 @@ namespace xb::validation {
 
   class validator::state {
   public:
-    state(const grammar& g, error_sink& errors)
-        : grammar_(g), impl_(grammar_access::compiled(g)), errors_(errors) {}
+    state(const grammar& g, error_sink& errors, value_observer observe)
+        : grammar_(g), impl_(grammar_access::compiled(g)), errors_(errors),
+          observe_(std::move(observe)) {}
+
+    bool
+    element_only() const {
+      if (skip_depth_ != 0 || used_ == 0) return false;
+      const auto* type = frames_[used_ - 1].type;
+      return type && type->value == none && !type->text_allowed;
+    }
 
     void
     on_event(const xml_reader& event) {
@@ -586,6 +594,7 @@ namespace xb::validation {
           field.text = type.checker.normalize(value);
           field.parsed = value_access::read(type.checker, value, scope);
         }
+        if (observe_) observe_(type.checker, attribute, value, scope);
         register_value(event, type, value, attribute);
       } else if (reason) {
         report(event, value_path(attribute), "Invalid value: " + *reason);
@@ -819,6 +828,7 @@ namespace xb::validation {
     grammar grammar_; // keeps the compiled data alive
     const grammar::impl& impl_;
     error_sink& errors_;
+    value_observer observe_;
     std::deque<subtree> nodes_;
     std::vector<frame> frames_;
     std::size_t used_ = 0;       // the frames in use
@@ -828,7 +838,16 @@ namespace xb::validation {
   };
 
   validator::validator(const grammar& g, error_sink& errors)
-      : state_(std::make_unique<state>(g, errors)) {}
+      : validator(g, errors, {}) {}
+
+  validator::validator(const grammar& g, error_sink& errors,
+                       value_observer observe)
+      : state_(std::make_unique<state>(g, errors, std::move(observe))) {}
+
+  bool
+  validator::element_only() const {
+    return state_->element_only();
+  }
 
   validator::~validator() = default;
 

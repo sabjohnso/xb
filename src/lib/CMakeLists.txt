@@ -18,6 +18,7 @@ add_library(xb_objects OBJECT
   date.cpp
   time.cpp
   date_time.cpp
+  temporal_order.cpp
   type_map.cpp
   model_group.cpp
   schema_parser.cpp

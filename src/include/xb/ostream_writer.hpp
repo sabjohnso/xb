@@ -35,6 +35,9 @@ namespace xb {
     namespace_declaration(std::string_view prefix,
                           std::string_view uri) override;
 
+    std::string
+    qname_value(const qname& name) override;
+
     void
     xml_declaration() override;
 

@@ -169,9 +169,10 @@ TEST_CASE("UBL Invoice schema resolves cross-namespace references",
 // ===== Phase C: Code generation =====
 
 static std::vector<cpp_file>
-generate_ubl() {
+generate_ubl(output_mode mode = output_mode::split) {
   auto ss = parse_ubl_invoice();
   auto opts = ubl_codegen_options();
+  opts.mode = mode;
   auto types = type_map::defaults();
   codegen gen(ss, types, opts);
   return gen.generate();
@@ -233,25 +234,8 @@ compile_generated_files(const std::vector<cpp_file>& files,
     out << "int main() { return 0; }\n";
   }
 
-  // Collect source files for compilation.
-  // Skip xmldsig and XAdES source files — their serialization code uses
-  // XSD patterns (mixed content with xs:any, complex choice groups) the
-  // codegen doesn't yet fully support. Headers compile fine and the
-  // type definitions are available for other namespaces.
-  for (const auto& file : files) {
-    if (file.kind == file_kind::source) {
-      auto fn = file.filename;
-      // Skip xmldsig, XAdES, and signature component source files —
-      // their serialization code uses XSD patterns (mixed content with
-      // xs:any, complex choice groups) the codegen doesn't yet fully
-      // support. Headers compile fine for type definitions.
-      if (fn == "xmldsig.cpp" || fn == "v1_3_2.cpp" || fn == "v1_4_1.cpp" ||
-          fn.find("signature") != std::string::npos ||
-          fn == "common_signature_components_2.cpp")
-        continue;
-      build.add_source(file.filename);
-    }
-  }
+  for (const auto& file : files)
+    if (file.kind == file_kind::source) build.add_source(file.filename);
 
   auto cmd = build.check_command();
 
@@ -304,21 +288,8 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
     out << test_code;
   }
 
-  // Collect generated source files (skip xmldsig/XAdES, see compile test)
-  for (const auto& file : files) {
-    if (file.kind == file_kind::source) {
-      auto fn = file.filename;
-      // Skip xmldsig, XAdES, and signature component source files —
-      // their serialization code uses XSD patterns (mixed content with
-      // xs:any, complex choice groups) the codegen doesn't yet fully
-      // support. Headers compile fine for type definitions.
-      if (fn == "xmldsig.cpp" || fn == "v1_3_2.cpp" || fn == "v1_4_1.cpp" ||
-          fn.find("signature") != std::string::npos ||
-          fn == "common_signature_components_2.cpp")
-        continue;
-      build.add_source(file.filename);
-    }
-  }
+  for (const auto& file : files)
+    if (file.kind == file_kind::source) build.add_source(file.filename);
 
   auto cmd = build.build_command();
   int rc = std::system(cmd.c_str());
@@ -340,9 +311,6 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
 }
 
 TEST_CASE("UBL round-trip: minimal Invoice", "[ubl][integration][roundtrip]") {
-  auto files = generate_ubl();
-  REQUIRE(!files.empty());
-
   // Construct a minimal UBL Invoice with required fields, serialize,
   // deserialize, and compare. The exact generated struct field names
   // depend on codegen output, so we use the snake_case forms.
@@ -390,5 +358,10 @@ int main() {
 }
 )";
 
-  CHECK(build_and_run(files, "invoice_roundtrip", test_code));
+  for (auto mode : {output_mode::split, output_mode::header_only}) {
+    CAPTURE(mode);
+    auto files = generate_ubl(mode);
+    REQUIRE_FALSE(files.empty());
+    CHECK(build_and_run(files, "invoice_roundtrip", test_code));
+  }
 }

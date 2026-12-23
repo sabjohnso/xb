@@ -68,8 +68,16 @@
         },
         {
           "kind": "option",
+          "names": ["anonymous-type-prefix"],
+          "doc": ["Prefix generated names of anonymous XSD types to avoid collisions with named types."],
+          "type": "string",
+          "docv": "PREFIX",
+          "default": ""
+        },
+        {
+          "kind": "option",
           "names": ["encapsulation"],
-          "doc": ["Encapsulation mode: raw-struct (default) or wrapped."],
+          "doc": ["Encapsulation mode: raw-struct (default), wrapped, or read-only (getters without setters)."],
           "type": "string",
           "docv": "MODE",
           "default": "raw-struct"

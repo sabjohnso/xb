@@ -32,6 +32,7 @@ namespace xb {
   };
 
   class schema {
+    friend class component_index;
     std::string target_namespace_;
     std::vector<simple_type> simple_types_;
     std::vector<complex_type> complex_types_;

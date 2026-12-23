@@ -1,5 +1,9 @@
 #include <xb/doc_generator.hpp>
+#include <xb/expat_reader.hpp>
 #include <xb/ostream_writer.hpp>
+#include <xb/schema_parser.hpp>
+#include <xb/test_doc_generator.hpp>
+#include <xb/validation/document_check.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -457,8 +461,7 @@ TEST_CASE("doc_generator: single namespace gets xmlns declaration",
   REQUIRE(xml.find("xmlns=\"http://example.com/test\"") != std::string::npos);
 }
 
-TEST_CASE("doc_generator: multiple namespaces get distinct prefixes",
-          "[doc_generator]") {
+TEST_CASE("doc_generator: a child can switch namespaces", "[doc_generator]") {
   static const std::string ns_a = "http://example.com/a";
   static const std::string ns_b = "http://example.com/b";
 
@@ -482,9 +485,11 @@ TEST_CASE("doc_generator: multiple namespaces get distinct prefixes",
   auto schemas = make_schema_set(std::move(sa));
 
   auto xml = generate_xml(schemas, qname{ns_a, "Parent"});
-  // Root element gets default xmlns, child gets ns0 prefix
-  REQUIRE(xml.find("xmlns=\"http://example.com/a\"") != std::string::npos);
-  REQUIRE(xml.find("xmlns:ns0=\"http://example.com/b\"") != std::string::npos);
+  expat_reader reader(xml);
+  REQUIRE(reader.read());
+  CHECK(reader.name() == qname{ns_a, "Parent"});
+  REQUIRE(reader.read());
+  CHECK(reader.name() == qname{ns_b, "Child"});
 }
 
 // ---------------------------------------------------------------------------
@@ -703,4 +708,154 @@ TEST_CASE("doc_generator: attribute_group_ref resolved and attrs emitted",
 
   auto xml = generate_xml(schemas, qname{test_ns, "Root"});
   REQUIRE(xml == "<Root xmlns=\"http://example.com/test\" lang=\"string\"/>");
+}
+
+namespace {
+  schema_set
+  sample_schema(const std::string& declarations) {
+    expat_reader reader("<xs:schema xmlns:xs=\"" + xs_ns +
+                        "\" xmlns=\"urn:s\" targetNamespace=\"urn:s\" "
+                        "elementFormDefault=\"qualified\">" +
+                        declarations +
+                        "<xs:element name=\"root\" type=\"T\"/></xs:schema>");
+    return make_schema_set(schema_parser{}.parse(reader));
+  }
+
+  const qname sample_root{"urn:s", "root"};
+
+  std::string
+  valid_sample(const std::string& declarations,
+               doc_generator_options options = {}) {
+    auto schemas = sample_schema(declarations);
+    auto xml = generate_xml(schemas, sample_root, options);
+    INFO(xml);
+    auto grammar = validation::grammar::compile(schemas);
+    CHECK(validation::check_document(grammar, xml).outcome ==
+          validation::document_outcome::valid);
+    return xml;
+  }
+} // namespace
+
+TEST_CASE("both sample generators preserve sibling expanded names") {
+  schema s;
+  s.set_target_namespace("urn:s");
+  std::vector<particle> children;
+  for (auto name : {"first", "second"})
+    children.emplace_back(
+        element_decl{qname{"urn:other", name}, qname{xs_ns, "int"}});
+  complex_content content{
+      qname{xs_ns, "anyType"}, derivation_method::restriction,
+      model_group{compositor_kind::sequence, std::move(children)}};
+  s.add_complex_type(complex_type{
+      {"urn:s", "T"},
+      false,
+      false,
+      content_type{content_kind::element_only, std::move(content)}});
+  s.add_element(element_decl{sample_root, {"urn:s", "T"}});
+  auto schemas = make_schema_set(std::move(s));
+  auto grammar = validation::grammar::compile(schemas);
+  auto check = [&](const std::string& xml) {
+    INFO(xml);
+    CHECK(validation::check_document(grammar, xml).outcome ==
+          validation::document_outcome::valid);
+    expat_reader reader(xml);
+    std::vector<qname> names;
+    while (reader.read())
+      if (reader.node_type() == xml_node_type::start_element)
+        names.push_back(reader.name());
+    CHECK(names == std::vector<qname>{sample_root,
+                                      {"urn:other", "first"},
+                                      {"urn:other", "second"}});
+  };
+  check(generate_xml(schemas, sample_root));
+  std::size_t count = 0;
+  test_doc_generator(schemas).generate(sample_root,
+                                       [&](const auto& xml, const auto&) {
+                                         ++count;
+                                         check(xml);
+                                       });
+  REQUIRE(count > 0);
+}
+
+TEST_CASE("samples inherit simple content and attribute uses") {
+  auto xml = valid_sample(R"(
+    <xs:complexType name="Base"><xs:simpleContent><xs:extension base="xs:int">
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    </xs:extension></xs:simpleContent></xs:complexType>
+    <xs:complexType name="T"><xs:simpleContent><xs:extension base="Base">
+    <xs:attribute name="currencyID" type="xs:string" use="required"/>
+    </xs:extension></xs:simpleContent></xs:complexType>)");
+  CHECK(xml.find(">0</root>") != std::string::npos);
+}
+
+TEST_CASE("sample attributes use the first valid union member") {
+  auto xml = valid_sample(R"(
+    <xs:simpleType name="U"><xs:union memberTypes="xs:integer xs:boolean"/></xs:simpleType>
+    <xs:complexType name="T"><xs:attribute name="qty" type="U" use="required"/>
+    </xs:complexType>)");
+  CHECK(xml.find("qty=\"0\"") != std::string::npos);
+}
+
+TEST_CASE("sample choices can terminate recursive content") {
+  valid_sample(R"(<xs:complexType name="T"><xs:choice>
+    <xs:element name="child" type="T"/><xs:element name="end" type="xs:int"/>
+    </xs:choice></xs:complexType>)",
+               {true, 2});
+  valid_sample(R"(<xs:complexType name="T"><xs:sequence>
+    <xs:element name="child" type="T" minOccurs="0"/><xs:element name="end" type="xs:int"/>
+    </xs:sequence></xs:complexType>)",
+               {true, 2});
+}
+
+TEST_CASE("a required cycle fails before the sample starts") {
+  auto schemas = sample_schema(R"(<xs:complexType name="T"><xs:sequence>
+    <xs:element name="child" type="T"/></xs:sequence></xs:complexType>)");
+  std::ostringstream os;
+  {
+    ostream_writer writer(os);
+    REQUIRE_THROWS_AS(doc_generator(schemas).generate(sample_root, writer),
+                      std::runtime_error);
+  }
+  CHECK(os.str().empty());
+}
+
+TEST_CASE(
+    "sample attributes skip unsuitable anonymous and nested union members") {
+  const auto xml = valid_sample(R"(
+    <xs:simpleType name="Inner"><xs:union>
+      <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="ZZZ"/></xs:restriction></xs:simpleType>
+    </xs:union></xs:simpleType>
+    <xs:complexType name="T"><xs:attribute name="qty" use="required">
+      <xs:simpleType><xs:union memberTypes="Inner">
+        <xs:simpleType><xs:restriction base="xs:int"><xs:minInclusive value="3"/></xs:restriction></xs:simpleType>
+      </xs:union></xs:simpleType>
+    </xs:attribute></xs:complexType>)");
+  CHECK(xml.find("qty=\"3\"") != xml.npos);
+}
+
+TEST_CASE("a union without a usable sample fails before emitting XML") {
+  auto schemas = sample_schema(R"(
+    <xs:simpleType name="U"><xs:union>
+      <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="ZZZ"/></xs:restriction></xs:simpleType>
+    </xs:union></xs:simpleType>
+    <xs:complexType name="T"><xs:attribute name="qty" type="U" use="required"/></xs:complexType>)");
+  std::ostringstream os;
+  {
+    ostream_writer writer(os);
+    CHECK_THROWS_AS(doc_generator(schemas).generate(sample_root, writer),
+                    std::runtime_error);
+  }
+  CHECK(os.str().empty());
+}
+
+TEST_CASE("sample IDs are unique across repeated elements and attributes") {
+  auto xml = valid_sample(R"(
+    <xs:simpleType name="Identifier"><xs:restriction base="xs:ID"/></xs:simpleType>
+    <xs:complexType name="T"><xs:sequence>
+      <xs:element name="item" minOccurs="2" maxOccurs="2"><xs:complexType>
+        <xs:attribute name="id" type="Identifier" use="required"/>
+      </xs:complexType></xs:element>
+      <xs:element name="key" type="xs:ID"/>
+    </xs:sequence><xs:attribute name="ref" type="xs:IDREF" use="required"/></xs:complexType>)");
+  CHECK(xml.find("id3") != xml.npos);
 }
