@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <random>
+#include <string_view>
 
 namespace xb::mime {
 
@@ -30,23 +31,37 @@ namespace xb::mime {
       return result;
     }
 
-    // Find the next occurrence of needle in haystack starting at pos
-    const std::byte*
-    find_boundary(const std::byte* data, std::size_t size,
-                  const std::string& boundary_line) {
-      if (size < boundary_line.size()) return nullptr;
-      auto end = data + size - boundary_line.size() + 1;
-      for (auto p = data; p < end; ++p) {
-        bool match = true;
-        for (std::size_t i = 0; i < boundary_line.size(); ++i) {
-          if (static_cast<char>(p[i]) != boundary_line[i]) {
-            match = false;
-            break;
+    struct delimiter {
+      const std::byte* part_end;
+      const std::byte* next_part;
+    };
+
+    // RFC 2046 section 5.1.1. The preceding CRLF belongs to the delimiter.
+    // A closing delimiter or exhaustion leaves no next part.
+    delimiter
+    find_boundary(const std::byte* begin, const std::byte* end,
+                  std::string_view marker) {
+      auto part_end = begin;
+      while (begin < end) {
+        std::string_view remaining(reinterpret_cast<const char*>(begin),
+                                   static_cast<std::size_t>(end - begin));
+        auto eol = remaining.find("\r\n");
+        auto line = remaining.substr(0, eol);
+        if (line.starts_with(marker)) {
+          line.remove_prefix(marker.size());
+          bool closing = line.starts_with("--");
+          if (closing) line.remove_prefix(2);
+          if (line.find_first_not_of(" \t") == std::string_view::npos) {
+            if (closing) return {part_end, end};
+            if (eol != std::string_view::npos)
+              return {part_end, begin + eol + 2};
           }
         }
-        if (match) return p;
+        if (eol == std::string_view::npos) break;
+        part_end = begin + eol;
+        begin = part_end + 2;
       }
-      return nullptr;
+      return {end, end};
     }
 
     // Skip past CRLF at the given position
@@ -95,22 +110,22 @@ namespace xb::mime {
           auto vstart = value.find_first_not_of(' ');
           if (vstart != std::string::npos) { value = value.substr(vstart); }
 
-          // Case-insensitive header matching
-          std::string lower_name = name;
-          std::transform(lower_name.begin(), lower_name.end(),
-                         lower_name.begin(),
-                         [](unsigned char c) { return std::tolower(c); });
+          // MIME field names use ASCII regardless of the process locale.
+          std::ranges::transform(name, name.begin(), [](char c) {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A'))
+                                        : c;
+          });
 
-          if (lower_name == "content-type") {
+          if (name == "content-type") {
             result.content_type = value;
-          } else if (lower_name == "content-id") {
+          } else if (name == "content-id") {
             // Strip angle brackets if present
             if (value.size() >= 2 && value.front() == '<' &&
                 value.back() == '>') {
               value = value.substr(1, value.size() - 2);
             }
             result.content_id = value;
-          } else if (lower_name == "content-transfer-encoding") {
+          } else if (name == "content-transfer-encoding") {
             result.content_transfer_encoding = value;
           }
         }
@@ -188,45 +203,12 @@ namespace xb::mime {
     result.boundary = boundary;
 
     auto delim = "--" + boundary;
-    auto closing = delim + "--";
     auto* begin = data.data();
     auto* end = begin + data.size();
-
-    // Find first boundary
-    auto* pos = find_boundary(begin, data.size(), delim);
-    if (!pos) return result;
-
-    // Skip past the first boundary line
-    pos += delim.size();
-    pos = skip_crlf(pos, end);
+    auto* pos = find_boundary(begin, end, delim).next_part;
 
     while (pos < end) {
-      // Check for closing boundary
-      auto remaining = static_cast<std::size_t>(end - pos);
-      auto* next = find_boundary(pos, remaining, delim);
-
-      const std::byte* part_end;
-      bool is_last = false;
-
-      if (next) {
-        // Part ends before the next boundary
-        // Back up past the CRLF before the boundary
-        part_end = next;
-        if (part_end > pos && static_cast<char>(*(part_end - 1)) == '\n')
-          --part_end;
-        if (part_end > pos && static_cast<char>(*(part_end - 1)) == '\r')
-          --part_end;
-
-        // Check if this is the closing boundary
-        auto after_delim = next + delim.size();
-        if (after_delim + 1 < end && static_cast<char>(*after_delim) == '-' &&
-            static_cast<char>(*(after_delim + 1)) == '-') {
-          is_last = true;
-        }
-      } else {
-        part_end = end;
-        is_last = true;
-      }
+      auto [part_end, next_part] = find_boundary(pos, end, delim);
 
       // Parse part headers and body
       auto headers = parse_part_headers(pos, part_end);
@@ -241,11 +223,7 @@ namespace xb::mime {
       }
       result.parts.push_back(std::move(part));
 
-      if (is_last) break;
-
-      // Advance past the boundary
-      pos = next + delim.size();
-      pos = skip_crlf(pos, end);
+      pos = next_part;
     }
 
     return result;

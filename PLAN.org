@@ -1115,7 +1115,7 @@ checks one byte below, at and one byte above 256 MiB, and at the maximum
 =std::size_t= value. Retain runtime tests for zero-size rejection and
 event consistency across multiple chunks.
 
-* TODO MIME multipart parsing
+* DONE MIME multipart parsing
 :PROPERTIES:
 :CUSTOM_ID: epic-mime-multipart-parsing
 :END:
@@ -1123,7 +1123,7 @@ Multipart messages preserve the bytes of each part. The work is complete
 when round-trip tests recover every part and its headers even when binary
 data contains text resembling a delimiter.
 
-** TODO Recognize complete MIME delimiters and match ASCII headers
+** DONE Recognize complete MIME delimiters and match ASCII headers
 :PROPERTIES:
 :CUSTOM_ID: feature-recognize-complete-mime-delimiters-and-match-ascii-headers
 :CLOSES: [[file:ISSUES.org::#issue-2][2 Unanchored boundaries in =parse_multipart=]]
@@ -1132,7 +1132,7 @@ The parser splits parts only at complete delimiter lines and matches
 header names consistently across locales. Tests cover opening, intermediate
 and closing delimiters, lookalikes in payloads and mixed-case headers.
 
-*** TODO Test binary payloads and delimiter line endings
+*** DONE Test binary payloads and delimiter line endings
 :PROPERTIES:
 :CUSTOM_ID: task-test-binary-payloads-and-delimiter-line-endings
 :END:
@@ -1140,14 +1140,14 @@ Check byte-for-byte recovery with a marker inside a line and a longer
 line beginning with the marker. Cover a preamble, legal padding and
 a closing delimiter at end of input.
 
-*** TODO Use one delimiter recognizer for the first and subsequent boundaries
+*** DONE Use one delimiter recognizer for the first and subsequent boundaries
 :PROPERTIES:
 :CUSTOM_ID: task-use-one-delimiter-recognizer-for-the-first-and-subsequent-boundaries
 :END:
 Check the position and complete suffix of each candidate before ending
 a part. Continue scanning past lookalikes without losing payload bytes.
 
-*** TODO Match MIME header names with ASCII case folding
+*** DONE Match MIME header names with ASCII case folding
 :PROPERTIES:
 :CUSTOM_ID: task-match-mime-header-names-with-ascii-case-folding
 :END:

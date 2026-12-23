@@ -87,7 +87,7 @@ Keep =parse_chunk_size= and its existing cap separate from the document
 budget. Test each boundary with small limits and vary the chunk size
 to verify that it changes neither the events nor the verdict.
 
-* PLANNED 2 Unanchored boundaries in =parse_multipart=
+* RESOLVED 2 Unanchored boundaries in =parse_multipart=
   :PROPERTIES:
   :CUSTOM_ID: issue-2
   :PLAN-REF: [[file:PLAN.org::#feature-recognize-complete-mime-delimiters-and-match-ascii-headers][Recognize complete MIME delimiters and match ASCII headers]]

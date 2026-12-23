@@ -210,3 +210,52 @@ TEST_CASE("mime: content-id with angle brackets round-trips", "[mime]") {
   REQUIRE(parsed.parts.size() == 1);
   CHECK(parsed.parts[0].content_id == "root@example.com");
 }
+
+TEST_CASE("mime: delimiter lookalikes survive binary round trips", "[mime]") {
+  auto body = to_bytes("inside--abc\r\n--abc-longer\r\n--abc--extra\r\n"
+                       "--abc \tX\r\n--abc-\r\n--abc\nmore\n--abc\r\n");
+  body.insert(body.begin(), {std::byte{0}, std::byte{0xff}});
+  mime::multipart_message msg{
+      "abc",
+      {{"application/octet-stream", "Bin", "binary", body},
+       {"text/xml", "Root", "8bit", to_bytes("<root/>")}}};
+
+  CHECK(mime::parse_multipart(mime::serialize_multipart(msg), msg.boundary) ==
+        msg);
+}
+
+TEST_CASE("mime: padded delimiter lines and closing delimiter at EOF",
+          "[mime]") {
+  auto wire = to_bytes("ignore--abc\r\n--abcExtra\r\n--abc \t\r\n"
+                       "Content-ID: <One>\r\n\r\nfirst\r\n"
+                       "--abc\t \r\n\r\nsecond\r\n--abc-- \t");
+  auto parsed = mime::parse_multipart(wire, "abc");
+  REQUIRE(parsed.parts.size() == 2);
+  CHECK(parsed.parts[0].content_id == "One");
+  CHECK(parsed.parts[0].body == to_bytes("first"));
+  CHECK(parsed.parts[1].body == to_bytes("second"));
+}
+
+TEST_CASE("mime: closing delimiter before any parts ends parsing", "[mime]") {
+  auto wire = to_bytes("--abc--\r\nepilogue\r\n--abc\r\n\r\nignored");
+  CHECK(mime::parse_multipart(wire, "abc").parts.empty());
+}
+
+TEST_CASE("mime: ordinary delimiter needs a complete CRLF", "[mime]") {
+  auto wire = to_bytes("--abc\r\n\r\nbody\r\n--abc");
+  auto parsed = mime::parse_multipart(wire, "abc");
+  REQUIRE(parsed.parts.size() == 1);
+  CHECK(parsed.parts[0].body == to_bytes("body\r\n--abc"));
+}
+
+TEST_CASE("mime: only header names are case folded", "[mime]") {
+  auto wire = to_bytes("--abc\r\ncOnTeNt-TyPe: Text/XML; name=AbC\r\n"
+                       "CONTENT-Id: <Root@Example>\r\n"
+                       "Content-TRANSFER-ENCODING: Binary\r\n\r\n"
+                       "data\r\n--abc--");
+  auto parsed = mime::parse_multipart(wire, "abc");
+  REQUIRE(parsed.parts.size() == 1);
+  CHECK(parsed.parts[0].content_type == "Text/XML; name=AbC");
+  CHECK(parsed.parts[0].content_id == "Root@Example");
+  CHECK(parsed.parts[0].content_transfer_encoding == "Binary");
+}
