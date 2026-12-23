@@ -333,6 +333,12 @@ Available presets: `gcc-12`, `gcc-13`, `clang-16`, `clang-17`, `clang-18`,
 ctest --test-dir build -C Release --output-on-failure
 ```
 
+Enable the FIXML, UBL and DocBook tests with
+`-Dxb_BUILD_INTEGRATION_TESTS=ON`. Each compilation uses a private
+subdirectory of the system temporary directory and removes it on success
+or failure. To choose a different location, set `TMPDIR` to an existing
+writable directory that permits execution.
+
 ### W3C XML Schema Test Suite
 
 The optional module `test/xsts` runs the

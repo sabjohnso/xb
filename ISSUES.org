@@ -1046,7 +1046,7 @@ with the namespaces in scope in the schema document, and store the pair.
 Then compare pairs in the checker, with the document value resolved in
 the scope of its element.
 
-* PLANNED 29 Shared integration test directories
+* RESOLVED 29 Shared integration test directories
   :PROPERTIES:
   :CUSTOM_ID: issue-29
   :PLAN-REF: [[file:PLAN.org::#feature-allocate-a-private-temporary-directory-per-test-invocation][Allocate a private temporary directory per test invocation]]

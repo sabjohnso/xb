@@ -1,3 +1,5 @@
+#include "../compilation.hpp"
+
 #include <xb/codegen.hpp>
 #include <xb/cpp_writer.hpp>
 #include <xb/expat_reader.hpp>
@@ -14,9 +16,6 @@
 #include <map>
 #include <set>
 #include <string>
-
-#define STRINGIFY_HELPER(x) #x
-#define STRINGIFY(x) STRINGIFY_HELPER(x)
 
 using namespace xb;
 
@@ -93,7 +92,7 @@ static schema_set
 parse_ubl_invoice() {
   schema_set ss;
   std::set<fs::path> parsed;
-  fs::path main_xsd = fs::path(STRINGIFY(XB_UBL_SCHEMA_DIR)) / "maindoc" /
+  fs::path main_xsd = fs::path(XB_STRINGIFY(XB_UBL_SCHEMA_DIR)) / "maindoc" /
                       "UBL-Invoice-2.1.xsd";
   parse_schema_recursive(main_xsd, ss, parsed);
   ss.resolve();
@@ -122,7 +121,7 @@ TEST_CASE("UBL Invoice schema files all parse without errors",
           "[ubl][integration][parse]") {
   schema_set ss;
   std::set<fs::path> parsed;
-  fs::path schema_dir = STRINGIFY(XB_UBL_SCHEMA_DIR);
+  fs::path schema_dir = XB_STRINGIFY(XB_UBL_SCHEMA_DIR);
   fs::path main_xsd = schema_dir / "maindoc" / "UBL-Invoice-2.1.xsd";
 
   REQUIRE(fs::exists(main_xsd));
@@ -212,8 +211,8 @@ TEST_CASE("UBL Invoice generates code for multiple namespaces",
 static bool
 compile_generated_files(const std::vector<cpp_file>& files,
                         const std::string& test_name) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_ubl_" + test_name);
-  fs::create_directories(tmp_dir);
+  integration::compilation build;
+  const auto& tmp_dir = build.directory();
 
   cpp_writer writer;
 
@@ -239,7 +238,6 @@ compile_generated_files(const std::vector<cpp_file>& files,
   // XSD patterns (mixed content with xs:any, complex choice groups) the
   // codegen doesn't yet fully support. Headers compile fine and the
   // type definitions are available for other namespaces.
-  std::string source_files;
   for (const auto& file : files) {
     if (file.kind == file_kind::source) {
       auto fn = file.filename;
@@ -251,38 +249,16 @@ compile_generated_files(const std::vector<cpp_file>& files,
           fn.find("signature") != std::string::npos ||
           fn == "common_signature_components_2.cpp")
         continue;
-      source_files += ' ';
-      source_files += (tmp_dir / file.filename).string();
+      build.add_source(file.filename);
     }
   }
 
-  std::string include_dir = STRINGIFY(XB_INCLUDE_DIR);
-  std::string lib_file = STRINGIFY(XB_LIB_FILE);
-
-  std::string sanitizer_flags;
-  if (XB_SANITIZERS)
-    sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
-
-  std::string cmd;
-  if (source_files.empty()) {
-    cmd = "c++ -std=c++20 -fsyntax-only -I" + tmp_dir.string() + " -I" +
-          include_dir + " " + main_path.string() + " 2>&1";
-  } else {
-    auto exe_path = tmp_dir / "test_exe";
-    cmd = "c++ -std=c++20 " + sanitizer_flags + "-I" + tmp_dir.string() +
-          " -I" + include_dir + " -o " + exe_path.string() + " " +
-          main_path.string() + source_files + " " + lib_file + " -lexpat 2>&1";
-  }
+  auto cmd = build.check_command();
 
   std::cerr << "Compile command: " << cmd << "\n";
   int rc = std::system(cmd.c_str());
 
-  if (rc != 0) {
-    std::cerr << "Compilation failed for " << test_name << "\n";
-    // Leave tmp_dir for debugging
-  } else {
-    fs::remove_all(tmp_dir);
-  }
+  if (rc != 0) { std::cerr << "Compilation failed for " << test_name << "\n"; }
 
   return rc == 0;
 }
@@ -299,8 +275,8 @@ TEST_CASE("UBL generated code compiles", "[ubl][integration][compile]") {
 static bool
 build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
               const std::string& test_code) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_ubl_rt_" + test_name);
-  fs::create_directories(tmp_dir);
+  integration::compilation build;
+  const auto& tmp_dir = build.directory();
 
   cpp_writer writer;
 
@@ -329,7 +305,6 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
   }
 
   // Collect generated source files (skip xmldsig/XAdES, see compile test)
-  std::string source_files;
   for (const auto& file : files) {
     if (file.kind == file_kind::source) {
       auto fn = file.filename;
@@ -341,40 +316,26 @@ build_and_run(const std::vector<cpp_file>& files, const std::string& test_name,
           fn.find("signature") != std::string::npos ||
           fn == "common_signature_components_2.cpp")
         continue;
-      source_files += ' ';
-      source_files += (tmp_dir / file.filename).string();
+      build.add_source(file.filename);
     }
   }
 
-  std::string include_dir = STRINGIFY(XB_INCLUDE_DIR);
-  std::string lib_file = STRINGIFY(XB_LIB_FILE);
-  auto exe_path = tmp_dir / "test_exe";
-
-  std::string sanitizer_flags;
-  if (XB_SANITIZERS)
-    sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
-
-  std::string cmd = "c++ -std=c++20 " + sanitizer_flags + "-I" +
-                    tmp_dir.string() + " -I" + include_dir + " -o " +
-                    exe_path.string() + " " + main_path.string() +
-                    source_files + " " + lib_file + " -lexpat 2>&1";
+  auto cmd = build.build_command();
   int rc = std::system(cmd.c_str());
 
   if (rc != 0) {
     std::cerr << "Build failed for " << test_name << "\n";
     std::cerr << "Command: " << cmd << "\n";
-    // Leave tmp_dir for debugging
     return false;
   }
 
-  rc = std::system(exe_path.string().c_str());
+  rc = build.run();
 
   if (rc != 0) {
     std::cerr << "Run failed for " << test_name << " (exit code " << rc
               << ")\n";
   }
 
-  fs::remove_all(tmp_dir);
   return rc == 0;
 }
 

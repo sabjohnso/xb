@@ -1,3 +1,5 @@
+#include "../compilation.hpp"
+
 #include <xb/codegen.hpp>
 #include <xb/cpp_writer.hpp>
 #include <xb/expat_reader.hpp>
@@ -18,9 +20,6 @@
 #include <set>
 #include <string>
 
-#define STRINGIFY_HELPER(x) #x
-#define STRINGIFY(x) STRINGIFY_HELPER(x)
-
 using namespace xb;
 using namespace xb::rng;
 
@@ -30,7 +29,7 @@ static const std::string docbook_ns = "http://docbook.org/ns/docbook";
 
 static fs::path
 schema_dir() {
-  return fs::path(STRINGIFY(XB_DOCBOOK_SCHEMA_DIR));
+  return fs::path(XB_STRINGIFY(XB_DOCBOOK_SCHEMA_DIR));
 }
 
 static std::string
@@ -235,8 +234,8 @@ TEST_CASE("DocBook generates C++ code", "[docbook][integration][codegen]") {
 static bool
 compile_generated_files(const std::vector<cpp_file>& files,
                         const std::string& test_name) {
-  auto tmp_dir = fs::temp_directory_path() / ("xb_docbook_" + test_name);
-  fs::create_directories(tmp_dir);
+  integration::compilation build;
+  const auto& tmp_dir = build.directory();
 
   cpp_writer writer;
 
@@ -258,34 +257,11 @@ compile_generated_files(const std::vector<cpp_file>& files,
   }
 
   // Collect source files for compilation.
-  // DocBook is predominantly mixed content, which may cause source file
-  // compilation failures. Skip any that fail individually.
-  std::string source_files;
   for (const auto& file : files) {
-    if (file.kind == file_kind::source) {
-      source_files += ' ';
-      source_files += (tmp_dir / file.filename).string();
-    }
+    if (file.kind == file_kind::source) { build.add_source(file.filename); }
   }
 
-  std::string include_dir = STRINGIFY(XB_INCLUDE_DIR);
-  std::string lib_file = STRINGIFY(XB_LIB_FILE);
-
-  std::string sanitizer_flags;
-  if (XB_SANITIZERS)
-    sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
-
-  std::string cmd;
-  if (source_files.empty()) {
-    // Headers-only syntax check
-    cmd = "c++ -std=c++20 -fsyntax-only -I" + tmp_dir.string() + " -I" +
-          include_dir + " " + main_path.string() + " 2>&1";
-  } else {
-    auto exe_path = tmp_dir / "test_exe";
-    cmd = "c++ -std=c++20 " + sanitizer_flags + "-I" + tmp_dir.string() +
-          " -I" + include_dir + " -o " + exe_path.string() + " " +
-          main_path.string() + source_files + " " + lib_file + " -lexpat 2>&1";
-  }
+  auto cmd = build.check_command();
 
   std::cerr << "Compile command: " << cmd << "\n";
   int rc = std::system(cmd.c_str());
@@ -293,18 +269,14 @@ compile_generated_files(const std::vector<cpp_file>& files,
   if (rc != 0) {
     std::cerr << "Full compilation failed, trying headers-only syntax check\n";
     // Fallback: syntax-only check on headers
-    cmd = "c++ -std=c++20 -fsyntax-only -I" + tmp_dir.string() + " -I" +
-          include_dir + " " + main_path.string() + " 2>&1";
+    cmd = build.syntax_command();
     rc = std::system(cmd.c_str());
     if (rc != 0) {
       std::cerr << "Headers-only check also failed for " << test_name << "\n";
     } else {
       std::cerr << "Headers compile OK (source files skipped)\n";
-      fs::remove_all(tmp_dir);
       return true;
     }
-  } else {
-    fs::remove_all(tmp_dir);
   }
 
   return rc == 0;

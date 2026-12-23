@@ -1689,7 +1689,7 @@ references. For each rule, verify that a minimal invalid schema fails for
 the intended reason and a closely related valid schema loads. Report
 unsupported or unreadable schemas separately from correct rejections.
 
-* TODO Integration test isolation
+* DONE Integration test isolation
 :PROPERTIES:
 :CUSTOM_ID: epic-integration-test-isolation
 :END:
@@ -1697,7 +1697,7 @@ Concurrent integration test runs can share a machine and a build tree.
 Each run must finish without reading, overwriting or removing files
 created by another run.
 
-** TODO Allocate a private temporary directory per test invocation
+** DONE Allocate a private temporary directory per test invocation
 :PROPERTIES:
 :CUSTOM_ID: feature-allocate-a-private-temporary-directory-per-test-invocation
 :CLOSES: [[file:ISSUES.org::#issue-29][29 Shared integration test directories]]

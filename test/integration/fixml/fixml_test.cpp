@@ -1,3 +1,5 @@
+#include "../compilation.hpp"
+
 #include <xb/codegen.hpp>
 #include <xb/cpp_writer.hpp>
 #include <xb/expat_reader.hpp>
@@ -14,9 +16,6 @@
 #include <map>
 #include <set>
 #include <string>
-
-#define STRINGIFY_HELPER(x) #x
-#define STRINGIFY(x) STRINGIFY_HELPER(x)
 
 using namespace xb;
 
@@ -56,7 +55,7 @@ parse_fixml_full() {
   schema_set ss;
   std::set<fs::path> parsed;
   fs::path main_xsd =
-      fs::path(STRINGIFY(XB_FIXML_SCHEMA_DIR)) / "fixml-main-5-0-SP2.xsd";
+      fs::path(XB_STRINGIFY(XB_FIXML_SCHEMA_DIR)) / "fixml-main-5-0-SP2.xsd";
   parse_schema_recursive(main_xsd, ss, parsed);
   ss.resolve();
   return ss;
@@ -117,7 +116,7 @@ TEST_CASE("FIXML schema files all parse without errors",
           "[fixml][integration][parse]") {
   schema_set ss;
   std::set<fs::path> parsed;
-  fs::path schema_dir = STRINGIFY(XB_FIXML_SCHEMA_DIR);
+  fs::path schema_dir = XB_STRINGIFY(XB_FIXML_SCHEMA_DIR);
   fs::path main_xsd = schema_dir / "fixml-main-5-0-SP2.xsd";
 
   REQUIRE(fs::exists(main_xsd));
@@ -196,8 +195,8 @@ static bool
 compile_generated_files(const std::vector<cpp_file>& raw_files,
                         const std::string& test_name) {
   auto merged = merge_files(raw_files);
-  auto tmp_dir = fs::temp_directory_path() / ("xb_fixml_" + test_name);
-  fs::create_directories(tmp_dir);
+  integration::compilation build;
+  const auto& tmp_dir = build.directory();
 
   cpp_writer writer;
 
@@ -219,35 +218,13 @@ compile_generated_files(const std::vector<cpp_file>& raw_files,
   }
 
   // Collect source files for compilation
-  std::string source_files;
   for (const auto& file : merged) {
-    if (file.kind == file_kind::source) {
-      source_files += ' ';
-      source_files += (tmp_dir / file.filename).string();
-    }
+    if (file.kind == file_kind::source) { build.add_source(file.filename); }
   }
 
-  std::string include_dir = STRINGIFY(XB_INCLUDE_DIR);
-  std::string lib_file = STRINGIFY(XB_LIB_FILE);
-
-  std::string sanitizer_flags;
-  if (XB_SANITIZERS)
-    sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
-
-  std::string cmd;
-  if (source_files.empty()) {
-    cmd = "c++ -std=c++20 -fsyntax-only -I" + tmp_dir.string() + " -I" +
-          include_dir + " " + main_path.string() + " 2>&1";
-  } else {
-    auto exe_path = tmp_dir / "test_exe";
-    cmd = "c++ -std=c++20 " + sanitizer_flags + "-I" + tmp_dir.string() +
-          " -I" + include_dir + " -o " + exe_path.string() + " " +
-          main_path.string() + source_files + " " + lib_file + " -lexpat 2>&1";
-  }
+  auto cmd = build.check_command();
   int rc = std::system(cmd.c_str());
-
-  fs::remove_all(tmp_dir);
-
+  if (rc != 0) std::cerr << "Compilation failed for " << test_name << "\n";
   return rc == 0;
 }
 
@@ -256,8 +233,8 @@ static bool
 build_and_run(const std::vector<cpp_file>& raw_files,
               const std::string& test_name, const std::string& test_code) {
   auto merged = merge_files(raw_files);
-  auto tmp_dir = fs::temp_directory_path() / ("xb_fixml_rt_" + test_name);
-  fs::create_directories(tmp_dir);
+  integration::compilation build;
+  const auto& tmp_dir = build.directory();
 
   cpp_writer writer;
 
@@ -286,43 +263,26 @@ build_and_run(const std::vector<cpp_file>& raw_files,
   }
 
   // Collect generated source files
-  std::string source_files;
   for (const auto& file : merged) {
-    if (file.kind == file_kind::source) {
-      source_files += ' ';
-      source_files += (tmp_dir / file.filename).string();
-    }
+    if (file.kind == file_kind::source) { build.add_source(file.filename); }
   }
 
-  std::string include_dir = STRINGIFY(XB_INCLUDE_DIR);
-  std::string lib_file = STRINGIFY(XB_LIB_FILE);
-  auto exe_path = tmp_dir / "test_exe";
-
-  std::string sanitizer_flags;
-  if (XB_SANITIZERS)
-    sanitizer_flags = "-fsanitize=undefined -fsanitize=address ";
-
-  std::string cmd = "c++ -std=c++20 " + sanitizer_flags + "-I" +
-                    tmp_dir.string() + " -I" + include_dir + " -o " +
-                    exe_path.string() + " " + main_path.string() +
-                    source_files + " " + lib_file + " -lexpat 2>&1";
+  auto cmd = build.build_command();
   int rc = std::system(cmd.c_str());
 
   if (rc != 0) {
     std::cerr << "Build failed for " << test_name << "\n";
     std::cerr << "Command: " << cmd << "\n";
-    fs::remove_all(tmp_dir);
     return false;
   }
 
-  rc = std::system(exe_path.string().c_str());
+  rc = build.run();
 
   if (rc != 0) {
     std::cerr << "Run failed for " << test_name << " (exit code " << rc
               << ")\n";
   }
 
-  fs::remove_all(tmp_dir);
   return rc == 0;
 }
 
