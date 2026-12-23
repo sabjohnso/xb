@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/wsdl2_parser.hpp>
 
 #include <xb/schema_parser.hpp>
@@ -15,8 +16,6 @@ namespace xb {
 
     const std::string wsdl2_ns = "http://www.w3.org/ns/wsdl";
     const std::string wsoap_ns = "http://www.w3.org/ns/wsdl/soap";
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-
     // -- MEP URI suffixes -----------------------------------------------------
 
     const std::string mep_in_only = "in-only";
@@ -358,7 +357,7 @@ namespace xb {
             reader.depth() == depth)
           return;
         if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() == xs_ns &&
+          if (reader.name().namespace_uri() == namespace_uri::xsd &&
               reader.name().local_name() == "schema") {
             schema_parser sp;
             desc.types.add(sp.parse_at_element(reader));

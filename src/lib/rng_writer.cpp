@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/rng_writer.hpp>
 
 #include <xb/ostream_writer.hpp>
@@ -10,8 +11,6 @@ namespace xb {
   namespace {
 
     using namespace rng;
-
-    const std::string rng_ns_uri = "http://relaxng.org/ns/structure/1.0";
 
     // Unfold a right-folded binary tree into a flat list of children.
     template <typename BinaryT>
@@ -33,9 +32,9 @@ namespace xb {
 
       void
       start_rng(const std::string& local) {
-        w.start_element(qname(rng_ns_uri, local));
+        w.start_element(qname(namespace_uri::rng, local));
         if (!ns_declared) {
-          w.namespace_declaration("", rng_ns_uri);
+          w.namespace_declaration("", namespace_uri::rng);
           ns_declared = true;
         }
       }

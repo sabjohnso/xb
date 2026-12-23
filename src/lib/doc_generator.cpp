@@ -1,4 +1,5 @@
 #include <xb/doc_generator.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <xb/complex_type.hpp>
 #include <xb/simple_type.hpp>
@@ -12,8 +13,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xsd_ns = "http://www.w3.org/2001/XMLSchema";
 
     std::string
     default_value_for_builtin(const std::string& local_name) {
@@ -56,7 +55,7 @@ namespace xb {
 
     bool
     is_xsd_builtin(const qname& type_name) {
-      return type_name.namespace_uri() == xsd_ns;
+      return type_name.namespace_uri() == namespace_uri::xsd;
     }
 
     class generator_impl {

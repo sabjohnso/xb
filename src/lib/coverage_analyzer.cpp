@@ -1,4 +1,5 @@
 #include <xb/coverage_analyzer.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <xb/complex_type.hpp>
 #include <xb/content_type.hpp>
@@ -16,8 +17,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xsd_ns = "http://www.w3.org/2001/XMLSchema";
 
     const model_group*
     get_model_group(const complex_type& ct) {
@@ -46,7 +45,7 @@ namespace xb {
       visited.insert(type_name);
 
       // Check for enumeration on simple type
-      if (type_name.namespace_uri() != xsd_ns) {
+      if (type_name.namespace_uri() != namespace_uri::xsd) {
         const auto* st = schemas.find_simple_type(type_name);
         if (st && !st->facets().enumeration.empty()) {
           report.total_enum_values += st->facets().enumeration.size();

@@ -1,4 +1,5 @@
 #include "feature_log.hpp"
+#include <xb/namespace_uri.hpp>
 
 #include "feature_log_testing.hpp"
 
@@ -20,11 +21,6 @@ namespace xb::feature_log {
   namespace {
 
     namespace fs = std::filesystem;
-
-    constexpr std::string_view xsd_namespace =
-        "http://www.w3.org/2001/XMLSchema";
-    constexpr std::string_view rng_namespace =
-        "http://relaxng.org/ns/structure/1.0";
 
     // The state of the log: the directory that XB_FEATURE_LOG names. The
     // flag `enabled` lets a program without the variable skip the mutex.
@@ -232,9 +228,9 @@ namespace xb::feature_log {
 
   void
   record_xml(std::string_view text, const qname& root) noexcept {
-    if (root.namespace_uri() == xsd_namespace)
+    if (root.namespace_uri() == namespace_uri::xsd)
       write_file(text, ".xsd");
-    else if (root.namespace_uri() == rng_namespace)
+    else if (root.namespace_uri() == namespace_uri::rng)
       write_file(text, ".rng");
   }
 

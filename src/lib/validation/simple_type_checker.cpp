@@ -1,4 +1,5 @@
 #include "table_stream.hpp"
+#include <xb/namespace_uri.hpp>
 #include <xb/validation/simple_type_checker.hpp>
 
 #include "lexical_rules.hpp"
@@ -16,8 +17,6 @@ namespace xb::validation {
   namespace {
 
     namespace d = detail;
-
-    const std::string xs_namespace = "http://www.w3.org/2001/XMLSchema";
 
     // -- Representation
     //
@@ -277,10 +276,8 @@ namespace xb::validation {
         const auto colon = name.find(':');
         const auto prefix =
             std::string_view(name).substr(0, colon == name.npos ? 0 : colon);
-        const auto uri =
-            prefix == "xml"
-                ? std::string_view("http://www.w3.org/XML/1998/namespace")
-                : (*resolve)(prefix);
+        const auto uri = prefix == "xml" ? std::string_view(namespace_uri::xml)
+                                         : (*resolve)(prefix);
         if (!prefix.empty() && uri.empty()) return false;
         // A local NCName cannot contain '}', so the last delimiter is unique.
         name = "{" + std::string(uri) + "}" +
@@ -571,7 +568,7 @@ namespace xb::validation {
       node_ptr
       compile_named(const qname& name) {
         const d::builtin_type* builtin =
-            name.namespace_uri() == xs_namespace
+            name.namespace_uri() == namespace_uri::xsd
                 ? d::find_builtin_type(name.local_name())
                 : nullptr;
         if (builtin != nullptr) {
@@ -660,7 +657,7 @@ namespace xb::validation {
 
   bool
   is_builtin_simple_type(const qname& type) {
-    return type.namespace_uri() == xs_namespace &&
+    return type.namespace_uri() == namespace_uri::xsd &&
            d::find_builtin_type(type.local_name()) != nullptr;
   }
 

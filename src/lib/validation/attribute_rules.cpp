@@ -1,4 +1,5 @@
 #include "attribute_rules.hpp"
+#include <xb/namespace_uri.hpp>
 
 #include "common_names.hpp"
 
@@ -105,7 +106,7 @@ namespace xb::validation::detail {
           use.is_reference ? index_.attribute(use.name) : nullptr;
       qname type = global != nullptr ? global->type_name() : use.type_name;
       if (type.local_name().empty())
-        type = qname(xs_namespace, "anySimpleType");
+        type = qname(namespace_uri::xsd, "anySimpleType");
       attribute_rule rule;
       rule.name = use.name;
       rule.value = checkers_.value_of(type);

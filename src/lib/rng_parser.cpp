@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/rng_parser.hpp>
 
 #include <optional>
@@ -9,8 +10,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string rng_ns = "http://relaxng.org/ns/structure/1.0";
 
     bool
     is_whitespace_only(std::string_view sv) {
@@ -31,7 +30,8 @@ namespace xb {
 
     bool
     is_rng(const qname& name, const std::string& local) {
-      return name.namespace_uri() == rng_ns && name.local_name() == local;
+      return name.namespace_uri() == namespace_uri::rng &&
+             name.local_name() == local;
     }
 
     std::optional<std::string>
@@ -215,7 +215,7 @@ namespace xb {
             reader.depth() == depth)
           break;
         if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() != rng_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::rng) {
             // Annotation — skip
             skip_element(reader);
             continue;
@@ -259,7 +259,7 @@ namespace xb {
             reader.depth() == depth)
           break;
         if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() != rng_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::rng) {
             // Annotation — skip
             skip_element(reader);
             continue;
@@ -338,7 +338,7 @@ namespace xb {
           break;
         if (reader.node_type() != xml_node_type::start_element) continue;
 
-        if (reader.name().namespace_uri() != rng_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::rng) {
           skip_element(reader);
           continue;
         }
@@ -394,7 +394,7 @@ namespace xb {
                   const std::string& ns) {
       const auto& name = reader.name();
 
-      if (name.namespace_uri() != rng_ns) {
+      if (name.namespace_uri() != namespace_uri::rng) {
         throw std::runtime_error("rng_parser: unexpected element <" +
                                  std::string(name.local_name()) +
                                  "> in namespace " + name.namespace_uri());

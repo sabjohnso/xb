@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/schema_error.hpp>
 #include <xb/schema_set.hpp>
 
@@ -11,13 +12,11 @@ namespace xb {
 
   namespace {
 
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-
     // A built-in type needs no definition: xs:anyType and each built-in
     // simple type of the one table (xsd_builtin_names.hpp).
     bool
     is_builtin_type(const qname& name) {
-      return name.namespace_uri() == xs_ns &&
+      return name.namespace_uri() == namespace_uri::xsd &&
              (name.local_name() == "anyType" ||
               detail::is_builtin_simple_type_name(name.local_name()));
     }

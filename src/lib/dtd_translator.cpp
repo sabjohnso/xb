@@ -1,4 +1,5 @@
 #include <xb/dtd_translator.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <unordered_map>
 #include <unordered_set>
@@ -6,8 +7,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
 
     struct translator {
       schema result;
@@ -39,36 +38,36 @@ namespace xb {
       attr_type_qname(const dtd::attribute_def& ad) {
         switch (ad.type) {
           case dtd::attribute_type::cdata:
-            return qname(xs_ns, "string");
+            return qname(namespace_uri::xsd, "string");
           case dtd::attribute_type::id:
-            return qname(xs_ns, "ID");
+            return qname(namespace_uri::xsd, "ID");
           case dtd::attribute_type::idref:
-            return qname(xs_ns, "IDREF");
+            return qname(namespace_uri::xsd, "IDREF");
           case dtd::attribute_type::idrefs:
-            return qname(xs_ns, "IDREFS");
+            return qname(namespace_uri::xsd, "IDREFS");
           case dtd::attribute_type::nmtoken:
-            return qname(xs_ns, "NMTOKEN");
+            return qname(namespace_uri::xsd, "NMTOKEN");
           case dtd::attribute_type::nmtokens:
-            return qname(xs_ns, "NMTOKENS");
+            return qname(namespace_uri::xsd, "NMTOKENS");
           case dtd::attribute_type::entity:
-            return qname(xs_ns, "ENTITY");
+            return qname(namespace_uri::xsd, "ENTITY");
           case dtd::attribute_type::entities:
-            return qname(xs_ns, "ENTITIES");
+            return qname(namespace_uri::xsd, "ENTITIES");
           case dtd::attribute_type::notation:
-            return qname(xs_ns, "NOTATION");
+            return qname(namespace_uri::xsd, "NOTATION");
           case dtd::attribute_type::enumeration: {
             // Create a simple type with enumeration facets
             std::string type_name = ad.name + "Type";
             qname tn("", type_name);
             facet_set facets;
             facets.enumeration = ad.enum_values;
-            result.add_simple_type(simple_type(tn, simple_type_variety::atomic,
-                                               qname(xs_ns, "string"),
-                                               std::move(facets)));
+            result.add_simple_type(simple_type(
+                tn, simple_type_variety::atomic,
+                qname(namespace_uri::xsd, "string"), std::move(facets)));
             return tn;
           }
         }
-        return qname(xs_ns, "string");
+        return qname(namespace_uri::xsd, "string");
       }
 
       // Build attribute_use list for an element
@@ -122,12 +121,12 @@ namespace xb {
           if (it->second->content.kind == dtd::content_kind::mixed &&
               it->second->content.mixed_names.empty() &&
               attr_map.find(name) == attr_map.end()) {
-            return qname(xs_ns, "string");
+            return qname(namespace_uri::xsd, "string");
           }
           return qname("", name + "Type");
         }
         // Unknown child element — default to xs:string
-        return qname(xs_ns, "string");
+        return qname(namespace_uri::xsd, "string");
       }
 
       // Translate a content particle into schema particles
@@ -189,7 +188,7 @@ namespace xb {
             if (ed.content.mixed_names.empty() && attrs.empty()) {
               // Pure text: (#PCDATA) -> use xs:string directly
               result.add_element(
-                  element_decl(elem_name, qname(xs_ns, "string")));
+                  element_decl(elem_name, qname(namespace_uri::xsd, "string")));
             } else if (ed.content.mixed_names.empty()) {
               // Text with attributes
               content_type ct;

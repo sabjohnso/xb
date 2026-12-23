@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/rng_compact_writer.hpp>
 
 #include <functional>
@@ -13,8 +14,6 @@ namespace xb {
   namespace {
 
     using namespace rng;
-
-    const std::string xsd_dt_uri = "http://www.w3.org/2001/XMLSchema-datatypes";
 
     // RNC keywords that need backslash escaping when used as identifiers
     const std::unordered_set<std::string> rnc_keywords = {
@@ -73,7 +72,7 @@ namespace xb {
         auto it = dt_prefixes.find(uri);
         if (it != dt_prefixes.end()) return it->second;
         std::string prefix;
-        if (uri == xsd_dt_uri) {
+        if (uri == namespace_uri::xsd_datatypes) {
           prefix = "xsd";
         } else {
           prefix = "dt" + std::to_string(dt_prefixes.size() + 1);

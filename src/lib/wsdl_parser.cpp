@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/wsdl_parser.hpp>
 
 #include <xb/schema_parser.hpp>
@@ -16,8 +17,6 @@ namespace xb {
     const std::string wsdl_ns = "http://schemas.xmlsoap.org/wsdl/";
     const std::string soap11b_ns = "http://schemas.xmlsoap.org/wsdl/soap/";
     const std::string soap12b_ns = "http://schemas.xmlsoap.org/wsdl/soap12/";
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-
     // -- Namespace predicates -------------------------------------------------
 
     bool
@@ -120,7 +119,7 @@ namespace xb {
             reader.depth() == depth)
           return;
         if (reader.node_type() == xml_node_type::start_element) {
-          if (reader.name().namespace_uri() == xs_ns &&
+          if (reader.name().namespace_uri() == namespace_uri::xsd &&
               reader.name().local_name() == "schema") {
             // Reader is already at the xs:schema start element;
             // use parse_at_element to avoid a redundant advance.

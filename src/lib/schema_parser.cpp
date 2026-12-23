@@ -1,4 +1,5 @@
 #include "xml_names.hpp"
+#include <xb/namespace_uri.hpp>
 #include <xb/schema_error.hpp>
 #include <xb/schema_parser.hpp>
 
@@ -18,8 +19,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
 
     bool
     is_whitespace_only(std::string_view sv) {
@@ -41,7 +40,8 @@ namespace xb {
 
     bool
     is_xs(const qname& name, const std::string& local) {
-      return name.namespace_uri() == xs_ns && name.local_name() == local;
+      return name.namespace_uri() == namespace_uri::xsd &&
+             name.local_name() == local;
     }
 
     std::optional<std::string>
@@ -111,7 +111,7 @@ namespace xb {
       if (uri.empty()) {
         // The 'xml' prefix is always bound per the XML Namespaces spec
         if (prefix == "xml") {
-          uri = "http://www.w3.org/XML/1998/namespace";
+          uri = namespace_uri::xml;
         } else {
           throw schema_input_error("schema_parser: unknown namespace prefix '" +
                                    prefix + "'");
@@ -145,7 +145,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() == xml_node_type::start_element &&
-            reader.name().namespace_uri() == xs_ns &&
+            reader.name().namespace_uri() == namespace_uri::xsd &&
             reader.name().local_name() == "documentation") {
           std::size_t doc_depth = reader.depth();
           while (read_skip_ws(reader)) {
@@ -652,7 +652,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() == xml_node_type::start_element &&
-            reader.name().namespace_uri() == xs_ns) {
+            reader.name().namespace_uri() == namespace_uri::xsd) {
           if (reader.name().local_name() == "simpleType" &&
               base_type.local_name().empty()) {
             // Inline base type (Bug 3)
@@ -702,7 +702,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -732,7 +732,7 @@ namespace xb {
                   reader.depth() == list_depth)
                 break;
               if (reader.node_type() != xml_node_type::start_element) continue;
-              if (reader.name().namespace_uri() == xs_ns &&
+              if (reader.name().namespace_uri() == namespace_uri::xsd &&
                   reader.name().local_name() == "simpleType") {
                 std::string synth = name + "_item";
                 auto st =
@@ -765,7 +765,7 @@ namespace xb {
                 reader.depth() == union_depth)
               break;
             if (reader.node_type() != xml_node_type::start_element) continue;
-            if (reader.name().namespace_uri() == xs_ns &&
+            if (reader.name().namespace_uri() == namespace_uri::xsd &&
                 reader.name().local_name() == "simpleType") {
               std::string synth =
                   name + "_member_" + std::to_string(member_idx++);
@@ -870,7 +870,7 @@ namespace xb {
               reader.depth() == attr_depth)
             break;
           if (reader.node_type() != xml_node_type::start_element) continue;
-          if (reader.name().namespace_uri() == xs_ns &&
+          if (reader.name().namespace_uri() == namespace_uri::xsd &&
               reader.name().local_name() == "simpleType") {
             std::string synth = aname + "_type";
             auto st = parse_simple_type(reader, scope, synth, anon_simple_types,
@@ -964,7 +964,7 @@ namespace xb {
               reader.depth() == alt_depth)
             break;
           if (reader.node_type() != xml_node_type::start_element) continue;
-          if (reader.name().namespace_uri() != xs_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::xsd) {
             skip_element(reader);
             continue;
           }
@@ -1068,9 +1068,9 @@ namespace xb {
             reader.depth() == depth)
           break;
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name() == qname(xs_ns, "selector"))
+        if (reader.name() == qname(namespace_uri::xsd, "selector"))
           rule.selector = parse_query(reader, false, scope);
-        else if (reader.name() == qname(xs_ns, "field"))
+        else if (reader.name() == qname(namespace_uri::xsd, "field"))
           rule.fields.push_back(parse_query(reader, true, scope));
         else
           skip_element(reader);
@@ -1100,7 +1100,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1157,7 +1157,7 @@ namespace xb {
             break;
           }
           if (reader.node_type() != xml_node_type::start_element) continue;
-          if (reader.name().namespace_uri() != xs_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::xsd) {
             skip_element(reader);
             continue;
           }
@@ -1191,7 +1191,9 @@ namespace xb {
             skip_element(reader);
           }
         }
-        if (!content.typed) { content.type_name = qname(xs_ns, "anyType"); }
+        if (!content.typed) {
+          content.type_name = qname(namespace_uri::xsd, "anyType");
+        }
       }
       return content;
     }
@@ -1218,7 +1220,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1444,7 +1446,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1487,7 +1489,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1530,7 +1532,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1566,7 +1568,7 @@ namespace xb {
           break;
         }
         if (reader.node_type() != xml_node_type::start_element) continue;
-        if (reader.name().namespace_uri() != xs_ns) {
+        if (reader.name().namespace_uri() != namespace_uri::xsd) {
           skip_element(reader);
           continue;
         }
@@ -1737,7 +1739,7 @@ namespace xb {
         break;
       }
       if (reader.node_type() != xml_node_type::start_element) continue;
-      if (reader.name().namespace_uri() != xs_ns) {
+      if (reader.name().namespace_uri() != namespace_uri::xsd) {
         skip_element(reader);
         continue;
       }
@@ -1767,7 +1769,7 @@ namespace xb {
                 reader.depth() == attr_depth)
               break;
             if (reader.node_type() != xml_node_type::start_element) continue;
-            if (reader.name().namespace_uri() == xs_ns &&
+            if (reader.name().namespace_uri() == namespace_uri::xsd &&
                 reader.name().local_name() == "simpleType") {
               std::string synth = name + "_type";
               auto st = parse_simple_type(
@@ -1829,7 +1831,7 @@ namespace xb {
             break;
           }
           if (reader.node_type() != xml_node_type::start_element) continue;
-          if (reader.name().namespace_uri() != xs_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::xsd) {
             skip_element(reader);
             continue;
           }
@@ -1859,7 +1861,7 @@ namespace xb {
             break;
           }
           if (reader.node_type() != xml_node_type::start_element) continue;
-          if (reader.name().namespace_uri() != xs_ns) {
+          if (reader.name().namespace_uri() != namespace_uri::xsd) {
             skip_element(reader);
             continue;
           }

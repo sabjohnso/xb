@@ -1,4 +1,5 @@
 #include "type_checkers.hpp"
+#include <xb/namespace_uri.hpp>
 
 #include "common_names.hpp"
 
@@ -16,7 +17,7 @@ namespace xb::validation::detail {
     // The role of one of the three built-in types that matter, or none.
     id_role
     builtin_role(const qname& name) {
-      if (name.namespace_uri() != xs_namespace) {
+      if (name.namespace_uri() != namespace_uri::xsd) {
         return id_role::none;
       } else if (name.local_name() == "ID") {
         return id_role::id;

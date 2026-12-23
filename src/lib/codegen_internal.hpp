@@ -1,6 +1,7 @@
 #pragma once
 
 #include <xb/cpp_code.hpp>
+#include <xb/namespace_uri.hpp>
 #include <xb/naming.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/type_map.hpp>
@@ -212,7 +213,7 @@ namespace xb {
       if (type_name.namespace_uri().empty() && type_name.local_name().empty())
         return "std::string";
 
-      if (type_name.namespace_uri() == "http://www.w3.org/2001/XMLSchema") {
+      if (type_name.namespace_uri() == namespace_uri::xsd) {
         if (auto* mapping = types.find(type_name.local_name()))
           return mapping->cpp_type;
       }

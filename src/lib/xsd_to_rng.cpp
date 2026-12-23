@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/xsd_to_rng.hpp>
 
 #include <string>
@@ -7,9 +8,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-    const std::string xsd_dt = "http://www.w3.org/2001/XMLSchema-datatypes";
 
     // One XSD regular expression for the patterns of one restriction step.
     // The patterns are alternatives: one pattern gives itself.  Several
@@ -73,14 +71,17 @@ namespace xb {
 
       bool
       is_builtin_xsd_type(const qname& name) {
-        return name.namespace_uri() == xs_ns;
+        return name.namespace_uri() == namespace_uri::xsd;
       }
 
       std::unique_ptr<rng::pattern>
       translate_type_ref(const qname& type_name) {
         if (is_builtin_xsd_type(type_name)) {
           return rng::make_pattern(
-              rng::data_pattern{xsd_dt, type_name.local_name(), {}, nullptr});
+              rng::data_pattern{namespace_uri::xsd_datatypes,
+                                type_name.local_name(),
+                                {},
+                                nullptr});
         }
         // Check for named simple type
         if (auto* st = schemas.find_simple_type(type_name)) {
@@ -95,8 +96,8 @@ namespace xb {
           return rng::make_pattern(rng::ref_pattern{dname});
         }
         // Fallback: treat as data
-        return rng::make_pattern(
-            rng::data_pattern{xsd_dt, type_name.local_name(), {}, nullptr});
+        return rng::make_pattern(rng::data_pattern{
+            namespace_uri::xsd_datatypes, type_name.local_name(), {}, nullptr});
       }
 
       std::unique_ptr<rng::pattern>
@@ -210,7 +211,8 @@ namespace xb {
                 rng::name_class(rng::specific_name{a.name.namespace_uri(),
                                                    a.name.local_name()}),
                 rng::make_pattern(rng::value_pattern{
-                    xsd_dt, a.type_name.local_name(), *a.fixed_value, ""})});
+                    namespace_uri::xsd_datatypes, a.type_name.local_name(),
+                    *a.fixed_value, ""})});
           }
           if (!a.required) {
             attr_pat =
@@ -332,7 +334,7 @@ namespace xb {
         if (!st.facets().enumeration.empty()) {
           std::vector<std::unique_ptr<rng::pattern>> vals;
           for (const auto& v : st.facets().enumeration) {
-            std::string dt_lib = xsd_dt;
+            std::string dt_lib = namespace_uri::xsd_datatypes;
             std::string type = st.base_type_name().local_name();
             if (is_builtin_xsd_type(st.base_type_name())) {
               type = st.base_type_name().local_name();
@@ -342,10 +344,11 @@ namespace xb {
           }
           body = right_fold<rng::choice_pattern>(vals);
         } else if (st.variety() == simple_type_variety::list) {
-          auto item_content = st.item_type_name()
-                                  ? translate_type_ref(*st.item_type_name())
-                                  : rng::make_pattern(rng::data_pattern{
-                                        xsd_dt, "string", {}, nullptr});
+          auto item_content =
+              st.item_type_name()
+                  ? translate_type_ref(*st.item_type_name())
+                  : rng::make_pattern(rng::data_pattern{
+                        namespace_uri::xsd_datatypes, "string", {}, nullptr});
           body = rng::make_pattern(rng::list_pattern{std::move(item_content)});
         } else if (st.variety() == simple_type_variety::union_type) {
           std::vector<std::unique_ptr<rng::pattern>> members;
@@ -388,7 +391,8 @@ namespace xb {
                                       ? st.base_type_name().local_name()
                                       : "string";
           body = rng::make_pattern(
-              rng::data_pattern{xsd_dt, base_type, std::move(params), nullptr});
+              rng::data_pattern{namespace_uri::xsd_datatypes, base_type,
+                                std::move(params), nullptr});
         }
 
         defines.push_back(

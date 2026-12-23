@@ -1,7 +1,7 @@
 #pragma once
 
 // The small helpers that the validation code in the library shares: the
-// two namespace names, the text of a name in a message, and the XML white
+// XSI namespace name, the text of a name in a message, and the XML white
 // space rule.  One definition of each, so that a change reaches all users.
 
 #include <xb/qname.hpp>
@@ -10,9 +10,6 @@
 #include <string_view>
 
 namespace xb::validation::detail {
-
-  /// The namespace of XML Schema.
-  inline const std::string xs_namespace = "http://www.w3.org/2001/XMLSchema";
 
   /// The namespace of the attributes xsi:type, xsi:nil and the others.
   inline const std::string xsi_namespace =

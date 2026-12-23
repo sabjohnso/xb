@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/validation/grammar.hpp>
 
 #include "../cta_test.hpp"
@@ -26,7 +27,7 @@ namespace xb::validation {
 
     bool
     is_any_type(const qname& name) {
-      return name.namespace_uri() == xs_namespace &&
+      return name.namespace_uri() == namespace_uri::xsd &&
              name.local_name() == "anyType";
     }
 
@@ -176,7 +177,8 @@ namespace xb::validation {
         attribute_rule rule;
         rule.name = decl.name();
         rule.value = checkers_.value_of(
-            typed ? decl.type_name() : qname(xs_namespace, "anySimpleType"));
+            typed ? decl.type_name()
+                  : qname(namespace_uri::xsd, "anySimpleType"));
         rule.fixed = decl.fixed_value();
         rule.namespaces = decl.namespaces();
         rule.default_value = decl.default_value();

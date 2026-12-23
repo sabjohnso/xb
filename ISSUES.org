@@ -271,7 +271,7 @@ that work.
 
 *** Solution 1 One enumeration, one SHA-1 policy (Accepted)
 
-* PLANNED 6 Duplicated XSD namespace URI
+* RESOLVED 6 Duplicated XSD namespace URI
   :PROPERTIES:
   :CUSTOM_ID: issue-6
   :PLAN-REF: [[file:PLAN.org::#feature-centralize-namespace-uris-and-enforce-their-use][Centralize namespace URIs and enforce their use]]
@@ -1248,7 +1248,7 @@ a separate test build of the library, so that a test can count limb
 steps without global state in the shipped library.  Then replace the
 time ratios by counts.
 
-* PLANNED 35 Missing =xml= binding in =expat_reader=
+* RESOLVED 35 Missing =xml= binding in =expat_reader=
   :PROPERTIES:
   :CUSTOM_ID: issue-35
   :PLAN-REF: [[file:PLAN.org::#feature-bind-the-xml-prefix-in-every-expat-reader-scope][Bind the xml prefix in every Expat reader scope]]

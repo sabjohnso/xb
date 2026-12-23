@@ -1,4 +1,5 @@
 #include "json_codegen.hpp"
+#include <xb/namespace_uri.hpp>
 
 #include <xb/naming.hpp>
 
@@ -154,7 +155,7 @@ namespace xb {
 
     auto base = st.base_type_name();
     if (!base.namespace_uri().empty() &&
-        base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+        base.namespace_uri() != namespace_uri::xsd) {
       auto* base_st = resolver.schemas.find_simple_type(base);
       if (base_st && base_st->variety() == simple_type_variety::union_type)
         return std::nullopt;
@@ -186,7 +187,7 @@ namespace xb {
 
     auto base = st.base_type_name();
     if (!base.namespace_uri().empty() &&
-        base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+        base.namespace_uri() != namespace_uri::xsd) {
       auto* base_st = resolver.schemas.find_simple_type(base);
       if (base_st && base_st->variety() == simple_type_variety::union_type)
         return std::nullopt;

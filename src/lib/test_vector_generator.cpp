@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/test_vector_generator.hpp>
 
 #include <xb/complex_type.hpp>
@@ -10,8 +11,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xsd_ns = "http://www.w3.org/2001/XMLSchema";
 
     // Pick the first value from a test_value_set (the "default"
     // representative).
@@ -42,7 +41,7 @@ namespace xb {
 
     bool
     type_is_complex(const schema_set& schemas, const qname& type_name) {
-      if (type_name.namespace_uri() == xsd_ns) return false;
+      if (type_name.namespace_uri() == namespace_uri::xsd) return false;
       return schemas.find_complex_type(type_name) != nullptr;
     }
 

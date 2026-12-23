@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/ostream_writer.hpp>
 #include <xb/xml_escape.hpp>
 
@@ -15,9 +16,6 @@
 namespace xb {
 
   namespace {
-
-    constexpr std::string_view xml_namespace =
-        "http://www.w3.org/XML/1998/namespace";
 
     // The prefix that is bound to a URI.  The serial number orders the
     // declarations in time: a higher number is a newer declaration.
@@ -135,7 +133,7 @@ namespace xb {
     attribute_prefix(const std::string& uri) const {
       if (uri.empty()) {
         return std::string_view();
-      } else if (uri == xml_namespace) {
+      } else if (uri == namespace_uri::xml) {
         return std::string_view("xml");
       } else {
         return bound_prefix(uri);

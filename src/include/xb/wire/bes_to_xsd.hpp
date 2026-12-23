@@ -6,6 +6,7 @@
 #include <xb/element_decl.hpp>
 #include <xb/facet_set.hpp>
 #include <xb/model_group.hpp>
+#include <xb/namespace_uri.hpp>
 #include <xb/qname.hpp>
 #include <xb/schema.hpp>
 #include <xb/schema_set.hpp>
@@ -293,7 +294,7 @@ namespace xb::wire {
     std::ostringstream out;
 
     out << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-    out << "<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\"";
+    out << "<xs:schema xmlns:xs=\"" << namespace_uri::xsd << "\"";
     if (encoding.target_namespace.has_value() &&
         !encoding.target_namespace->empty()) {
       out << "\n           targetNamespace=\"" << *encoding.target_namespace
@@ -358,8 +359,6 @@ namespace xb::wire {
     std::string tns;
     if (encoding.target_namespace.has_value()) tns = *encoding.target_namespace;
 
-    const std::string xs = "http://www.w3.org/2001/XMLSchema";
-
     schema s;
     s.set_target_namespace(tns);
 
@@ -397,7 +396,7 @@ namespace xb::wire {
                         if (optional) occ = {0, 1};
 
                         element_decl elem(qname(tns, v.name),
-                                          qname(xs, xsd_local));
+                                          qname(namespace_uri::xsd, xsd_local));
                         mg.add_particle(
                             particle(std::move(elem), std::move(occ)));
                       }

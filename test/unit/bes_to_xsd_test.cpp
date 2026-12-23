@@ -254,7 +254,8 @@ TEST_CASE("generate_xsd: produces valid XSD from simple BES", "[bes_to_xsd]") {
 
   // Must contain XML declaration and xs:schema root
   CHECK(xsd.find("<?xml") != std::string::npos);
-  CHECK(xsd.find("xs:schema") != std::string::npos);
+  CHECK(xsd.find(R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema")") !=
+        std::string::npos);
   CHECK(xsd.find("http://example.com/itch") != std::string::npos);
 
   // Must contain complex type for AddOrder

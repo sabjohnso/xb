@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/soap_fault.hpp>
 
 #include "soap_common.hpp"
@@ -118,7 +119,7 @@ namespace xb::soap {
       return fc;
     }
 
-    const qname xml_lang_attr{"http://www.w3.org/XML/1998/namespace", "lang"};
+    const qname xml_lang_attr{namespace_uri::xml, "lang"};
 
     fault_1_2
     read_fault_1_2(xml_reader& reader, const std::string& soap_ns) {
@@ -216,8 +217,7 @@ namespace xb::soap {
                     const std::string& soap_ns) {
       writer.start_element(qname(soap_ns, "Fault"));
       writer.namespace_declaration(soap_prefix, soap_ns);
-      writer.namespace_declaration("xml",
-                                   "http://www.w3.org/XML/1998/namespace");
+      writer.namespace_declaration("xml", namespace_uri::xml);
 
       // Code
       writer.start_element(qname(soap_ns, "Code"));
@@ -233,8 +233,7 @@ namespace xb::soap {
       writer.start_element(qname(soap_ns, "Reason"));
       for (const auto& rt : f.reason) {
         writer.start_element(qname(soap_ns, "Text"));
-        writer.attribute(qname("http://www.w3.org/XML/1998/namespace", "lang"),
-                         rt.lang);
+        writer.attribute(qname(namespace_uri::xml, "lang"), rt.lang);
         writer.characters(rt.text);
         writer.end_element(); // Text
       }

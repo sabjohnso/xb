@@ -1,4 +1,5 @@
 #include <xb/codegen.hpp>
+#include <xb/namespace_uri.hpp>
 #include <xb/naming.hpp>
 #include <xb/open_content.hpp>
 #include <xb/xpath_expr.hpp>
@@ -1219,7 +1220,7 @@ namespace xb {
       const auto base = st.base_type_name();
       bool result = false;
       if (!base.namespace_uri().empty() &&
-          base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+          base.namespace_uri() != namespace_uri::xsd) {
         const auto* base_st = resolver.schemas.find_simple_type(base);
         result =
             base_st && base_st->variety() == simple_type_variety::union_type;
@@ -1350,7 +1351,7 @@ namespace xb {
           !st.member_type_names().empty()) {
         auto base = st.base_type_name();
         if (!base.namespace_uri().empty() &&
-            base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+            base.namespace_uri() != namespace_uri::xsd) {
           auto* base_st = resolver.schemas.find_simple_type(base);
           if (base_st && base_st->variety() == simple_type_variety::union_type)
             return std::nullopt;
@@ -1419,7 +1420,7 @@ namespace xb {
         // Skip restrictions of other union types (type alias)
         auto base = st.base_type_name();
         if (!base.namespace_uri().empty() &&
-            base.namespace_uri() != "http://www.w3.org/2001/XMLSchema") {
+            base.namespace_uri() != namespace_uri::xsd) {
           auto* base_st = resolver.schemas.find_simple_type(base);
           if (base_st && base_st->variety() == simple_type_variety::union_type)
             return std::nullopt;
@@ -2090,7 +2091,7 @@ namespace xb {
       while (st) {
         if (!st->facets().enumeration.empty()) return true;
         auto base = st->base_type_name();
-        if (base.namespace_uri() == "http://www.w3.org/2001/XMLSchema") break;
+        if (base.namespace_uri() == namespace_uri::xsd) break;
         st = schemas.find_simple_type(base);
       }
       return false;
@@ -2104,7 +2105,7 @@ namespace xb {
       while (st) {
         if (st->variety() == simple_type_variety::union_type) return true;
         auto base = st->base_type_name();
-        if (base.namespace_uri() == "http://www.w3.org/2001/XMLSchema") break;
+        if (base.namespace_uri() == namespace_uri::xsd) break;
         st = schemas.find_simple_type(base);
       }
       return false;
@@ -3046,7 +3047,7 @@ namespace xb {
         // Follow restriction chain to find a type with member types
         while (st && st->member_type_names().empty()) {
           auto base = st->base_type_name();
-          if (base.namespace_uri() == "http://www.w3.org/2001/XMLSchema") break;
+          if (base.namespace_uri() == namespace_uri::xsd) break;
           st = schemas.find_simple_type(base);
         }
         std::string union_name;

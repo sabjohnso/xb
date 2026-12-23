@@ -1232,7 +1232,7 @@ This task requires [[file:PLAN.org::#feature-share-curl-request-setup-across-pro
 Enforce allowed protocols and destination checks on initial requests
 and each redirect. Test the corrected address rules with synthetic data.
 
-* TODO Shared XML namespace constants
+* DONE Shared XML namespace constants
 :PROPERTIES:
 :CUSTOM_ID: epic-shared-xml-namespace-constants
 :END:
@@ -1240,7 +1240,7 @@ Parsers, writers and validators use the same definitions for standard
 namespace URIs. The build detects duplicate definitions in production
 code and tests verify that the emitted XML preserves the expected URIs.
 
-** TODO Centralize namespace URIs and enforce their use
+** DONE Centralize namespace URIs and enforce their use
 :PROPERTIES:
 :CUSTOM_ID: feature-centralize-namespace-uris-and-enforce-their-use
 :CLOSES: [[file:ISSUES.org::#issue-6][6 Duplicated XSD namespace URI]]
@@ -1249,7 +1249,7 @@ Define the XML, XML Schema, XSD datatypes and RELAX NG structure URIs
 in one header. Complete the migration when production callers use those
 constants and a build check prevents new copies of the literals.
 
-*** TODO Create namespace_uri.hpp and migrate production callers
+*** DONE Create namespace_uri.hpp and migrate production callers
 :PROPERTIES:
 :CUSTOM_ID: task-create-namespaceurihpp-and-migrate-production-callers
 :END:
@@ -1257,7 +1257,7 @@ Add the shared header under =src/include/xb/= and replace duplicate
 literals and local definitions. Check parsing and serialization against
 independent expected URI values.
 
-*** TODO Check for duplicate namespace URI literals during the build
+*** DONE Check for duplicate namespace URI literals during the build
 :PROPERTIES:
 :CUSTOM_ID: task-check-for-duplicate-namespace-uri-literals-during-the-build
 :END:
@@ -1265,7 +1265,7 @@ Fail the build on a covered URI literal in production code outside the
 shared header. Test that the check reports the offending file and line
 and allows generated output and independent test expectations.
 
-** TODO Bind the xml prefix in every Expat reader scope
+** DONE Bind the xml prefix in every Expat reader scope
 :PROPERTIES:
 :CUSTOM_ID: feature-bind-the-xml-prefix-in-every-expat-reader-scope
 :CLOSES: [[file:ISSUES.org::#issue-35][35 Missing =xml= binding in =expat_reader=]]

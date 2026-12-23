@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/xml_value.hpp>
 
 #include <charconv>
@@ -529,8 +530,7 @@ namespace xb {
       auto prefix = text.substr(0, colon);
       auto local = text.substr(colon + 1);
       auto uri = reader.namespace_uri_for_prefix(prefix);
-      if (uri.empty() && prefix == "xml")
-        uri = "http://www.w3.org/XML/1998/namespace";
+      if (uri.empty() && prefix == "xml") uri = namespace_uri::xml;
       return qname(std::string(uri), std::string(local));
     }
     // Unprefixed QName attribute values are in no namespace

@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/railroad.hpp>
 
 #include <xb/complex_type.hpp>
@@ -13,8 +14,6 @@
 namespace xb::railroad {
 
   namespace {
-
-    const std::string xsd_ns = "http://www.w3.org/2001/XMLSchema";
 
     const element_decl*
     resolve_element(const particle& p, const schema_set& schemas) {
@@ -45,7 +44,7 @@ namespace xb::railroad {
     node
     make_terminal(const element_decl& elem) {
       std::string type_label;
-      if (elem.type_name().namespace_uri() == xsd_ns)
+      if (elem.type_name().namespace_uri() == namespace_uri::xsd)
         type_label = elem.type_name().local_name();
       return node{terminal{elem.name().local_name(), type_label, false}};
     }
@@ -97,8 +96,9 @@ namespace xb::railroad {
       if (!elem) return node{terminal{"?", "", false}};
 
       // Decide if this is a terminal or a reference to a complex type
-      bool is_complex = elem->type_name().namespace_uri() != xsd_ns &&
-                        schemas.find_complex_type(elem->type_name()) != nullptr;
+      bool is_complex =
+          elem->type_name().namespace_uri() != namespace_uri::xsd &&
+          schemas.find_complex_type(elem->type_name()) != nullptr;
 
       node inner = is_complex ? make_reference(*elem) : make_terminal(*elem);
       return wrap_occurrence(std::move(inner), p);
@@ -145,7 +145,7 @@ namespace xb::railroad {
     // Collect attributes
     for (const auto& attr : ct->attributes()) {
       std::string type_label;
-      if (attr.type_name.namespace_uri() == xsd_ns)
+      if (attr.type_name.namespace_uri() == namespace_uri::xsd)
         type_label = attr.type_name.local_name();
       result.attributes.push_back(
           {attr.name.local_name(), type_label, true, attr.required});
@@ -198,7 +198,8 @@ namespace xb::railroad {
         groups_to_scan.pop_back();
         for (const auto& p : g->particles()) {
           const auto* child_elem = resolve_element(p, schemas);
-          if (child_elem && child_elem->type_name().namespace_uri() != xsd_ns) {
+          if (child_elem &&
+              child_elem->type_name().namespace_uri() != namespace_uri::xsd) {
             worklist.push_back(child_elem->type_name());
           }
           if (auto* gref = std::get_if<group_ref>(&p.term)) {

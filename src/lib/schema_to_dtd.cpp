@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/schema_to_dtd.hpp>
 
 #include <string>
@@ -8,8 +9,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
 
     struct translator {
       const schema_set& schemas;
@@ -22,7 +21,7 @@ namespace xb {
       // Map XSD type to DTD attribute type
       dtd::attribute_type
       xsd_to_dtd_attr_type(const qname& type_name) {
-        if (type_name.namespace_uri() != xs_ns)
+        if (type_name.namespace_uri() != namespace_uri::xsd)
           return dtd::attribute_type::cdata;
         auto& ln = type_name.local_name();
         if (ln == "ID") return dtd::attribute_type::id;
@@ -152,7 +151,7 @@ namespace xb {
         auto* ct = schemas.find_complex_type(e.type_name());
         if (!ct) {
           // Check if it's a simple built-in type
-          if (e.type_name().namespace_uri() == xs_ns) {
+          if (e.type_name().namespace_uri() == namespace_uri::xsd) {
             ded.content.kind = dtd::content_kind::mixed;
           } else {
             // Check for named simple type

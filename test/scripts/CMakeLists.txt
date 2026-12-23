@@ -66,3 +66,6 @@ if(Python3_Interpreter_FOUND)
       VERBATIM)
   endif()
 endif()
+
+add_test(NAME xb_check_namespace_uris_test
+  COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/check_namespace_uris.cmake")

@@ -24,10 +24,10 @@ namespace {
 
   // -- A random tree of namespace declarations ---------------------------
   //
-  // Law: namespace_uri_for_prefix(p) at an event of an element E is the URI
-  // of the nearest declaration of p on E or on an ancestor of E, and ""
-  // when no such declaration exists.  scope_reference() states the law in
-  // the simplest way: it scans the whole chain of ancestors.
+  // Except for xml, which is always bound, namespace_uri_for_prefix(p) at an
+  // event of an element E is the URI of the nearest declaration of p on E or on
+  // an ancestor of E, and "" when no such declaration exists. scope_reference()
+  // states the law in the simplest way: it scans the whole chain of ancestors.
 
   // Slot 0 is the default namespace; slots 1 and 2 are the prefixes "p" and
   // "q".  The value "-" means that the element does not declare the slot.
@@ -317,18 +317,32 @@ TEST_CASE("expat_reader looks up a prefix in the ancestors only",
   CHECK(after.empty());
 }
 
-// Characterization.  The XML Namespaces specification binds the prefix xml to
-// http://www.w3.org/XML/1998/namespace without a declaration.  The reader
-// does not do this: it gives an empty string, unless the document declares
-// xmlns:xml.  This test records the current result.  It is an open question
-// whether the reader must change; if it must, write the red test first with
-// the URI above, and add the prefix xml to lookup_prefixes.
-TEST_CASE("expat_reader gives an empty URI for the prefix xml without a "
-          "declaration (current behavior)",
+// Namespaces in XML 1.0 §3, Reserved Prefixes and Namespace Names.
+TEST_CASE("expat_reader binds xml throughout the document",
           "[expat_reader][namespace]") {
-  xb::expat_reader r("<r xml:lang=\"en\"/>");
-  REQUIRE(r.read());
-  CHECK(r.namespace_uri_for_prefix("xml").empty());
+  std::string document;
+  SECTION("implicit binding") {
+    document = R"(<r><a xml:lang="en">text</a><b/></r>)";
+  }
+  SECTION("explicit binding") {
+    document =
+        R"(<r><a xmlns:xml="http://www.w3.org/XML/1998/namespace">text</a><b/></r>)";
+  }
+  xb::expat_reader reader(document);
+  std::size_t events = 0;
+  while (reader.read()) {
+    CHECK(reader.namespace_uri_for_prefix("xml") ==
+          "http://www.w3.org/XML/1998/namespace");
+    ++events;
+  }
+  CHECK(events == 7);
+}
+
+TEST_CASE("expat_reader rejects rebinding xml", "[expat_reader][namespace]") {
+  REQUIRE_THROWS_AS(xb::expat_reader(R"(<r xmlns:xml="urn:other"/>)"),
+                    std::runtime_error);
+  REQUIRE_THROWS_AS(xb::expat_reader(R"(<r><a xmlns:xml="urn:other"/></r>)"),
+                    std::runtime_error);
 }
 
 // The cases of the namespace law (see scope_cases) and the least share of the
@@ -385,14 +399,13 @@ namespace {
       scope_cases(child, outer, cases);
   }
 
-  // The prefixes that the law asks for.  "zz" is never declared.  The prefix
-  // xml is not in the list: the value of a lookup for xml is an open
-  // question, and the law must not fix it.
-  const std::vector<std::string> lookup_prefixes = {"", "p", "q", "zz"};
+  // "zz" is never declared. "xml" is bound even without a declaration.
+  const std::vector<std::string> lookup_prefixes = {"", "p", "q", "zz", "xml"};
 
   // The URI that the scan of the chain gives for a prefix.
   std::string
   reference_uri(const scope_chain& chain, const std::string& prefix) {
+    if (prefix == "xml") return "http://www.w3.org/XML/1998/namespace";
     const auto slot =
         std::find(slot_prefixes.begin(), slot_prefixes.end(), prefix);
     if (slot != slot_prefixes.end()) {

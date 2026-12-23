@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/test_value_generator.hpp>
 
 #include <xb/facet_set.hpp>
@@ -7,8 +8,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xsd_ns = "http://www.w3.org/2001/XMLSchema";
 
     struct numeric_range {
       bool is_signed = true;
@@ -290,7 +289,7 @@ namespace xb {
       result.merged = st.facets();
 
       qname current = st.base_type_name();
-      while (current.namespace_uri() != xsd_ns) {
+      while (current.namespace_uri() != namespace_uri::xsd) {
         const auto* base = schemas.find_simple_type(current);
         if (!base) break;
 
@@ -434,7 +433,7 @@ namespace xb {
   test_value_set
   test_value_generator::generate(const qname& type_name) const {
     // Check if it's an XSD built-in type
-    if (type_name.namespace_uri() == xsd_ns)
+    if (type_name.namespace_uri() == namespace_uri::xsd)
       return generate_for_builtin(type_name);
 
     // Look up user-defined simple type

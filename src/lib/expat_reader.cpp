@@ -1,4 +1,5 @@
 #include <xb/expat_reader.hpp>
+#include <xb/namespace_uri.hpp>
 #include <xb/schema_error.hpp>
 
 #include "feature_log.hpp"
@@ -458,6 +459,8 @@ namespace xb {
 
   std::string_view
   expat_reader::namespace_uri_for_prefix(std::string_view prefix) const {
+    // Namespaces in XML §3 binds xml even without a declaration.
+    if (prefix == "xml") return namespace_uri::xml;
     // One hash lookup: read() keeps the declarations in scope up to date.
     return impl_->scope.find(prefix);
   }

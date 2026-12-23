@@ -1,4 +1,5 @@
 #include <xb/dtd_to_rng.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <string>
 #include <unordered_map>
@@ -8,8 +9,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xsd_dt = "http://www.w3.org/2001/XMLSchema-datatypes";
 
     struct translator {
       const dtd::document& doc;
@@ -73,7 +72,8 @@ namespace xb {
             type = "string";
             break;
         }
-        return rng::make_pattern(rng::data_pattern{xsd_dt, type, {}, nullptr});
+        return rng::make_pattern(
+            rng::data_pattern{namespace_uri::xsd_datatypes, type, {}, nullptr});
       }
 
       // Build RNG pattern for an element's attributes

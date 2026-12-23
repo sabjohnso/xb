@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/xsd_writer.hpp>
 
 #include <xb/ostream_writer.hpp>
@@ -9,8 +10,6 @@ namespace xb {
 
   namespace {
 
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-
     struct write_ctx {
       xml_writer& w;
       const schema& s;
@@ -18,9 +17,9 @@ namespace xb {
 
       void
       start_xs(const std::string& local) {
-        w.start_element(qname(xs_ns, local));
+        w.start_element(qname(namespace_uri::xsd, local));
         if (!ns_declared) {
-          w.namespace_declaration("xs", xs_ns);
+          w.namespace_declaration("xs", namespace_uri::xsd);
           if (!s.target_namespace().empty()) {
             w.namespace_declaration("tns", s.target_namespace());
           }
@@ -41,7 +40,9 @@ namespace xb {
       // Format a qname as a prefixed string for attribute values
       std::string
       type_ref(const qname& name) {
-        if (name.namespace_uri() == xs_ns) { return "xs:" + name.local_name(); }
+        if (name.namespace_uri() == namespace_uri::xsd) {
+          return "xs:" + name.local_name();
+        }
         if (!s.target_namespace().empty() &&
             name.namespace_uri() == s.target_namespace()) {
           return "tns:" + name.local_name();

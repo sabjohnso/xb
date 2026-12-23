@@ -1,4 +1,5 @@
 #include "type_derivation.hpp"
+#include <xb/namespace_uri.hpp>
 
 #include "common_names.hpp"
 
@@ -71,7 +72,7 @@ namespace xb::validation::detail {
 
     const built_in_parent*
     find_built_in(const qname& name) {
-      if (name.namespace_uri() != xs_namespace) {
+      if (name.namespace_uri() != namespace_uri::xsd) {
         return nullptr;
       } else {
         for (const auto& entry : built_in_parents) {
@@ -91,7 +92,7 @@ namespace xb::validation::detail {
       const bool restriction = type.variety() == simple_type_variety::atomic &&
                                !type.base_type_name().local_name().empty();
       return {restriction ? type.base_type_name()
-                          : qname(xs_namespace, "anySimpleType")};
+                          : qname(namespace_uri::xsd, "anySimpleType")};
     }
 
     std::vector<qname>
@@ -104,7 +105,7 @@ namespace xb::validation::detail {
 
   const qname&
   any_type_name() {
-    static const qname name(xs_namespace, "anyType");
+    static const qname name(namespace_uri::xsd, "anyType");
     return name;
   }
 
@@ -113,7 +114,7 @@ namespace xb::validation::detail {
     static const std::vector<qname> names = [] {
       std::vector<qname> all;
       for (const auto& entry : built_in_parents) {
-        all.emplace_back(xs_namespace, std::string(entry.name));
+        all.emplace_back(namespace_uri::xsd, std::string(entry.name));
       }
       return all;
     }();
@@ -243,7 +244,7 @@ namespace xb::validation::detail {
     if (is_any_type(name)) {
       // xs:anyType has no parent.
     } else if (built_in != nullptr) {
-      parents.emplace_back(xs_namespace, std::string(built_in->parent));
+      parents.emplace_back(namespace_uri::xsd, std::string(built_in->parent));
     } else if (const auto* complex = index_.complex(name)) {
       parents = parents_of_complex(*complex);
     } else if (const auto* simple = index_.simple(name)) {

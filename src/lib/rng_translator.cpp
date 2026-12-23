@@ -7,6 +7,7 @@
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
 
+#include <xb/namespace_uri.hpp>
 #include <xb/rng_translator.hpp>
 
 #include <algorithm>
@@ -16,9 +17,6 @@
 namespace xb {
 
   namespace {
-
-    const std::string xs_ns = "http://www.w3.org/2001/XMLSchema";
-    const std::string xsd_dt = "http://www.w3.org/2001/XMLSchema-datatypes";
 
     struct translator {
       schema result;
@@ -51,22 +49,25 @@ namespace xb {
       // Map a RELAX NG data type to an XSD qname
       qname
       data_type_qname(const rng::data_pattern& dp) {
-        if (dp.datatype_library == xsd_dt || dp.datatype_library == xs_ns) {
-          return qname(xs_ns, dp.type);
+        if (dp.datatype_library == namespace_uri::xsd_datatypes ||
+            dp.datatype_library == namespace_uri::xsd) {
+          return qname(namespace_uri::xsd, dp.type);
         }
         // Built-in RELAX NG types
         if (dp.datatype_library.empty()) {
-          if (dp.type == "string") return qname(xs_ns, "string");
-          if (dp.type == "token") return qname(xs_ns, "token");
+          if (dp.type == "string") return qname(namespace_uri::xsd, "string");
+          if (dp.type == "token") return qname(namespace_uri::xsd, "token");
         }
-        return qname(xs_ns, "string"); // fallback
+        return qname(namespace_uri::xsd, "string"); // fallback
       }
 
       // Determine the XSD type for a content pattern
       // Returns the type qname, or empty qname if it needs a complex type
       qname
       content_type_name(const rng::pattern& p, const std::string& ns) {
-        if (p.holds<rng::text_pattern>()) { return qname(xs_ns, "string"); }
+        if (p.holds<rng::text_pattern>()) {
+          return qname(namespace_uri::xsd, "string");
+        }
         if (p.holds<rng::data_pattern>()) {
           return data_type_qname(p.get<rng::data_pattern>());
         }
@@ -150,7 +151,7 @@ namespace xb {
                 translate_element_body(elem_name, *elem.content, ns);
               }
             } else {
-              type_name = qname(xs_ns, "string");
+              type_name = qname(namespace_uri::xsd, "string");
             }
             particles.emplace_back(element_decl(elem_name, type_name));
           }
@@ -159,7 +160,7 @@ namespace xb {
           if (attr.name.holds<rng::specific_name>()) {
             auto& sn = attr.name.get<rng::specific_name>();
             qname attr_name(sn.ns, sn.local_name);
-            qname type_name(xs_ns, "string");
+            qname type_name(namespace_uri::xsd, "string");
             if (attr.content) {
               auto tn = content_type_name(*attr.content, ns);
               if (tn != qname()) type_name = tn;
@@ -366,7 +367,7 @@ namespace xb {
                 translate_element_body(elem_name, *elem.content, ns);
               }
             } else {
-              type_name = qname(xs_ns, "string");
+              type_name = qname(namespace_uri::xsd, "string");
             }
 
             result.add_element(element_decl(elem_name, type_name));

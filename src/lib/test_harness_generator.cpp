@@ -1,3 +1,4 @@
+#include <xb/namespace_uri.hpp>
 #include <xb/test_harness_generator.hpp>
 
 #include <xb/complex_type.hpp>
@@ -116,10 +117,8 @@ namespace xb {
     std::string
     resolve_xsd_type(const qname& type_name, const schema_set& schemas,
                      const type_map& types) {
-      constexpr auto xsd_ns = "http://www.w3.org/2001/XMLSchema";
-
       // Direct XSD built-in?
-      if (type_name.namespace_uri() == xsd_ns) {
+      if (type_name.namespace_uri() == namespace_uri::xsd) {
         auto* mapping = types.find(type_name.local_name());
         if (mapping) return mapping->cpp_type;
         return "std::string";
