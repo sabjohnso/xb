@@ -322,7 +322,6 @@ TEST_CASE("grammar: options select the pattern engine",
   CHECK_THROWS_AS(grammar::compile(set, options), xb::unsupported_schema);
   CHECK_THROWS_AS(grammar::compile(set), xb::unsupported_schema);
 #endif
-
 }
 
 TEST_CASE("grammar: a copy is usable after the schema set is gone",
