@@ -2698,6 +2698,31 @@ concrete head and member independently. For an abstract head require no
 direct binding and a usable concrete member binding. Check expanded output
 names as well as value equality in both output modes.
 
+* TRIAGE 84 Two pattern tests run RE2 twice and skip std::regex
+  :PROPERTIES:
+  :CUSTOM_ID: issue-84
+  :END:
+
+** Description
+
+In builds with RE2, =simple_type_options= defaults to RE2.  The
+[[file:test/unit/validation_simple_type_checker_test.cpp::690][engine agreement test]] uses that default for =std_c= and explicitly
+selects RE2 for =re2_c=.  It therefore compares RE2 with itself and
+cannot detect disagreements across the 7 patterns and 13 texts.
+
+The [[file:test/unit/validation_simple_type_checker_test.cpp::647][XSD whitespace test]] likewise starts with default options and adds
+RE2 explicitly.  In these builds it checks RE2 twice and leaves the
+=std::regex= handling of =\s= and =\S= untested by this case.
+
+** Proposed Solutions
+
+*** Solution 1 Select both pattern engines explicitly
+
+Set =pattern_engine= to =xb::validation_engine::std_regex= in the
+options passed to =compile_in= for =std_c= and in the first entry of
+the whitespace test's engine list.  Keep the explicit RE2 selections
+under =XB_HAS_RE2= so the whitespace test still runs without RE2.
+
 # Local Variables:
 # eval: (setq-local org-todo-keyword-faces '(("TRIAGE" . "red") ("PLANNED" . "yellow") ("RESOLVED" . "green") ("CANCELED" . "gray")))
 # evla: (org-mode-restart)

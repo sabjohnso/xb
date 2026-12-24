@@ -4240,9 +4240,11 @@ namespace {
     return compile_in({restriction("r", xs("string"), f)}, "r", options);
   }
 
+#ifdef XB_HAS_RE2
   const std::string e_acute_text = "\xC3\xA9"; // U+00E9
   const std::string arabic_three = "\xD9\xA3"; // U+0663, a Nd digit
   const std::string arabic_four = "\xD9\xA4";  // U+0664, a Nd digit
+#endif
 
 } // namespace
 
