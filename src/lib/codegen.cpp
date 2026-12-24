@@ -4006,10 +4006,7 @@ namespace xb {
     }
 
     // The C++ expression that is true when the text matches the XSD pattern.
-    // A pattern with the subtraction of a character class is refused with
-    // both engines: neither engine can express it, and neither refuses it.
-    // (The validator refuses it too.)
-    // @throws std::invalid_argument for such a pattern.
+    // The validator uses the same XSD parser and engine capabilities.
     std::string
     pattern_check(const std::string& raw_pattern, const std::string& text_expr,
                   validation_engine engine) {

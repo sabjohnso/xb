@@ -77,8 +77,8 @@ namespace xb::validation::detail {
       try {
         return std::make_unique<std_regex_engine>(translated);
       } catch (const std::regex_error& e) {
-        throw std::invalid_argument(std::string("The pattern is not valid: ") +
-                                    e.what());
+        throw unsupported_schema(
+            std::string("Engine cannot compile XSD pattern: ") + e.what());
       }
     }
 
@@ -89,8 +89,8 @@ namespace xb::validation::detail {
       if (compiled->ok()) {
         return compiled;
       } else {
-        throw std::invalid_argument("The pattern is not valid: " +
-                                    compiled->error());
+        throw unsupported_schema("Engine cannot compile XSD pattern: " +
+                                 compiled->error());
       }
 #else
       (void)translated;

@@ -126,6 +126,55 @@ generated tables. The table loader assumes all indices and records are valid.
 - Assertions on simple values and subtrees and conditional type assignment.
   Type alternatives see the start tag and are tested in declaration order.
 
+## XSD patterns
+
+Set `grammar_options.simple_types.pattern_engine` or
+`simple_type_options.pattern_engine` to `xb::validation_engine::re2` or
+`xb::validation_engine::std_regex`. The validator defaults to RE2 when
+built with it and to the standard library otherwise. Generated bindings
+have their own setting, `codegen_options.pattern_engine`, which defaults
+to the standard library so consumers can build without RE2.
+
+xb parses the pattern using XSD 1.1 Part 2, Appendix G, before translating
+it for either engine. Section 4.3.4 requires a match of the entire
+normalized lexical value. Multiple patterns at one restriction step are
+alternatives. Each restriction step must succeed.
+
+| Pattern on valid UTF-8 | Standard library | RE2 |
+| --- | --- | --- |
+| Literals, grouping, alternatives, repetition, ASCII ranges | Yes | Yes |
+| `.` and `[^a]` consume one code point | Yes | Yes |
+| Unicode literals and sets such as `[é😀]` | Yes | Yes |
+| Non-ASCII ranges such as `[é-ë]` | Unsupported | Yes |
+| `\d` and `\w` | Unicode 15.0 | Linked RE2 Unicode version |
+| `\i` and `\c` | XML 1.0 fifth edition | XML 1.0 fifth edition |
+| Categories such as `\p{L}` and blocks such as `\p{IsBasicLatin}` | Unsupported | RE2 categories and xb’s Unicode 15.0 block table |
+| Class subtraction such as `[a-z-[aeiou]]` | Unsupported | Unsupported |
+
+The standard library matches bytes and its built-in classes cannot
+provide XSD Unicode semantics. xb translates character sets into UTF-8
+byte sequences and groups them before applying quantifiers. RE2 reads
+UTF-8 directly. Both accept `٣٤` for `\d+` and `élan` for `\i\c*`.
+Unicode versions can differ for newly assigned characters.
+
+- A dot excludes CR and LF. The characters `^` and `$` are literals outside
+  classes. Escaping `$` is invalid.
+- XSD whitespace `\s` consists of space, tab, CR and LF. The word class
+  `\w` includes letters, marks, numbers and symbols, excluding underscores.
+  Uppercase class escapes denote complements.
+- Neither engine supports the `Cn` category, unknown block names or
+  surrogate blocks. RE2 also rejects negated classes that mix `\W` or
+  `\p{C}` with other members because these require an intersection.
+- xb limits nesting to 256 groups, each numeric repetition bound to 1000
+  and translated expressions to 1 MiB. Engine compilation limits may
+  be lower, especially for repeated Unicode classes.
+
+During validator compilation, catch `xb::unsupported_schema` first for
+unavailable engines, unsupported constructs and engine compilation
+limits. It derives from `std::invalid_argument`, which xb throws for
+malformed XSD such as a backreference, a lookahead or a second quantifier.
+A valid pattern that fails to match produces a validation error.
+
 ## Limits
 
 - XPath support includes comparisons, boolean operators, `not()`,
@@ -138,8 +187,6 @@ generated tables. The table loader assumes all indices and records are valid.
   and `notQName` tokens `##defined` and `##definedSibling` raise
   `xb::unsupported_schema`. This exception derives from `std::invalid_argument`.
   Catch it first to distinguish unsupported schemas from invalid input.
-- RE2 supports Unicode 15.0 block escapes. Both pattern engines reject
-  character-class subtraction.
 
 ## Hostile Documents
 
@@ -159,7 +206,7 @@ generated tables. The table loader assumes all indices and records are valid.
   overhead and Expat's internal buffers are outside this count.
   Catch `xb::parse_limit_error` before `xb::schema_input_error` and inspect
   its `limit` member to identify the exhausted resource.
-- RE2 is the default pattern engine. Use `std::regex` only for trusted
+- RE2 is the default when available. Use `std::regex` only for trusted
   documents, because its run time can grow exponentially with the length of the text.
 - The error limit of `check_document` and `xb validate` is 100 by default.
 

@@ -21,9 +21,8 @@
 // text would not close the second gap, so the library has no such limit.
 // The default engine is RE2, which has linear time and no recursion.
 //
-// The std_regex engine reads bytes, and its classes cover ASCII only.  The
-// header of the translation (../xsd_pattern.hpp) lists what it cannot
-// express.
+// The shared translator encodes XSD character sets as UTF-8 byte
+// sequences for std::regex and code point classes for RE2.
 
 #include <xb/naming.hpp>
 
@@ -50,8 +49,8 @@ namespace xb::validation::detail {
     struct impl;
 
     /// Compiles xsd_pattern with the engine.  Throws std::invalid_argument
-    /// when the pattern is not valid for the engine, or when the engine is
-    /// not available in this build.
+    /// for invalid XSD and xb::unsupported_schema for an unsupported
+    /// pattern or an unavailable engine.
     pattern_matcher(std::string_view xsd_pattern, xb::validation_engine engine);
 
     bool

@@ -691,22 +691,13 @@ namespace {
   struct pattern_example {
     std::string cpp_text;
     std::string xml_text;
+    bool valid;
   };
 
-  // The results of one pattern for a list of texts, as bit masks: bit i is
-  // set when the text number i is valid.  `validator` is the mask of the
-  // validator, and `generated` is the mask of the generated check (or -1
-  // when the code does not compile).
-  struct pattern_masks {
-    int validator = 0;
-    int generated = -1;
-  };
-
-  pattern_masks
+  void
   run_pattern(const std::string& pattern,
               const std::vector<pattern_example>& examples,
-              const std::string& test_name,
-              validation_engine engine = validation_engine::std_regex) {
+              const std::string& test_name, validation_engine engine) {
     const std::string schema_text =
         R"(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:p"
            targetNamespace="urn:p" elementFormDefault="qualified">
@@ -722,26 +713,49 @@ namespace {
     options.pattern_engine = engine;
     codegen gen(ss, types, options);
     auto files = gen.generate();
-    const auto compiled = validation::grammar::compile(ss);
-    pattern_masks masks;
-    std::string body = "const char* const texts[] = {";
-    for (std::size_t i = 0; i < examples.size(); ++i) {
+    validation::grammar_options grammar_opts;
+    grammar_opts.simple_types.pattern_engine = engine;
+    const auto compiled = validation::grammar::compile(ss, grammar_opts);
+    std::string body;
+    for (const auto& sample : examples) {
+      CAPTURE(sample.xml_text);
       const std::string document =
-          "<shaped xmlns=\"urn:p\">" + examples[i].xml_text + "</shaped>";
+          "<shaped xmlns=\"urn:p\">" + sample.xml_text + "</shaped>";
       expat_reader reader(document);
       validation::collect_errors errors;
       validation::validate(reader, compiled, errors);
-      if (errors.errors().empty()) masks.validator |= 1 << i;
-      body += "\"" + examples[i].cpp_text + "\",";
+      CHECK(errors.errors().empty() == sample.valid);
+      body += "if (p::validate_shaped(\"" + sample.cpp_text +
+              "\") != " + (sample.valid ? "true" : "false") + ") return 1;\n";
     }
-    body += "};\nint mask = 0;\nfor (int i = 0; i < " +
-            std::to_string(examples.size()) +
-            "; ++i) {\n  if (p::validate_shaped(texts[i])) mask |= 1 << i;\n}\n"
-            "return mask;";
+    body += "return 0;";
     const std::string extra_link_flags =
         engine == validation_engine::re2 ? "-lre2 -pthread" : "";
-    masks.generated = compile_and_run(files, body, test_name, extra_link_flags);
-    return masks;
+    CHECK(compile_and_run(files, body, test_name, extra_link_flags) == 0);
+  }
+
+  void
+  check_generated_pattern(const std::string& pattern,
+                          const std::vector<pattern_example>& examples,
+                          const std::string& name, bool properties = false) {
+    struct available_engine {
+      validation_engine engine;
+      bool properties;
+    };
+
+    constexpr available_engine engines[] = {
+        {validation_engine::std_regex, false},
+#ifdef XB_TEST_RE2_RUN
+        {validation_engine::re2, true},
+#endif
+    };
+    for (auto entry : engines) {
+      if (properties && !entry.properties) continue;
+      CAPTURE(entry.engine);
+      run_pattern(pattern, examples,
+                  name + std::to_string(static_cast<int>(entry.engine)),
+                  entry.engine);
+    }
   }
 
 } // namespace
@@ -749,38 +763,39 @@ namespace {
 TEST_CASE("pattern facet: the generated check and the validator agree on the "
           "dot, \\d and $",
           "[codegen][compile][pattern][validation]") {
-  const std::vector<pattern_example> examples = {
-      {"x5$", "x5$"},   {"x5", "x5"},         {"5$", "5$"},
-      {"xx5$", "xx5$"}, {"\\n5$", "&#10;5$"}, {"\\r5$", "&#13;5$"},
-      {"$5$", "$5$"},   {"x5$$", "x5$$"},
-  };
-  const auto masks = run_pattern(R"(.\d$)", examples, "pattern_agree");
-  // The cases must not all agree trivially: x5$ is valid, and x5 is not.
-  CHECK((masks.validator & 1) != 0);
-  CHECK((masks.validator & 2) == 0);
-  CHECK(masks.generated == masks.validator);
+  check_generated_pattern(R"(.\d$)",
+                          {
+                              {"x5$", "x5$", true},
+                              {"x5", "x5", false},
+                              {"5$", "5$", false},
+                              {"xx5$", "xx5$", false},
+                              {"\\n5$", "&#10;5$", false},
+                              {"\\r5$", "&#13;5$", false},
+                              {"$5$", "$5$", true},
+                              {"x5$$", "x5$$", false},
+                              {"😀٣$", "😀٣$", true},
+                          },
+                          "pattern_agree");
 }
 
-// \i and \c are the XML name start characters and the XML name characters.
-// The std::regex dialect has the ASCII ones, and the texts here are ASCII.
-TEST_CASE("pattern facet: the generated check and the validator agree on \\i "
-          "and \\c",
-          "[codegen][compile][pattern][validation]") {
-  const std::vector<pattern_example> examples = {
-      {"abc", "abc"}, {"a-b.c1", "a-b.c1"}, {"_x", "_x"}, {":x", ":x"},
-      {"1a", "1a"},   {"a b", "a b"},       {"-a", "-a"}, {"", ""},
-  };
-  const auto masks = run_pattern(R"(\i\c*)", examples, "pattern_name_agree");
-  // The cases must not all agree trivially.
-  CHECK((masks.validator & 1) != 0);
-  CHECK((masks.validator & 16) == 0);
-  CHECK(masks.generated == masks.validator);
+TEST_CASE(
+    "pattern facet: the generated check and the validator agree on \\i and \\c",
+    "[codegen][compile][pattern][validation]") {
+  check_generated_pattern(R"(\i\c*)",
+                          {
+                              {"abc", "abc", true},
+                              {"a-b.c1", "a-b.c1", true},
+                              {"_x", "_x", true},
+                              {":x", ":x", true},
+                              {"1a", "1a", false},
+                              {"a b", "a b", false},
+                              {"-a", "-a", false},
+                              {"", "", false},
+                              {"élan", "élan", true},
+                          },
+                          "pattern_name_agree");
 }
 
-// The same two laws with the RE2 engine.  The generated code links to RE2,
-// so these tests exist only when the build has a system RE2 (the link flag
-// is -lre2).  The structural test in codegen_test.cpp stays for the other
-// builds.
 #ifdef XB_TEST_RE2_RUN
 TEST_CASE("generated grammar header works without the source schema",
           "[codegen][compile][validation]") {
@@ -803,50 +818,22 @@ TEST_CASE("generated grammar header works without the source schema",
   CHECK(std::system((dir / "test_exe").string().c_str()) == 0);
 }
 
-TEST_CASE("RE2 Unicode blocks agree at adjacent block boundaries",
+TEST_CASE("Unicode blocks agree at adjacent block boundaries",
           "[codegen][compile][pattern][validation][re2]") {
-  const std::vector<pattern_example> examples = {
-      {"ÿ", "ÿ"}, {"Ā", "Ā"}, {"ſ", "ſ"}, {"ƀ", "ƀ"}};
-  const auto positive = run_pattern(R"(\p{IsLatinExtended-A})", examples,
-                                    "block", validation_engine::re2);
-  CHECK(positive.validator == 6);
-  CHECK(positive.generated == positive.validator);
-  const auto inverse = run_pattern(R"([\P{IsLatinExtended-A}])", examples,
-                                   "inverse_block", validation_engine::re2);
-  CHECK(inverse.validator == 9);
-  CHECK(inverse.generated == inverse.validator);
+  check_generated_pattern(R"(\p{IsLatinExtended-A})",
+                          {{"ÿ", "ÿ", false},
+                           {"Ā", "Ā", true},
+                           {"ſ", "ſ", true},
+                           {"ƀ", "ƀ", false}},
+                          "block", true);
+  check_generated_pattern(R"([\P{IsLatinExtended-A}])",
+                          {{"ÿ", "ÿ", true},
+                           {"Ā", "Ā", false},
+                           {"ſ", "ſ", false},
+                           {"ƀ", "ƀ", true}},
+                          "inverse_block", true);
 }
 
-TEST_CASE("RE2 pattern facet: the generated check and the validator agree on "
-          "the dot, \\d and $",
-          "[codegen][compile][pattern][validation][re2]") {
-  const std::vector<pattern_example> examples = {
-      {"x5$", "x5$"},   {"x5", "x5"},         {"5$", "5$"},
-      {"xx5$", "xx5$"}, {"\\n5$", "&#10;5$"}, {"\\r5$", "&#13;5$"},
-      {"$5$", "$5$"},   {"x5$$", "x5$$"},
-  };
-  const auto masks = run_pattern(R"(.\d$)", examples, "re2_pattern_agree",
-                                 validation_engine::re2);
-  CHECK((masks.validator & 1) != 0);
-  CHECK((masks.validator & 2) == 0);
-  CHECK(masks.generated == masks.validator);
-}
-
-TEST_CASE("RE2 pattern facet: the generated check and the validator agree on "
-          "\\i and \\c",
-          "[codegen][compile][pattern][validation][re2]") {
-  const std::vector<pattern_example> examples = {
-      {"abc", "abc"}, {"a-b.c1", "a-b.c1"}, {"_x", "_x"}, {":x", ":x"},
-      {"1a", "1a"},   {"a b", "a b"},       {"-a", "-a"}, {"", ""},
-  };
-  const auto masks = run_pattern(R"(\i\c*)", examples, "re2_pattern_name_agree",
-                                 validation_engine::re2);
-  CHECK((masks.validator & 1) != 0);
-  CHECK((masks.validator & 16) == 0);
-  // The XML name start characters include the colon (the fixed reference).
-  CHECK((masks.validator & 8) != 0);
-  CHECK(masks.generated == masks.validator);
-}
 #endif
 
 TEST_CASE("split mode: xb-typemap.xsd compiles", "[codegen][compile][split]") {

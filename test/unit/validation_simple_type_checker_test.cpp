@@ -11,7 +11,7 @@
 #include "../../src/lib/validation/pattern_matcher.hpp"
 #include "../../src/lib/xml_name_ranges.hpp"
 #include "../../src/lib/xml_names.hpp"
-#include "../../src/lib/xsd_pattern.hpp"
+#include <xb/schema_error.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
@@ -631,84 +631,200 @@ TEST_CASE("simple_type_checker: pattern is anchored and applies after "
   expect_invalid(restricted("decimal", n), {"12", "12.55", ".5"});
 }
 
-TEST_CASE("simple_type_checker: the XSD name escapes work in patterns",
-          "[validation][simple_type]") {
-  facet_set f;
-  f.patterns = {"\\i\\c*"};
-  const auto c = restricted("string", f);
-  expect_valid(c, {"a", "a-b.c1", "_x"});
-  expect_invalid(c, {"1a", "", "a b"});
+namespace {
+  struct pattern_engine_case {
+    xb::validation_engine engine;
+    bool properties;
+    bool unicode_ranges;
+    bool mixed_negative_word;
+  };
+
+  constexpr pattern_engine_case pattern_engines[] = {
+      {xb::validation_engine::std_regex, false, false, true},
+#ifdef XB_HAS_RE2
+      {xb::validation_engine::re2, true, true, false},
+#endif
+  };
+
+  simple_type_checker
+  pattern_checker(pattern_engine_case entry, const std::string& pattern) {
+    facet_set facets;
+    facets.patterns = {pattern};
+    simple_type_options options;
+    options.pattern_engine = entry.engine;
+    return compile_in({restriction("r", xs("string"), facets)}, "r", options);
+  }
+
+  void
+  example(const std::string& pattern, std::initializer_list<std::string> yes,
+          std::initializer_list<std::string> no,
+          bool pattern_engine_case::* requires_feature = nullptr) {
+    for (auto entry : pattern_engines) {
+      CAPTURE(pattern, entry.engine);
+      if (!requires_feature || entry.*requires_feature) {
+        const auto checker = pattern_checker(entry, pattern);
+        expect_valid(checker, yes);
+        expect_invalid(checker, no);
+      } else {
+        CHECK_THROWS_AS(pattern_checker(entry, pattern),
+                        xb::unsupported_schema);
+      }
+    }
+  }
+} // namespace
+
+TEST_CASE("pattern: explicit engines and the build default",
+          "[validation][pattern]") {
+  std::set<xb::validation_engine> ran;
+  for (auto entry : pattern_engines) {
+    REQUIRE(ok(pattern_checker(entry, "a"), "a"));
+    REQUIRE(ran.insert(entry.engine).second);
+  }
+  using enum xb::validation_engine;
+  CHECK(ran.contains(std_regex));
+#ifdef XB_HAS_RE2
+  CHECK(ran.contains(re2));
+  constexpr auto expected = re2;
+#else
+  CHECK_FALSE(ran.contains(re2));
+  CHECK_THROWS_WITH(pattern_checker({re2, true, true, false}, "a"),
+                    Catch::Matchers::ContainsSubstring("not available"));
+  CHECK_THROWS_AS(pattern_checker({re2, true, true, false}, "a"),
+                  xb::unsupported_schema);
+  constexpr auto expected = std_regex;
+#endif
+  CHECK(xb::validation::default_pattern_engine() == expected);
+  CHECK(simple_type_options{}.pattern_engine == expected);
 }
 
-TEST_CASE("simple_type_checker: \\s is the XSD white space and nothing else",
-          "[validation][simple_type]") {
-  // XSD: \s is [#x20\t\n\r].  The engines also read the form feed (and the
-  // vertical tab) as white space.
-  std::vector<simple_type_options> engines(1);
-#ifdef XB_HAS_RE2
-  engines.emplace_back();
-  engines.back().pattern_engine = xb::validation_engine::re2;
-#endif
-  for (const auto& options : engines) {
-    const auto checker = [&](const std::string& pattern) {
-      facet_set f;
-      f.patterns = {pattern};
-      return compile_in({restriction("r", xs("string"), f)}, "r", options);
+TEST_CASE("pattern: XSD examples use whole UTF-8 characters",
+          "[validation][pattern]") {
+  example(".", {"é", "€", "😀", "x", "\t"}, {"\r", "\n", "ab", ""});
+  example("..", {"é😀"}, {"é", "😀"});
+  example("a.b", {"axb", "a b", "a\tb"}, {"a\rb", "a\nb", "ab"});
+  example("é+", {"é", "éé"}, {"e", ""});
+  example("[é😀]{2}", {"😀é"}, {"é", "😀", "éa"});
+  example("[^a]{2}", {"é😀"}, {"é", "a😀"});
+  example("^a$", {"^a$"}, {"a", "^a"});
+  example("[a^$]+", {"a^$", "$"}, {"b", ""});
+  example(R"($\^)", {"$^"}, {"^"});
+  example(R"(\d+)", {"12", "٣٤"}, {"a", "", "1a"});
+  for (auto p : {R"(\D+)", R"([\D]+)"})
+    example(p, {"ab", "é"}, {"a1", "٣"});
+  example(R"(\w+)", {"a1", "né", "٣", "a+b", "😀"},
+          {"a_b", "a b", "a-b", "a.b", "", "a\nb"});
+  for (auto p : {R"(\W)", R"([\W])", R"([\Wx])", R"([x\W\d])"})
+    example(p, {"͸", "-", " ", "_", "\n"}, {"a", "é", "$"});
+  example(R"([x\W\d])", {"x", "5"}, {"a"});
+  example(R"([^\W])", {"a", "5", "é"}, {"͸", "-"});
+  example(R"([^\Wx])", {"a"}, {"x", "-"},
+          &pattern_engine_case::mixed_negative_word);
+  example(R"(\i\c*)", {"a", "a:b", "_x.y-1", ":a", "élan", "a٣"},
+          {"1a", "", "a b", "-a", "a b"});
+  for (auto p : {R"(\I)", R"([\I])", R"([^\i])"})
+    example(p, {"1", " ", "-"}, {"a", ":", "é"});
+  example(R"(\C)", {" ", "$"}, {"a", "-", ".", "5", ":"});
+  example(R"([\d.]+)", {"1.5", "٣."}, {"a", ""});
+  example(R"([\w-]+)", {"a-b", "é"}, {"a_b", " "});
+  for (auto p : {R"(\s)", R"([\s])", R"([a\s])"})
+    example(p, {" ", "\t", "\n", "\r"}, {"\f", "\v", "x1", "é"});
+  for (auto p : {R"(\S)", R"([\S])", R"([^\s])"})
+    example(p, {"\f", "\v", "x", "é"}, {" ", "\t", "\n", "\r"});
+  example("[a-k-z]", {"a", "-", "z"}, {"y"});
+  example("(|a){02}", {"", "a", "aa"}, {"aaa"});
+  example("[é-ë]", {"é", "ê"}, {"e"}, &pattern_engine_case::unicode_ranges);
+  example(R"(\p{L}+)", {"élan"}, {"٣"}, &pattern_engine_case::properties);
+  example(R"(\p{C})", {"͸", "\n"}, {"a"}, &pattern_engine_case::properties);
+  for (auto p : {R"(\p{IsLatin-1Supplement})", R"([\p{IsLatin-1Supplement}])"})
+    example(p, {"\xc2\x80", "ÿ"}, {"\x7f", "Ā"},
+            &pattern_engine_case::properties);
+  for (auto p : {R"(\P{IsLatin-1Supplement})", R"([\P{IsLatin-1Supplement}])"})
+    example(p, {"\x7f", "Ā", "😀"}, {"\xc2\x80", "ÿ"},
+            &pattern_engine_case::properties);
+}
+
+TEST_CASE("pattern: unsupported syntax is distinct from malformed XSD",
+          "[validation][pattern]") {
+  for (auto entry : pattern_engines) {
+    for (auto p : {"[a-z-[aeiou]]", R"([\i-[:]][\c-[:]]*)", "[a-[b-[c]]]",
+                   "a{1001}", R"(\p{Cn})", R"(\p{IsBogus})"}) {
+      CAPTURE(p, entry.engine);
+      CHECK_THROWS_AS(pattern_checker(entry, p), xb::unsupported_schema);
+    }
+    for (auto p : {"(?=a)a",    "(?:a)",     "(?i)a",
+                   "a+?",       "a**",       "*a",
+                   "a{,3}",     "a{2,1}",    "a{2",
+                   "a}",        "(",         ")",
+                   "[]",        "[^]",       "[z-a]",
+                   "[--z]",     R"([a-\d])", "[a[b]]",
+                   "[a-[b]c]",  "[a-[]]",    "[a-[b]](",
+                   "\\",        R"(\$)",     R"(\x41)",
+                   R"((a)\1)",  R"(\b)",     R"(\p{Greek})",
+                   R"(\p{Cs})", R"(\p{Is})", R"(\p{L}*)?)",
+                   "\xff"}) {
+      CAPTURE(p, entry.engine);
+      try {
+        (void)pattern_checker(entry, p);
+        FAIL("accepted malformed XSD");
+      } catch (const xb::unsupported_schema&) {
+        FAIL("misclassified as unsupported");
+      } catch (const std::invalid_argument&) { SUCCEED(); }
+    }
+  }
+}
+
+TEST_CASE("pattern: repeated overlapping sets consume each character once",
+          "[validation][pattern]") {
+  const std::string zeros(48, '0');
+  example(R"([\d0]+)", {zeros, "٣0"}, {zeros + "x"});
+}
+
+TEST_CASE("pattern: implementation limits apply after syntax checks",
+          "[validation][pattern]") {
+  for (auto entry : pattern_engines) {
+    const auto nested = [](int n) {
+      return std::string(n, '(') + "a" + std::string(n, ')');
     };
-    for (const std::string pattern : {"\\s", "[\\s]", "[a\\s]"}) {
-      INFO("pattern " << pattern);
-      expect_valid(checker(pattern), {" ", "\t", "\n", "\r"});
-      expect_invalid(checker(pattern), {"\f", "\v", "x1"});
-    }
-    for (const std::string pattern : {"\\S", "[\\S]"}) {
-      INFO("pattern " << pattern);
-      expect_valid(checker(pattern), {"\f", "\v", "x"});
-      expect_invalid(checker(pattern), {" ", "\t", "\n", "\r"});
-    }
-    expect_invalid(checker("[^\\s]"), {" ", "\t", "\n", "\r"});
-    expect_valid(checker("[^\\s]"), {"\f", "x"});
-  }
-}
-
-#ifdef XB_HAS_RE2
-TEST_CASE("simple_type_checker examples: the RE2 engine agrees with std::regex "
-          "on 7 common patterns and 13 texts",
-          "[validation][simple_type][example]") {
-  // These are examples.  The laws over the pattern trees (below) check the
-  // agreement of the engines for generated patterns and texts.
-  const std::vector<std::string> patterns = {
-      "[a-z]{3}", "a|bc", "(ab)+c?", "\\d{2,3}", "\\i\\c*", "[^x]*", ".{2}"};
-  const std::vector<std::string> texts = {"abc", "a",    "bc",  "ababc", "12",
-                                          "123", "1234", "a-b", "xx",    "zz",
-                                          "",    "ab",   "x"};
-  simple_type_options re2_options;
-  re2_options.pattern_engine = xb::validation_engine::re2;
-  for (const auto& p : patterns) {
-    facet_set f;
-    f.patterns = {p};
-    auto types = std::vector<simple_type>{restriction("r", xs("string"), f)};
-    const auto std_c = compile_in(types, "r");
-    const auto re2_c = compile_in(types, "r", re2_options);
-    for (const auto& t : texts) {
-      INFO("pattern " << p << " on [" << t << "]");
-      CHECK(ok(std_c, t) == ok(re2_c, t));
-    }
-  }
-}
-
-TEST_CASE("simple_type_checker: the RE2 engine counts code points in a "
-          "pattern",
-          "[validation][simple_type]") {
-  simple_type_options re2_options;
-  re2_options.pattern_engine = xb::validation_engine::re2;
-  facet_set f;
-  f.patterns = {"."};
-  const auto c =
-      compile_in({restriction("r", xs("string"), f)}, "r", re2_options);
-  CHECK(ok(c, "\xC3\xA9"));
-  CHECK_FALSE(ok(c, "ab"));
-}
+    CHECK(ok(pattern_checker(entry, nested(256)), "a"));
+    CHECK_THROWS_AS(pattern_checker(entry, nested(257)),
+                    xb::unsupported_schema);
+    CHECK(ok(pattern_checker(entry, "a{1000}"), std::string(1000, 'a')));
+    // RE2 limits nested repetition. libstdc++ caps its automaton at
+    // 100000 states by default. Other libraries can accept this pattern.
+#if !defined(__GLIBCXX__) || _GLIBCXX_REGEX_STATE_LIMIT > 100000
+    if (entry.engine == xb::validation_engine::re2)
 #endif
+      CHECK_THROWS_AS(pattern_checker(entry, "(a{1000}){101}"),
+                      xb::unsupported_schema);
+    CHECK_THROWS_AS(pattern_checker(entry, R"(\p{IsHighSurrogates})"),
+                    xb::unsupported_schema);
+    CHECK_THROWS_AS(pattern_checker(entry, R"([^\p{C}a])"),
+                    xb::unsupported_schema);
+    std::string large;
+    for (int i = 0; i < 6000; ++i)
+      large += R"(\I)";
+    CHECK_THROWS_AS(pattern_checker(entry, large), xb::unsupported_schema);
+  }
+}
+
+TEST_CASE("pattern: distinct engines agree on shared expressions",
+          "[validation][pattern]") {
+  if (std::size(pattern_engines) < 2) SKIP("Only one engine available");
+  for (auto p : {"[a-z]{3}", "a|bc", "(ab)+c?", R"(\d{2,3})", R"(\i\c*)",
+                 "[^x]*", ".{2}", R"(\s)", R"([\S])"}) {
+    const auto first = pattern_checker(pattern_engines[0], p);
+    for (auto entry : pattern_engines) {
+      if (entry.engine == pattern_engines[0].engine) continue;
+      const auto other = pattern_checker(entry, p);
+      for (auto t : {"abc", "a",  "bc", "ababc", "12",   "123", "1234", "a-b",
+                     "xx",  "zz", "",   "ab",    "x",    " ",   "\r",   "\n",
+                     "\t",  "\f", "\v", "٣٤",    "élan", "😀"}) {
+        CAPTURE(p, t, entry.engine);
+        CHECK(ok(first, t) == ok(other, t));
+      }
+    }
+  }
+}
 
 TEST_CASE("simple_type_checker: bounds", "[validation][simple_type]") {
   facet_set f;
@@ -2042,179 +2158,6 @@ TEST_CASE("simple_type_checker: length facets on numbers and dates are "
   expect_valid(restricted("boolean", exactly_two), {"true", "0"});
 }
 
-TEST_CASE("simple_type_checker: the std_regex engine matches bytes and does "
-          "not know the XSD classes",
-          "[validation][simple_type]") {
-  simple_type_options std_regex;
-  std_regex.pattern_engine = xb::validation_engine::std_regex;
-  const auto restricted = [&](const std::string& base, facet_set facets) {
-    return compile_in({restriction("r", xs(base), std::move(facets))}, "r",
-                      std_regex);
-  };
-  const std::string e_acute = "\xC3\xA9"; // one code point, two bytes
-  facet_set one_char;
-  one_char.patterns = {"."};
-  facet_set two_chars;
-  two_chars.patterns = {".."};
-  expect_invalid(restricted("string", one_char), {e_acute});
-  expect_valid(restricted("string", two_chars), {e_acute});
-
-  facet_set letters;
-  letters.patterns = {"\\p{L}+"};
-  CHECK_THROWS_AS(restricted("string", letters), std::invalid_argument);
-
-  // XSD: a consonant is a letter of a-z that is not in [aeiou].  The engine
-  // reads the subtraction in another way, so the checker refuses it.
-  facet_set consonant;
-  consonant.patterns = {"[a-z-[aeiou]]"};
-  CHECK_THROWS_AS(restricted("string", consonant), std::invalid_argument);
-}
-
-#ifdef XB_HAS_RE2
-TEST_CASE("simple_type_checker: the RE2 engine matches code points and reads "
-          "the XSD name classes as Unicode classes",
-          "[validation][simple_type]") {
-  const std::string e_acute = "\xC3\xA9";
-  simple_type_options re2;
-  re2.pattern_engine = xb::validation_engine::re2;
-  facet_set one_char;
-  one_char.patterns = {"."};
-  facet_set name_start;
-  name_start.patterns = {"\\i"};
-  expect_valid(compile_in({restriction("r", xs("string"), one_char)}, "r", re2),
-               {e_acute});
-  expect_valid(
-      compile_in({restriction("r", xs("string"), name_start)}, "r", re2),
-      {e_acute});
-}
-
-TEST_CASE("simple_type_checker: \\W in a character class has the same "
-          "meaning as \\W outside one, also for unassigned code points",
-          "[validation][simple_type]") {
-  simple_type_options re2;
-  re2.pattern_engine = xb::validation_engine::re2;
-  const auto checker = [&](const std::string& pattern) {
-    facet_set f;
-    f.patterns = {pattern};
-    return compile_in({restriction("r", xs("string"), f)}, "r", re2);
-  };
-  const std::string unassigned = "\xCD\xB8"; // U+0378, category Cn
-  for (const std::string pattern : {"\\W", "[\\W]", "[\\Wx]", "[x\\W\\d]"}) {
-    INFO("pattern " << pattern);
-    expect_valid(checker(pattern), {unassigned, "-", " "});
-    expect_invalid(checker(pattern), {"a", "\xC3\xA9"});
-  }
-  expect_valid(checker("[\\Wx]"), {"x"});
-  expect_valid(checker("[x\\W\\d]"), {"x", "5"});
-  expect_valid(checker("[^\\W]"), {"a", "5", "\xC3\xA9"});
-  expect_invalid(checker("[^\\W]"), {unassigned, "-"});
-  // An engine has no intersection: the pattern is refused (fail closed).
-  CHECK_THROWS_AS(checker("[^\\Wx]"), std::invalid_argument);
-}
-#endif
-
-// -- Examples: the translation of XSD patterns
-
-TEST_CASE("translate_xsd_pattern: the re2 dialect changes the XSD classes, "
-          "the dot and the anchors, and the rest passes through",
-          "[validation][simple_type]") {
-  const auto to_re2 = [](std::string_view pattern) {
-    return xb::translate_xsd_pattern(pattern, xb::pattern_dialect::re2);
-  };
-  CHECK(to_re2("\\d") == "[\\p{Nd}]");
-  CHECK(to_re2("\\D") == "[^\\p{Nd}]");
-  CHECK(to_re2("\\w") == "[\\p{L}\\p{M}\\p{N}\\p{S}]");
-  CHECK(to_re2("\\W") == "[^\\p{L}\\p{M}\\p{N}\\p{S}]");
-  // \W in a class: the class of RE2 for \p{C} has no unassigned code point,
-  // so the class becomes an alternative.
-  CHECK(to_re2("[\\W]") == "(?:[^\\p{L}\\p{M}\\p{N}\\p{S}])");
-  CHECK(to_re2("[a\\W]") == "(?:[a]|[^\\p{L}\\p{M}\\p{N}\\p{S}])");
-  CHECK(to_re2("[^\\W]") == "[\\p{L}\\p{M}\\p{N}\\p{S}]");
-  CHECK_THROWS_AS(to_re2("[^a\\W]"), std::invalid_argument);
-  CHECK(to_re2("\\s") == "[\\x{9}-\\x{A}\\x{D}\\x{20}]");
-  CHECK(to_re2("\\S").starts_with("[^\\x{9}-\\x{A}"));
-  CHECK(to_re2("[\\d]") == "[\\p{Nd}]");
-  CHECK(to_re2("[^\\D]") == "[^\\P{Nd}]");
-  CHECK(to_re2("a+(b|c){2,3}\\p{L}") == "a+(b|c){2,3}\\p{L}");
-  // The name classes have the XML 1.0 ranges, with the colon.
-  const auto name_start = to_re2("\\i");
-  CHECK(name_start.starts_with("[\\x{3A}\\x{41}-\\x{5A}\\x{5F}"));
-  CHECK(name_start.ends_with("\\x{10000}-\\x{EFFFF}]"));
-  const auto not_name_start = to_re2("\\I");
-  CHECK(not_name_start.starts_with("[^\\x{3A}"));
-  const auto in_class = to_re2("[\\I]");
-  CHECK(in_class.starts_with("[\\x{0}-\\x{39}\\x{3B}-\\x{40}"));
-  // The complement has no surrogate and ends at the last code point.
-  CHECK(in_class.find("\\x{D800}") == std::string::npos);
-  CHECK(in_class.find("\\x{E000}-\\x{F8FF}") != std::string::npos);
-  CHECK(in_class.ends_with("\\x{F0000}-\\x{10FFFF}]"));
-  CHECK(to_re2("\\c").starts_with("[\\x{2D}-\\x{2E}"));
-  // The dot, and the anchors outside a class.
-  CHECK(to_re2("a.b") == "a[^\\n\\r]b");
-  CHECK(to_re2("^a$") == "\\^a\\$");
-  CHECK(to_re2("[.^$a]") == "[.^$a]");
-  CHECK(to_re2("[^.$]") == "[^.$]");
-  CHECK(to_re2("\\.\\^\\$") == "\\.\\^\\$");
-  CHECK(to_re2("[a]$") == "[a]\\$");
-  // An escaped backslash does not start an escape.
-  CHECK(to_re2("\\\\i") == "\\\\i");
-  CHECK(to_re2("\\\\.") == "\\\\[^\\n\\r]");
-  // A backslash at the end stays.
-  CHECK(to_re2("a\\") == "a\\");
-  CHECK(to_re2("") == "");
-}
-
-TEST_CASE("pattern_dialect_of maps each engine to its dialect",
-          "[validation][simple_type]") {
-  CHECK(xb::pattern_dialect_of(xb::validation_engine::re2) ==
-        xb::pattern_dialect::re2);
-  CHECK(xb::pattern_dialect_of(xb::validation_engine::std_regex) ==
-        xb::pattern_dialect::std_regex);
-}
-
-TEST_CASE("translate_checked: a class subtraction has one refusal for each "
-          "dialect, and any other pattern has the plain translation",
-          "[validation][simple_type]") {
-  const std::string subtraction = "[a-z-[aeiou]]";
-  const std::string plain = "a\\d.";
-  std::string first_message;
-  for (const auto dialect :
-       {xb::pattern_dialect::re2, xb::pattern_dialect::std_regex}) {
-    CHECK(xb::translate_checked(plain, dialect) ==
-          xb::translate_xsd_pattern(plain, dialect));
-    try {
-      (void)xb::translate_checked(subtraction, dialect);
-      FAIL("the subtraction must be refused");
-    } catch (const std::invalid_argument& e) {
-      if (first_message.empty()) { first_message = e.what(); }
-      CHECK(std::string(e.what()) == first_message);
-      CHECK(first_message.find(subtraction) != std::string::npos);
-      CHECK(first_message.find("subtraction") != std::string::npos);
-    }
-  }
-}
-
-TEST_CASE("translate_xsd_pattern: the std_regex dialect has ASCII classes "
-          "with two-digit escapes",
-          "[validation][simple_type]") {
-  using xb::pattern_dialect;
-  using xb::translate_xsd_pattern;
-  const auto dialect = pattern_dialect::std_regex;
-  CHECK(translate_xsd_pattern("\\d", dialect) == "[\\x30-\\x39]");
-  CHECK(translate_xsd_pattern("\\D", dialect) == "[^\\x30-\\x39]");
-  CHECK(translate_xsd_pattern("[\\D]", dialect) == "[\\x00-\\x2F\\x3A-\\x7F]");
-  CHECK(translate_xsd_pattern("\\i", dialect) ==
-        "[\\x3A\\x41-\\x5A\\x5F\\x61-\\x7A]");
-  CHECK(translate_xsd_pattern("\\s", dialect) == "[\\x09-\\x0A\\x0D\\x20]");
-  CHECK(translate_xsd_pattern("\\S", dialect) == "[^\\x09-\\x0A\\x0D\\x20]");
-  CHECK(translate_xsd_pattern("[\\S]", dialect) ==
-        "[\\x00-\\x08\\x0B-\\x0C\\x0E-\\x1F\\x21-\\x7F]");
-  CHECK(translate_xsd_pattern("a.$", dialect) == "a[^\\n\\r]\\$");
-  CHECK(translate_xsd_pattern("\\w", dialect) ==
-        "[\\x24\\x2B\\x30-\\x39\\x3C-\\x3E\\x41-\\x5A\\x5E\\x60-"
-        "\\x7A\\x7C\\x7E]");
-}
-
 // -- Examples: the interface
 
 namespace {
@@ -2924,7 +2867,7 @@ TEST_CASE("simple_type_checker law: check never throws and gives a reason "
 //     property escapes \p{Nd}, \P{L} and others, each with a meaning that is
 //     written here by hand;
 //   - empty branches ("a|") and empty groups ("()");
-//   - for RE2, characters with two, three and four bytes in UTF-8 (U+00E9,
+//   - characters with two, three and four bytes in UTF-8 (U+00E9,
 //     U+20AC, U+1F600).  The reference reads code points.
 // The law has a share of members and of non-members of at least one in ten
 // (the generators do not build only matching or only failing texts).
@@ -2946,9 +2889,6 @@ namespace {
   struct re_node;
   using re_ptr = std::shared_ptr<const re_node>;
 
-  // The reference reads the text as code points (the RE2 engine reads UTF-8;
-  // the std_regex engine reads bytes, so its texts have ASCII characters
-  // only, and a byte is a code point).
   struct re_node {
     re_kind kind = re_kind::literal;
     char32_t letter = U'a';                // literal
@@ -2971,12 +2911,6 @@ namespace {
   // category Sc) has three bytes, and U+1F600 (a face, category So) has four.
   const std::u32string unicode_alphabet =
       ascii_alphabet + U"é٣͸€\U0001F600";
-
-  const std::u32string&
-  alphabet_of(xb::validation_engine engine) {
-    return engine == xb::validation_engine::re2 ? unicode_alphabet
-                                                : ascii_alphabet;
-  }
 
   std::string
   to_utf8(const std::u32string& text) {
@@ -3191,7 +3125,7 @@ namespace {
     return rc::gen::resize(100, rc::gen::elementOf(std::move(elements)));
   }
 
-  // A part that has no operand: a character (for RE2, also a character with
+  // A part that has no operand: a character (also a character with
   // two, three or four bytes), a set, or the empty expression.
   rc::Gen<re_ptr>
   gen_leaf(xb::validation_engine engine) {
@@ -3201,7 +3135,7 @@ namespace {
       if (choice <= 2) {
         // The characters ^ and $ are ordinary characters in XSD.
         return make_literal(*gen_pick(std::u32string(U"abc1$^")));
-      } else if (choice == 3 && re2) {
+      } else if (choice == 3) {
         return make_literal(*gen_pick(std::u32string(U"é٣͸€\U0001F600")));
       } else if (choice <= 5) {
         return make_set(*gen_pick(class_choices()));
@@ -3581,7 +3515,7 @@ namespace {
     const bool backtracks = engine == xb::validation_engine::std_regex;
     const auto re = *gen_re(backtracks ? 2 : 3, engine);
     constexpr std::size_t longest_std_regex_text = 12;
-    const auto generated = *gen_pattern_text(re, alphabet_of(engine));
+    const auto generated = *gen_pattern_text(re, unicode_alphabet);
     auto text = generated.text;
     RC_CLASSIFY(generated.origin == text_origin::random, "text is random");
     RC_CLASSIFY(generated.origin == text_origin::sampled_member,
@@ -3747,7 +3681,7 @@ namespace {
     f.patterns = {pattern};
     RC_ASSERT_THROWS_AS(
         compile_in({restriction("r", xs("string"), f)}, "r", options),
-        std::invalid_argument);
+        xb::unsupported_schema);
   }
 
 } // namespace
@@ -3768,7 +3702,7 @@ TEST_CASE("simple_type_checker law: a class subtraction is refused wherever "
 }
 #endif
 
-// -- Laws: the XSD classes over all code points (RE2)
+// -- Laws: the XSD classes over all code points
 //
 //   - For each class letter pair (\i \I, \c \C, \d \D, \w \W), exactly one of
 //     the two matches a code point that is not a surrogate.
@@ -3849,19 +3783,13 @@ namespace {
     return c >= 0xD800 && c <= 0xDFFF;
   }
 
-#ifdef XB_HAS_RE2
-  // One checker for each class escape, compiled by the RE2 engine.
   struct class_checkers {
     std::map<char, simple_type_checker> by_letter;
 
-    class_checkers() {
-      simple_type_options re2;
-      re2.pattern_engine = xb::validation_engine::re2;
+    explicit class_checkers(pattern_engine_case entry) {
       for (const char letter : std::string("iIcCdDwW")) {
-        facet_set f;
-        f.patterns = {std::string("\\") + letter};
-        by_letter.emplace(
-            letter, compile_in({restriction("r", xs("string"), f)}, "r", re2));
+        by_letter.emplace(letter,
+                          pattern_checker(entry, std::string("\\") + letter));
       }
     }
 
@@ -3888,7 +3816,6 @@ namespace {
            checkers.matches('c', c) == xml_name_char(c) &&
            (!checkers.matches('i', c) || checkers.matches('c', c));
   }
-#endif
 
   // The edges of the ranges of the productions, and the code points next to
   // them.
@@ -4146,37 +4073,34 @@ TEST_CASE("is_qname law: the split follows the rule of XML Namespaces",
   CHECK_FALSE(xb::is_qname("a:"));
 }
 
-#ifdef XB_HAS_RE2
 TEST_CASE("simple_type_checker law: the XSD classes agree with the XML 1.0 "
-          "productions at the edges of their ranges (RE2)",
+          "productions at the edges of their ranges",
           "[validation][simple_type]") {
-  const class_checkers checkers;
-  for (const char32_t edge : range_edges()) {
-    INFO("code point U+" << std::hex << static_cast<unsigned>(edge));
-    CHECK(class_laws_hold(checkers, edge));
+  for (auto entry : pattern_engines) {
+    CAPTURE(entry.engine);
+    const class_checkers checkers(entry);
+    for (const char32_t edge : range_edges()) {
+      INFO("code point U+" << std::hex << static_cast<unsigned>(edge));
+      CHECK(class_laws_hold(checkers, edge));
+    }
   }
 }
 
 TEST_CASE("simple_type_checker law: the XSD classes agree with the XML 1.0 "
-          "productions for each code point (RE2)",
+          "productions for each code point",
           "[validation][simple_type][property]") {
-  const class_checkers checkers;
-  CHECK(rc::check([&] {
-    const auto c = static_cast<char32_t>(
-        *rc::gen::suchThat(rc::gen::inRange(0, 0x110000), [](int v) {
-          return !is_surrogate(static_cast<char32_t>(v));
-        }));
-    RC_LOG() << "code point " << static_cast<unsigned>(c) << "\n";
-    RC_ASSERT(class_laws_hold(checkers, c));
-  }));
-}
-#endif
-
-TEST_CASE("simple_type_checker: the default pattern engine is the default "
-          "of the library",
-          "[validation][simple_type]") {
-  CHECK(simple_type_options{}.pattern_engine ==
-        xb::validation::default_pattern_engine());
+  for (auto entry : pattern_engines) {
+    CAPTURE(entry.engine);
+    const class_checkers checkers(entry);
+    CHECK(rc::check([&] {
+      const auto c = static_cast<char32_t>(
+          *rc::gen::suchThat(rc::gen::inRange(0, 0x110000), [](int v) {
+            return !is_surrogate(static_cast<char32_t>(v));
+          }));
+      RC_LOG() << "code point " << static_cast<unsigned>(c) << "\n";
+      RC_ASSERT(class_laws_hold(checkers, c));
+    }));
+  }
 }
 
 #ifdef XB_HAS_RE2
@@ -4225,173 +4149,6 @@ TEST_CASE("simple_type_checker: the prefix of a QName must pass the test",
   CHECK_FALSE(qname_type.check("q:a", {}).has_value());
   // The test does not change the other types.
   CHECK_FALSE(builtin("string").check("q:a", only_p).has_value());
-}
-
-// -- Patterns: the XSD meaning of the characters of a pattern ---------------
-
-namespace {
-
-  simple_type_checker
-  pattern_checker(xb::validation_engine engine, const std::string& pattern) {
-    facet_set f;
-    f.patterns = {pattern};
-    simple_type_options options;
-    options.pattern_engine = engine;
-    return compile_in({restriction("r", xs("string"), f)}, "r", options);
-  }
-
-#ifdef XB_HAS_RE2
-  const std::string e_acute_text = "\xC3\xA9"; // U+00E9
-  const std::string arabic_three = "\xD9\xA3"; // U+0663, a Nd digit
-  const std::string arabic_four = "\xD9\xA4";  // U+0664, a Nd digit
-#endif
-
-} // namespace
-
-TEST_CASE("pattern: the dot excludes the line feed and the carriage return, "
-          "and ^ and $ are literal characters (both engines)",
-          "[validation][simple_type][pattern]") {
-  std::vector<xb::validation_engine> engines = {
-      xb::validation_engine::std_regex};
-#ifdef XB_HAS_RE2
-  engines.push_back(xb::validation_engine::re2);
-#endif
-  for (const auto engine : engines) {
-    const auto dot = pattern_checker(engine, "a.b");
-    expect_valid(dot, {"axb", "a b", "a\tb"});
-    expect_invalid(dot, {"a\rb", "a\nb", "ab"});
-    const auto dollar = pattern_checker(engine, "a$");
-    expect_valid(dollar, {"a$"});
-    expect_invalid(dollar, {"a", ""});
-    const auto caret = pattern_checker(engine, "^a");
-    expect_valid(caret, {"^a"});
-    expect_invalid(caret, {"a", ""});
-    const auto digits_dollar = pattern_checker(engine, "[0-9]+$");
-    expect_valid(digits_dollar, {"12$"});
-    expect_invalid(digits_dollar, {"12"});
-    // In a class, ^ (not first) and $ are literal and stay so.
-    const auto in_class = pattern_checker(engine, "[a^$]+");
-    expect_valid(in_class, {"a^$", "$"});
-    expect_invalid(in_class, {"b", ""});
-    // An escaped character stays escaped.
-    expect_valid(pattern_checker(engine, "\\$\\^"), {"$^"});
-  }
-}
-
-TEST_CASE("pattern: the name classes of the std_regex engine cover ASCII",
-          "[validation][simple_type][pattern]") {
-  const auto name =
-      pattern_checker(xb::validation_engine::std_regex, "\\i\\c*");
-  expect_valid(name, {"a", "a:b", "_x.y-1", ":a"});
-  expect_invalid(name, {"1a", "", "a b"});
-  const auto word = pattern_checker(xb::validation_engine::std_regex, "\\w+");
-  expect_valid(word, {"a1", "A", "a+b"});
-  expect_invalid(word, {"a_b", "a b", "a-b", ""});
-  const auto digit = pattern_checker(xb::validation_engine::std_regex, "\\d+");
-  expect_valid(digit, {"12"});
-  expect_invalid(digit, {"a"});
-  const auto not_digit =
-      pattern_checker(xb::validation_engine::std_regex, "[\\D]+");
-  expect_valid(not_digit, {"ab"});
-  expect_invalid(not_digit, {"a1"});
-}
-
-#ifdef XB_HAS_RE2
-TEST_CASE("pattern: RE2 reads \\d, \\w, \\i and \\c with their XSD meaning",
-          "[validation][simple_type][pattern]") {
-  const auto re2 = xb::validation_engine::re2;
-  const auto digits = pattern_checker(re2, "\\d+");
-  expect_valid(digits, {"12", arabic_three + arabic_four});
-  expect_invalid(digits, {"a", "", "1a"});
-  const auto not_digit = pattern_checker(re2, "\\D+");
-  expect_valid(not_digit, {"ab", e_acute_text});
-  expect_invalid(not_digit, {"a1", arabic_three});
-
-  const auto word = pattern_checker(re2, "\\w+");
-  expect_valid(word, {"a1", "n" + e_acute_text, arabic_three, "a+b"});
-  expect_invalid(word, {"a_b", "a b", "a-b", "a.b", "", "a\nb"});
-  const auto not_word = pattern_checker(re2, "\\W");
-  expect_valid(not_word, {"_", " ", "-", "\n"});
-  expect_invalid(not_word, {"a", e_acute_text, "$"});
-
-  const auto name = pattern_checker(re2, "\\i\\c*");
-  expect_valid(name, {"a", "a:b", "_x.y-1", ":a", e_acute_text + "lan",
-                      "a" + arabic_three});
-  expect_invalid(name, {"1a", "", "a b", "-a",
-                        "a\xC2\xA0"
-                        "b"});
-  const auto not_name_start = pattern_checker(re2, "\\I");
-  expect_valid(not_name_start, {"1", " ", "-"});
-  expect_invalid(not_name_start, {"a", ":", e_acute_text});
-  const auto not_name_char = pattern_checker(re2, "\\C");
-  expect_valid(not_name_char, {" ", "$"});
-  expect_invalid(not_name_char, {"a", "-", ".", "5", ":"});
-}
-
-TEST_CASE("pattern: the XSD classes work inside a character class (RE2)",
-          "[validation][simple_type][pattern]") {
-  const auto re2 = xb::validation_engine::re2;
-  const auto in_class = pattern_checker(re2, "[\\d.]+");
-  expect_valid(in_class, {"1.5", arabic_three + "."});
-  expect_invalid(in_class, {"a", ""});
-  const auto negative = pattern_checker(re2, "[\\I]");
-  expect_valid(negative, {"1", "-"});
-  expect_invalid(negative, {"a", e_acute_text});
-  const auto negated_class = pattern_checker(re2, "[^\\i]");
-  expect_valid(negated_class, {"1", " "});
-  expect_invalid(negated_class, {"a", e_acute_text, ":"});
-  const auto word = pattern_checker(re2, "[\\w-]+");
-  expect_valid(word, {"a-b", e_acute_text});
-  expect_invalid(word, {"a_b", " "});
-  const auto not_word = pattern_checker(re2, "[\\W]");
-  expect_valid(not_word, {"_"});
-  expect_invalid(not_word, {"a"});
-}
-
-TEST_CASE("pattern: Unicode block boundaries and complements",
-          "[validation][pattern]") {
-  const auto re2 = xb::validation_engine::re2;
-  for (auto expr :
-       {R"(\p{IsLatin-1Supplement})", R"([\p{IsLatin-1Supplement}])"}) {
-    const auto checker = pattern_checker(re2, expr);
-    expect_valid(checker, {"\xc2\x80", "ÿ"});
-    expect_invalid(checker, {"\x7f", "Ā"});
-  }
-  for (auto expr :
-       {R"(\P{IsLatin-1Supplement})", R"([\P{IsLatin-1Supplement}])"}) {
-    const auto checker = pattern_checker(re2, expr);
-    expect_invalid(checker, {"\xc2\x80", "ÿ"});
-    expect_valid(checker, {"\x7f", "Ā", "😀"});
-  }
-  CHECK_THROWS_WITH(
-      pattern_checker(xb::validation_engine::std_regex, R"(\p{IsBasicLatin})"),
-      Catch::Matchers::ContainsSubstring("RE2"));
-}
-
-TEST_CASE("pattern: a character-class subtraction and an unknown block are "
-          "compile errors with a message (RE2)",
-          "[validation][simple_type][pattern]") {
-  const auto re2 = xb::validation_engine::re2;
-  CHECK_THROWS_AS(pattern_checker(re2, "[a-z-[aeiou]]"),
-                  xb::unsupported_schema);
-  CHECK_THROWS_AS(pattern_checker(re2, "[\\i-[:]][\\c-[:]]*"),
-                  std::invalid_argument);
-  CHECK_THROWS_AS(pattern_checker(re2, "\\p{IsBogus}+"), std::invalid_argument);
-  CHECK_THROWS_WITH(pattern_checker(re2, "[a-z-[aeiou]]"),
-                    Catch::Matchers::ContainsSubstring("subtraction"));
-}
-#endif
-
-TEST_CASE("uses_class_subtraction: only an unescaped [ inside a class counts",
-          "[validation][simple_type][pattern]") {
-  using xb::uses_class_subtraction;
-  CHECK(uses_class_subtraction("[a-z-[aeiou]]"));
-  CHECK(uses_class_subtraction("x[^a-z-[b]]y"));
-  CHECK_FALSE(uses_class_subtraction("[a-z]"));
-  CHECK_FALSE(uses_class_subtraction("[\\[a]"));
-  CHECK_FALSE(uses_class_subtraction("a[b]c[d]"));
-  CHECK_FALSE(uses_class_subtraction("\\[a-z-[b]"));
-  CHECK_FALSE(uses_class_subtraction(""));
 }
 
 // -- A failure of the std::regex matcher gives false -------------------------

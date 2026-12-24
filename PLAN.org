@@ -1957,7 +1957,7 @@ construct. Link catalog entries to independent passing and failing
 fixtures. Verify that the runner distinguishes unsupported expressions
 from assertions it evaluates.
 
-* TODO XSD pattern engine
+* DONE XSD pattern engine
 :PROPERTIES:
 :CUSTOM_ID: epic-xsd-pattern-engine
 :END:
@@ -1966,7 +1966,7 @@ The epic is complete when the documented guarantees and limitations
 have tests in builds with and without RE2, and adding an engine
 requires no changes to shared XSD examples.
 
-** TODO Define the pattern semantics each engine supports
+** DONE Define the pattern semantics each engine supports
 :PROPERTIES:
 :CUSTOM_ID: feature-define-the-pattern-semantics-each-engine-supports
 :END:
@@ -1975,7 +1975,7 @@ can recognize unsupported patterns. Document where the byte matching
 and ASCII classes of =std::regex= differ from RE2's Unicode handling.
 Cover code point counts, character classes and Unicode block escapes.
 
-** TODO Share XSD pattern examples across capable engines
+** DONE Share XSD pattern examples across capable engines
 :PROPERTIES:
 :CUSTOM_ID: feature-share-xsd-pattern-examples-across-capable-engines
 :END:
@@ -1985,7 +1985,7 @@ should accept =٣٤= and =\i\c*= should accept =élan=. Check the public
 validator's result without naming an engine in the example or inspecting
 the translated expression.
 
-** TODO Test pattern engine selection and agreement
+** DONE Test pattern engine selection and agreement
 :PROPERTIES:
 :CUSTOM_ID: feature-test-pattern-engine-selection-and-agreement
 :END:
@@ -1994,7 +1994,7 @@ xb reports an unavailable engine or unsupported syntax. Compare distinct
 engines on shared patterns, including XSD whitespace, and verify which
 engines actually run in each build. See [[file:ISSUES.org::#issue-84][issue 84]].
 
-** TODO Parse and interpret XSD regular expressions in xb
+** DONE Parse and interpret XSD regular expressions in xb
 :PROPERTIES:
 :CUSTOM_ID: feature-parse-and-interpret-xsd-regular-expressions-in-xb
 :END:

@@ -48,10 +48,11 @@
 ///   - The dates and times of a zone-less value are ordered against the
 ///     values with a zone by the rule of XSD: a difference of 14 hours or
 ///     less is not decidable, and the bounds then reject the value.
-///   - The std_regex engine matches bytes, not code points, and does not
-///     know the XSD classes \p{..} and the subtraction of character classes.
-///     The RE2 engine matches code points, including Unicode 15.0 block
-///     escapes. Character-class subtraction is unsupported by both engines.
+///   - Patterns match whole UTF-8 strings (XSD 1.1 Part 2, Appendix G).
+///     Both engines count code points and implement \s, \d, \w, \i, \c
+///     and their complements. Explicit Unicode properties, blocks and
+///     non-ASCII ranges require RE2. Neither supports class subtraction.
+///     See docs/guides/validation.md for limits and Unicode versions.
 ///   - Bounds on a type without an order (string, boolean, binary types)
 ///     are ignored.  Length facets on a type without a length (the numbers
 ///     and the date and time types) are ignored.
@@ -62,6 +63,7 @@
 
 #include <xb/naming.hpp>
 #include <xb/qname.hpp>
+#include <xb/schema_error.hpp>
 #include <xb/schema_set.hpp>
 
 #include <functional>
@@ -152,7 +154,9 @@ namespace xb::validation {
   /// Compiles a built-in type, or a named simple type of schemas with its
   /// whole restriction chain.  Throws std::invalid_argument when the type is
   /// neither built-in nor in schemas, when the types form a cycle, or when a
-  /// facet value is not valid for its type.
+  /// facet value is not valid for its type. Catch xb::unsupported_schema
+  /// first to distinguish unavailable engines and unsupported patterns
+  /// from malformed XSD. An ordinary pattern mismatch fails validation.
   simple_type_checker
   compile_simple_type(const schema_set& schemas, const qname& type,
                       const simple_type_options& options = {});

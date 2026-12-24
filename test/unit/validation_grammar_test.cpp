@@ -8,6 +8,7 @@
 #include "../../src/lib/validation/grammar_model.hpp"
 
 #include <xb/expat_reader.hpp>
+#include <xb/schema_error.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/validation/grammar.hpp>
@@ -306,10 +307,22 @@ TEST_CASE("grammar: an attribute group that contains itself throws",
 TEST_CASE("grammar: options select the pattern engine",
           "[validation][grammar]") {
   const auto set = parse_set(schema_text(R"(
-    <xs:element name="root" type="xs:string"/>)"));
+    <xs:simpleType name="s">
+      <xs:restriction base="xs:string"><xs:pattern value="\p{L}+"/></xs:restriction>
+    </xs:simpleType>
+    <xs:element name="root" type="s"/>)"));
   grammar_options options;
   options.simple_types.pattern_engine = xb::validation_engine::std_regex;
+  CHECK_THROWS_AS(grammar::compile(set, options), xb::unsupported_schema);
+  options.simple_types.pattern_engine = xb::validation_engine::re2;
+#ifdef XB_HAS_RE2
   CHECK_NOTHROW(grammar::compile(set, options));
+  CHECK_NOTHROW(grammar::compile(set));
+#else
+  CHECK_THROWS_AS(grammar::compile(set, options), xb::unsupported_schema);
+  CHECK_THROWS_AS(grammar::compile(set), xb::unsupported_schema);
+#endif
+
 }
 
 TEST_CASE("grammar: a copy is usable after the schema set is gone",
