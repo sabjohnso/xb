@@ -63,7 +63,7 @@ function(xb_generate_test_vectors)
       "xb_generate_test_vectors: neither xb nor xb::cli target found")
   endif()
 
-  set(output_dir "${CMAKE_CURRENT_BINARY_DIR}/xb_test_vectors/${XB_TV_TARGET}")
+  set(output_dir "${CMAKE_CURRENT_BINARY_DIR}/xb_test_vectors/${XB_TV_TARGET}/$<CONFIG>")
   set(stamp_dir "${CMAKE_BINARY_DIR}/_xb_tv_stamps/${XB_TV_TARGET}/$<CONFIG>")
   set(tmp_dir "${CMAKE_BINARY_DIR}/_xb_tv_tmp/${XB_TV_TARGET}/$<CONFIG>")
 
@@ -97,6 +97,7 @@ function(xb_generate_test_vectors)
 
     add_custom_command(
       OUTPUT "${stamp}"
+      BYPRODUCTS "${out_file}"
       COMMAND "${CMAKE_COMMAND}" -E make_directory "${stamp_dir}"
       COMMAND "${CMAKE_COMMAND}" -E make_directory "${tmp_dir}"
       COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}"
@@ -104,16 +105,9 @@ function(xb_generate_test_vectors)
       COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "${tmp_file}" "${out_file}"
       COMMAND "${CMAKE_COMMAND}" -E touch "${stamp}"
-      DEPENDS ${XB_TV_SCHEMAS}
+      DEPENDS ${xb_exe} ${XB_TV_SCHEMAS}
       COMMENT "Generating test vectors for ${element}"
       VERBATIM)
-
-    # Create a placeholder so add_executable finds the source at configure time.
-    # The custom command overwrites it with real content at build time.
-    if(NOT EXISTS "${out_file}")
-      file(MAKE_DIRECTORY "${output_dir}")
-      file(WRITE "${out_file}" "// placeholder — regenerated at build time\n")
-    endif()
 
     list(APPEND gen_sources "${out_file}")
     list(APPEND gen_stamps "${stamp}")

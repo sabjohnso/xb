@@ -17,7 +17,10 @@ CLI
 chmod +x "$root/xb"
 cat > "$root/CMakeLists.txt" <<'CMAKE'
 cmake_minimum_required(VERSION 3.21)
-project(incremental NONE)
+project(incremental LANGUAGES CXX)
+set(xb_CXX_STANDARD 20)
+add_library(Catch2::Catch2WithMain INTERFACE IMPORTED)
+include("${XB_SOURCE}/cmake/xbGenerateTestVectors.cmake")
 include("${XB_SOURCE}/cmake/xbGenerateCpp.cmake")
 add_executable(xb::cli IMPORTED)
 set_property(TARGET xb::cli PROPERTY IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/xb")
@@ -25,18 +28,21 @@ xb_generate_cpp(TARGET heartbeat
   ENCODING "${XB_SOURCE}/examples/bes-hello/heartbeat.bes.xml"
   XSD_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/heartbeat.xsd"
   BINARY_ONLY NO_FORMAT)
-add_custom_target(check_generation ALL DEPENDS heartbeat_generate heartbeat_xsd)
+xb_generate_test_vectors(TARGET vectors
+  SCHEMAS "${XB_SOURCE}/test/feature/test_vectors_schema.xsd"
+  ELEMENTS measurement NAMESPACE "http://example.com/tvtest")
+add_custom_target(check_generation DEPENDS heartbeat_generate heartbeat_xsd vectors_generate)
 CMAKE
 
 "$cmake" -S "$root" -B "$root/build" -G "$generator" -DXB_SOURCE="$source_dir"
 check_build() {
   : > "$XB_LOG"
-  "$cmake" --build "$root/build" --config Release
+  "$cmake" --build "$root/build" --config Release --target check_generation
   sort "$XB_LOG" > "$root/actual"
   diff -u "$root/expected" "$root/actual"
 }
 
-printf 'generate\ngenerate-xsd\n' > "$root/expected"
+printf 'generate\ngenerate-xsd\ntest-vectors\n' > "$root/expected"
 check_build
 # Allow for filesystems with second-resolution timestamps.
 sleep 1

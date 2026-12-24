@@ -1,6 +1,7 @@
 #include <xb/namespace_uri.hpp>
 #include <xb/test_harness_generator.hpp>
 
+#include <xb/codegen.hpp>
 #include <xb/complex_type.hpp>
 #include <xb/content_type.hpp>
 #include <xb/element_decl.hpp>
@@ -11,7 +12,9 @@
 #include <xb/test_vector_generator.hpp>
 #include <xb/type_map.hpp>
 
+#include <algorithm>
 #include <ostream>
+#include <sstream>
 #include <string>
 
 namespace xb {
@@ -19,51 +22,8 @@ namespace xb {
   namespace {
 
     std::string
-    cpp_type_name(const qname& xsd_type) {
-      return to_snake_case(xsd_type.local_name());
-    }
-
-    std::string
     cpp_field_name(const qname& xsd_name) {
       return to_cpp_identifier(xsd_name.local_name());
-    }
-
-    // Derive a file stem from a namespace URI: last segment, snake-cased.
-    // Matches codegen's ns_stem / stem_for_namespace logic.
-    std::string
-    ns_stem(const std::string& xml_ns) {
-      if (xml_ns.empty()) return "generated";
-      std::string cleaned = xml_ns;
-      while (!cleaned.empty() && cleaned.back() == '#')
-        cleaned.pop_back();
-      auto last_slash = cleaned.rfind('/');
-      auto last_colon = cleaned.rfind(':');
-      auto last_sep = std::string::npos;
-      if (last_slash != std::string::npos && last_colon != std::string::npos)
-        last_sep = std::max(last_slash, last_colon);
-      else if (last_slash != std::string::npos)
-        last_sep = last_slash;
-      else
-        last_sep = last_colon;
-      if (last_sep != std::string::npos)
-        return to_snake_case(cleaned.substr(last_sep + 1));
-      return to_snake_case(cleaned);
-    }
-
-    // Derive C++ namespace from XML namespace URI using the short-name
-    // strategy (last URI segment).  Matches codegen's default output.
-    std::string
-    cpp_ns(const std::string& xml_ns) {
-      if (xml_ns.empty()) return {};
-      return ns_stem(xml_ns);
-    }
-
-    std::string
-    qualified_type(const qname& type_name) {
-      std::string ns = cpp_ns(type_name.namespace_uri());
-      std::string type = cpp_type_name(type_name);
-      if (ns.empty()) return type;
-      return ns + "::" + type;
     }
 
     std::string
@@ -194,51 +154,33 @@ namespace xb {
 
     void
     write_test_case(std::ostream& out, const test_vector& vec,
-                    const qname& element_name, const qname& type_name,
+                    const element_binding& binding, const qname& type_name,
                     const schema_set& schemas, const type_map& types) {
-      std::string type_str = qualified_type(type_name);
-      std::string write_fn = "write_" + cpp_type_name(type_name);
-      std::string read_fn = "read_" + cpp_type_name(type_name);
-      std::string ns = cpp_ns(type_name.namespace_uri());
-      if (!ns.empty()) {
-        write_fn = ns + "::" + write_fn;
-        read_fn = ns + "::" + read_fn;
-      }
-      std::string elem_ns = element_name.namespace_uri();
-      std::string elem_local = element_name.local_name();
+      const auto& elem_local = binding.name.local_name();
+      const auto* value = element_binding::value_variable;
+      const auto* reader = element_binding::reader_variable;
 
       out << "TEST_CASE("
           << escape_string_literal(elem_local + ": " + vec.label)
           << ", \"[auto][" << elem_local << "]\") {\n";
 
-      // Construct the object
-      out << "  " << type_str << " original;\n";
+      out << "  " << binding.cpp_type << " " << value << "{};\n";
       for (const auto& field : vec.fields)
-        write_field_assignment(out, "original", field, type_name, schemas,
-                               types);
+        write_field_assignment(out, value, field, type_name, schemas, types);
 
-      out << "\n";
-
-      // Serialize
-      out << "  std::ostringstream os;\n";
+      out << "\n  std::ostringstream os;\n";
       out << "  {\n";
-      out << "    xb::ostream_writer writer(os);\n";
-      out << "    writer.start_element(xb::qname{"
-          << escape_string_literal(elem_ns) << ", "
-          << escape_string_literal(elem_local) << "});\n";
-      out << "    writer.namespace_declaration(\"\", "
-          << escape_string_literal(elem_ns) << ");\n";
-      out << "    " << write_fn << "(original, writer);\n";
-      out << "    writer.end_element();\n";
+      out << "    xb::ostream_writer " << element_binding::writer_variable
+          << "(os);\n";
+      std::istringstream statements(binding.write_statements);
+      for (std::string line; std::getline(statements, line);)
+        out << "    " << line << "\n";
       out << "  }\n\n";
 
-      // Deserialize
-      out << "  xb::expat_reader reader(os.str());\n";
-      out << "  reader.read();\n";
-      out << "  auto parsed = " << read_fn << "(reader);\n\n";
-
-      // Compare
-      out << "  REQUIRE(original == parsed);\n";
+      out << "  xb::expat_reader " << reader << "(os.str());\n";
+      out << "  " << reader << ".read();\n";
+      out << "  auto parsed = " << binding.read_expression << ";\n\n";
+      out << "  REQUIRE(" << value << " == parsed);\n";
       out << "}\n\n";
     }
 
@@ -258,10 +200,11 @@ namespace xb {
     auto vectors = vec_gen.generate(element_name, opts);
     if (vectors.empty()) return;
 
-    // Derive include path from the element's namespace (matches codegen output)
-    std::string type_header =
-        ns_stem(elem->type_name().namespace_uri()) + ".hpp";
-    std::string ns = cpp_ns(elem->type_name().namespace_uri());
+    const auto types = type_map::defaults();
+    const auto bindings = codegen(schemas_, types).element_bindings();
+    const auto binding =
+        std::ranges::find(bindings, element_name, &element_binding::name);
+    if (binding == bindings.end()) return;
 
     // Write file header
     out << "// Auto-generated by xb test-vectors\n";
@@ -274,19 +217,10 @@ namespace xb {
     out << "#include <sstream>\n";
     out << "#include <string>\n";
 
-    // Include the generated type header
-    if (!ns.empty()) {
-      out << "#include \"" << type_header << "\"\n";
-    } else {
-      out << "#include \"" << type_header << "\"\n";
-    }
-    out << "\n";
+    out << "#include \"" << binding->header << "\"\n\n";
 
-    // Write test cases
-    auto types = type_map::defaults();
     for (const auto& vec : vectors)
-      write_test_case(out, vec, element_name, elem->type_name(), schemas_,
-                      types);
+      write_test_case(out, vec, *binding, elem->type_name(), schemas_, types);
   }
 
 } // namespace xb

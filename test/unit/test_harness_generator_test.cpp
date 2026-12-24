@@ -211,3 +211,41 @@ TEST_CASE("Generated source uses C++ namespace derived from XML namespace",
   // Namespace derived from "http://example.com/test" → "test" or similar
   CHECK(contains(src, "test::"));
 }
+
+TEST_CASE("Catch2 uses the allocated name of an inline type after a collision",
+          "[test_harness_generator]") {
+  xb::schema s;
+  s.set_target_namespace(test_ns);
+  s.add_complex_type(make_sequence_type({test_ns, "OrderType"}, {}));
+  xb::element_decl order{{test_ns, "order"}, {}};
+  std::vector<xb::particle> parts;
+  parts.emplace_back(xb::element_decl{{test_ns, "qty"}, {xs_ns, "int"}},
+                     xb::occurrence{1, 1});
+  order.set_definition(
+      xb::inline_type(make_sequence_type({}, std::move(parts))));
+  s.add_element(std::move(order));
+
+  auto ss = make_schema_set(std::move(s));
+  std::ostringstream out;
+  xb::test_harness_generator(ss).generate({test_ns, "order"}, out);
+  const auto src = out.str();
+  CHECK(contains(src, "test::order_type_2 "));
+  CHECK(contains(src, "test::write_order_type_2("));
+  CHECK(contains(src, "test::read_order_type_2("));
+}
+
+TEST_CASE("Catch2 skips abstract elements even when they have test vectors",
+          "[test_harness_generator]") {
+  xb::schema s;
+  s.set_target_namespace(test_ns);
+  const xb::qname name{test_ns, "amount"};
+  s.add_element(xb::element_decl{name, {xs_ns, "int"}, false, true});
+  auto ss = make_schema_set(std::move(s));
+  xb::test_value_generator values(ss);
+  xb::test_vector_generator vectors(ss, values);
+  REQUIRE_FALSE(vectors.generate(name).empty());
+
+  std::ostringstream out;
+  xb::test_harness_generator(ss).generate(name, out);
+  CHECK(out.str().empty());
+}
