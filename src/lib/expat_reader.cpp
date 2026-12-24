@@ -1,9 +1,23 @@
+#include "dtd_rules.hpp"
 #include "expat_parser.hpp"
 #include <xb/expat_reader.hpp>
 
 #include <xb/namespace_uri.hpp>
 
 namespace xb::detail::expat {
+  void
+  event_reader::qualify_xml_names() {
+    auto qualify = [](qname& name) {
+      if (name.local_name().starts_with("xml:"))
+        name = dtd::xml_name(name.local_name());
+    };
+    for (auto& event : events_) {
+      qualify(event.name);
+      for (auto& attr : event.attributes)
+        qualify(attr.name);
+    }
+  }
+
   // The prefix scope holds the declarations of an element from its start
   // event up to and including its end event.
   void

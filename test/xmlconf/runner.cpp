@@ -28,10 +28,12 @@ namespace xb::xmlconf_suite {
       const auto expected =
           test.type == test_type::valid ? verdict::valid : verdict::invalid;
       std::string reason = "the document has no DOCTYPE";
+      bool attempted = false;
       if (const auto found = find_doctype(doc.text)) {
         std::string external;
         if (found->system_id)
           external = doc.resources.load(doc.file, *found->system_id).text;
+        attempted = true;
         auto outcome = proc.validate(merged_subset(*found, external), doc);
         if (outcome.result != verdict::not_checked)
           return judge(test, expected, std::move(outcome));
@@ -40,7 +42,10 @@ namespace xb::xmlconf_suite {
       auto syntax = proc.check_well_formed(doc);
       if (syntax.result != verdict::valid)
         syntax.detail = reason + "; well-formedness check: " + syntax.detail;
+      else if (attempted)
+        syntax.detail = reason;
       auto result = judge(test, verdict::valid, std::move(syntax));
+      if (attempted) result.validation_failure = std::move(reason);
       result.syntax_only = result.actual != verdict::not_checked;
       return result;
     }

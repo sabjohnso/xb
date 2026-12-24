@@ -10,11 +10,15 @@
 #include <xb/qname.hpp>
 #include <xb/simple_type.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace xb {
+  namespace dtd {
+    struct rules;
+  }
 
   struct schema_import {
     std::string namespace_uri;
@@ -33,6 +37,7 @@ namespace xb {
 
   class schema {
     friend class component_index;
+    std::shared_ptr<const dtd::rules> dtd_rules_;
     std::string target_namespace_;
     std::vector<simple_type> simple_types_;
     std::vector<complex_type> complex_types_;
@@ -49,6 +54,17 @@ namespace xb {
     derivation_controls final_default_;
 
   public:
+    // Additional XML 1.0 constraints for schemas produced by dtd_translate.
+    void
+    set_dtd_rules(std::shared_ptr<const dtd::rules> rules) {
+      dtd_rules_ = std::move(rules);
+    }
+
+    const std::shared_ptr<const dtd::rules>&
+    dtd_rules() const {
+      return dtd_rules_;
+    }
+
     const derivation_controls&
     block_default() const {
       return block_default_;

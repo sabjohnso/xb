@@ -227,3 +227,23 @@ TEST_CASE("output and syntax-only checks are visible without changing validity "
   CHECK(summary.find("output: 1 matched, 1 differed, 1 unchecked") !=
         std::string::npos);
 }
+
+TEST_CASE("syntax success keeps the validation diagnostic in the summary") {
+  auto r = result(test_type::valid, verdict::valid, verdict::valid);
+  r.syntax_only = true;
+  r.validation_failure = "cannot read the DTD: parse: failed";
+  CHECK(format_summary("part", {selected(test_type::valid)}, {r}, 0)
+            .find("x: " + r.validation_failure) != std::string::npos);
+}
+
+TEST_CASE(
+    "identical validation failures are grouped with their affected cases") {
+  auto r = result(test_type::valid, verdict::valid, verdict::valid);
+  r.syntax_only = true;
+  r.validation_failure = "cannot read the DTD: parse: invalid token";
+  auto second = r;
+  second.id = "y";
+  auto summary = format_summary("part", {}, {r, second}, 0);
+  CHECK(summary.find("2 cases (x, y): " + r.validation_failure) !=
+        std::string::npos);
+}

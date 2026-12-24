@@ -4,33 +4,14 @@
 #include <xb/validation/document_check.hpp>
 #include <xb/validation/validator.hpp>
 
-#include <xb/dtd_parser.hpp>
 #include <xb/dtd_translator.hpp>
 #include <xb/expat_reader.hpp>
 #include <xb/schema_set.hpp>
 #include <xb/validation/grammar.hpp>
 
-#include <memory>
 #include <optional>
-#include <utility>
 
 namespace xb::xmlconf_suite {
-
-  namespace {
-
-    // The steps of "xb validate" for a .dtd file (xb_commands.cpp).
-    validation::grammar
-    compile(const std::string& dtd_text) {
-      dtd_parser parser;
-      auto translated = dtd_translate(parser.parse(dtd_text));
-      schema_set schemas;
-      for (auto& s : translated.take_schemas())
-        schemas.add(std::move(s));
-      schemas.resolve();
-      return validation::grammar::compile(schemas);
-    }
-
-  } // namespace
 
   check_outcome
   xb_processor::check_well_formed(const input& document) const {
@@ -47,21 +28,30 @@ namespace xb::xmlconf_suite {
     }
   }
 
-  // The exception guard of the DTD load: the parser, the translator, the
-  // resolver and the compiler of xb throw different exception types for a DTD
-  // that is not valid or that uses an unsupported construct.  Each one gives
-  // not_checked. Validation consumes the original reader events.
+  // A declaration VC establishes invalidity only for a well-formed
+  // document. Other load failures retain their phase for the fallback.
   check_outcome
   xb_processor::validate(const std::string& dtd, const input& document) const {
     std::optional<validation::grammar> grammar;
+    std::string phase = "parse";
+
     try {
-      grammar.emplace(compile(dtd));
+      auto model = read_subset(document, dtd);
+      phase = "translate";
+      auto translated = dtd_translate(model);
+      phase = "compile";
+      grammar.emplace(validation::grammar::compile(translated));
+    } catch (const dtd_validity_error& e) {
+      auto syntax = check_well_formed(document);
+      if (syntax.result == verdict::valid) return {verdict::invalid, e.what()};
+      return {verdict::not_checked,
+              "cannot read the document: " + syntax.detail};
     } catch (const std::exception& e) {
       return {verdict::not_checked,
-              std::string("cannot read the DTD: ") + e.what()};
+              "cannot read the DTD: " + phase + ": " + e.what()};
     }
     try {
-      auto reader = read_input(document);
+      auto reader = read_instance(document, *grammar);
       validation::throw_on_first_error errors;
       validation::validate(reader, *grammar, errors);
       return {verdict::valid, {}};

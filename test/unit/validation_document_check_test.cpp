@@ -1,5 +1,7 @@
 // Tests for check_document and format_error_line of xb::validation.
 
+#include <xb/dtd_parser.hpp>
+#include <xb/dtd_translator.hpp>
 #include <xb/expat_reader.hpp>
 #include <xb/schema_parser.hpp>
 #include <xb/schema_set.hpp>
@@ -260,4 +262,51 @@ TEST_CASE("format_error_line: never holds a line break",
         RC_ASSERT(line.size() == std::string("doc.xml:1:3: ").size() +
                                      path.size() + 2 + message.size());
       }));
+}
+
+TEST_CASE(
+    "DTD document checks preserve lexical constraints without changing XSD") {
+  auto dtd = grammar::compile(xb::dtd_translate(
+      xb::dtd_parser{}.parse("<!ELEMENT r (a*)><!ELEMENT a EMPTY><!ATTLIST a "
+                             "xml:space (preserve|default) #IMPLIED>")));
+  for (auto xml :
+       {"<r><a><!--comment--></a></r>", "<r><a><?pi?></a></r>", "<r>&#32;</r>",
+        "<!DOCTYPE a><r/>", "<r><![CDATA[ ]]></r>"}) {
+    CAPTURE(xml);
+    CHECK(check_document(dtd, xml).outcome == document_outcome::invalid);
+    auto limited = check_document(dtd, xml, 0);
+    CHECK(limited.outcome == document_outcome::invalid);
+    CHECK(limited.errors.empty());
+  }
+  CHECK(check_document(dtd, "<r> <a xml:space='preserve'/></r>").outcome ==
+        document_outcome::valid);
+  CHECK(check_document(dtd, "<r><a><!--comment--></a>").outcome ==
+        document_outcome::not_well_formed);
+  CHECK(check_document(make_grammar(), "<list>&#32;<n>1</n></list>").outcome ==
+        document_outcome::valid);
+}
+
+TEST_CASE(
+    "DTD lexical errors identify the offending line and undeclared children") {
+  auto dtd = grammar::compile(xb::dtd_translate(
+      xb::dtd_parser{}.parse("<!ELEMENT r (a|missing)*><!ELEMENT a EMPTY>")));
+  auto result = check_document(dtd, "<r>\n<a><!--comment--></a></r>");
+  REQUIRE(result.errors.size() == 1);
+  CHECK(result.errors.front().line == 2);
+  CHECK(check_document(dtd, "<r><missing/></r>").outcome ==
+        document_outcome::invalid);
+  CHECK(check_document(dtd, "<r><a/></r>").outcome == document_outcome::valid);
+}
+
+TEST_CASE("DTD ENTITY defaults apply only when used and IDREFS resolve at end "
+          "of input") {
+  auto dtd = grammar::compile(xb::dtd_translate(xb::dtd_parser{}.parse(
+      "<!ELEMENT r ANY><!NOTATION n SYSTEM 'n'><!ENTITY x SYSTEM 'x' NDATA n>"
+      "<!ATTLIST r e ENTITY 'missing' refs IDREFS #IMPLIED id ID #IMPLIED>")));
+  CHECK(check_document(dtd, "<r/>").outcome == document_outcome::invalid);
+  CHECK(
+      check_document(dtd, "<r e='x' refs='a'><r e='x' id='a'/></r>").outcome ==
+      document_outcome::valid);
+  CHECK(check_document(dtd, "<r e='x' refs='a b'><r e='x' id='a'/></r>")
+            .outcome == document_outcome::invalid);
 }

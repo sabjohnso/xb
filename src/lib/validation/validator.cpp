@@ -1,3 +1,4 @@
+#include "../dtd_rules.hpp"
 #include <xb/validation/validator.hpp>
 
 #include "common_names.hpp"
@@ -67,6 +68,7 @@ namespace xb::validation {
     struct frame {
       subtree* node = nullptr;
       const element_rule* element = nullptr;
+      const dtd::rules* dtd_rules = nullptr;
       const type_rule* type = nullptr;
       content_model state = content_model::epsilon();
       /// The largest size that `state` may have (state_size_limit).
@@ -215,6 +217,11 @@ namespace xb::validation {
       frame& f = frames_[used_++];
       path_.push(at.name(), position);
       f.element = &element;
+      if (!impl_.dtd_elements.empty()) {
+        const auto rules = impl_.dtd_elements.find(at.name());
+        f.dtd_rules =
+            rules == impl_.dtd_elements.end() ? nullptr : rules->second.get();
+      }
       use_type(f, type);
       f.text.clear();
       f.text_reported = false;
@@ -292,7 +299,10 @@ namespace xb::validation {
     void
     start_counted_child(const xml_reader& event, frame& parent) {
       const std::size_t position = count_child(parent, event.name());
-      if (parent.nil) {
+      if (parent.dtd_rules && !parent.dtd_rules->kinds.contains(event.name())) {
+        reject_child(event, position,
+                     "The element is not declared in the DTD.");
+      } else if (parent.nil) {
         reject_child(event, position,
                      "Child elements are not allowed in a nil element.");
       } else if (parent.type->children_allowed) {
@@ -587,7 +597,10 @@ namespace xb::validation {
       const bool differs =
           !reason && fixed &&
           !type.checker.same_value_resolved(value, scope, *fixed, schema);
-      if (!reason && !differs) {
+      if (attribute && top().dtd_rules &&
+          !top().dtd_rules->accepts(event.name(), *attribute, value)) {
+        report(event, value_path(attribute), "Invalid DTD attribute value.");
+      } else if (!reason && !differs) {
         if (auto* node = top().node) {
           typed_text& field = attribute ? node->attributes[*attribute]
                                         : static_cast<typed_text&>(*node);
@@ -726,7 +739,12 @@ namespace xb::validation {
     characters(const xml_reader& event) {
       if (skip_depth_ == 0 && used_ > 0) {
         frame& f = top();
-        if (f.nil) {
+        if (f.dtd_rules && f.dtd_rules->empty(f.element->name)) {
+          if (!f.text_reported)
+            report(event, current_path(),
+                   "An EMPTY element cannot contain text.");
+          f.text_reported = true;
+        } else if (f.nil) {
           reject_text(event, f, "Text is not allowed in a nil element.");
         } else if (keeps_text(f)) {
           f.text.append(event.text());

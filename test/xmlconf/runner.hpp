@@ -7,6 +7,7 @@ namespace xb::xmlconf_suite {
     test_type type = test_type::valid;
     bool output = false;
     bool syntax_only = false;
+    std::string validation_failure;
   };
 
   // One syntax/validity result per non-error case, plus an independent

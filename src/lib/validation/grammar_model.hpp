@@ -161,6 +161,7 @@ namespace xb::validation {
 
   struct grammar::impl {
     grammar_options options;
+    std::unordered_map<qname, std::shared_ptr<const dtd::rules>> dtd_elements;
     std::vector<detail::value_rule> values;
     std::vector<detail::type_rule> types;
     std::vector<detail::element_rule> elements;

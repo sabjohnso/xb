@@ -1,4 +1,7 @@
 #include "entity_reader.hpp"
+#include "doctype.hpp"
+#include "dtd_instance.hpp"
+#include "dtd_subset.hpp"
 #include <algorithm>
 #include <exception>
 #include <memory>
@@ -16,11 +19,11 @@ namespace xb::xmlconf_suite {
 #endif
     }
 
-    class session final : private detail::expat::parser {
+    class session final : private detail::expat::dtd_instance {
     public:
-      session(const input& doc, output_info* info)
-          : parser({}, info ? XML_ParserCreate(nullptr)
-                            : XML_ParserCreateNS(nullptr, '\n')),
+      session(const input& doc, output_info* info, bool lexical = false)
+          : dtd_instance(info || lexical ? XML_ParserCreate(nullptr)
+                                         : XML_ParserCreateNS(nullptr, '\n')),
             resources_(doc.resources), stack_{doc.file}, info_(info) {
         const auto active = handle();
         if (info_) {
@@ -47,6 +50,26 @@ namespace xb::xmlconf_suite {
           throw;
         }
       }
+
+      dtd::document
+      subset(const input& doc, const std::string& text) {
+        detail::external_subset external;
+        if (auto d = find_doctype(doc.text); d && d->system_id) {
+          external.base = (doc.file.parent_path() / *d->system_id)
+                              .lexically_normal()
+                              .string();
+          if (text.starts_with(d->internal_subset + "\n"))
+            external.offset = d->internal_subset.size() + 1;
+        }
+        return detail::parse_subset(
+            text,
+            [this](XML_Parser active, const char* base, const char* system) {
+              return expand(active, nullptr, base, system);
+            },
+            external);
+      }
+
+      using dtd_instance::parse_instance;
 
     private:
       static session&
@@ -136,6 +159,18 @@ namespace xb::xmlconf_suite {
       std::string failure_;
     };
   } // namespace
+
+  dtd::document
+  read_subset(const input& doc, const std::string& text) {
+    return session(doc, nullptr).subset(doc, text);
+  }
+
+  detail::expat::event_reader
+  read_instance(const input& doc, const validation::grammar& grammar) {
+    // Namespace errors are syntax failures and cannot establish invalidity.
+    read_input(doc);
+    return session(doc, nullptr, true).parse_instance(doc.text, grammar);
+  }
 
   detail::expat::event_reader
   read_input(const input& doc, output_info* info) {

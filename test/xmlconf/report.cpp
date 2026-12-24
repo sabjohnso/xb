@@ -51,6 +51,19 @@ namespace xb::xmlconf_suite {
     const auto fallback =
         std::ranges::count_if(results, &test_result::syntax_only);
     if (fallback) line = "syntax only: " + std::to_string(fallback) + "\n";
+    std::map<std::string, std::vector<std::string>> failures;
+    for (const auto& result : results)
+      if (!result.validation_failure.empty())
+        failures[first_line(result.validation_failure)].push_back(result.id);
+    for (const auto& [reason, ids] : failures) {
+      line += "  ";
+      if (ids.size() > 1) line += std::to_string(ids.size()) + " cases (";
+      line += ids.front();
+      for (std::size_t i = 1; i < ids.size(); ++i)
+        line += ", " + ids[i];
+      if (ids.size() > 1) line += ")";
+      line += ": " + reason + "\n";
+    }
     if (output.passed + output.failed + output.not_checked)
       line += "output: " + std::to_string(output.passed) + " matched, " +
               std::to_string(output.failed) + " differed, " +

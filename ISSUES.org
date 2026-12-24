@@ -1915,7 +1915,7 @@ simplification and structural restrictions after reference resolution.
 Pair each negative with a valid near-neighbor. Keep unsupported and
 unreadable schemas separate from successful rejection.
 
-* PLANNED 59 XML suite failures in =dtd_parser=
+* RESOLVED 59 XML suite failures in =dtd_parser=
 :PROPERTIES:
 :CUSTOM_ID: issue-59
 :PLAN-REF: [[file:PLAN.org::#feature-report-dtd-load-failures-and-isolate-their-causes][Report DTD load failures and isolate their causes]]
@@ -1946,7 +1946,7 @@ failures by parser production and isolate parameter-entity processing from
 declaration parsing. Test duplicate type names at the translation stage
 separately from syntax errors.
 
-* PLANNED 60 Missed DTD validity violations
+* RESOLVED 60 Missed DTD validity violations
 :PROPERTIES:
 :CUSTOM_ID: issue-60
 :PLAN-REF: [[file:PLAN.org::#feature-enforce-dtd-validity-constraints][Enforce DTD validity constraints]]
@@ -1973,7 +1973,7 @@ Check declaration rules during DTD compilation and document-wide
 constraints at end of input. Keep DTD-only rules out of the generic XSD
 path.
 
-* PLANNED 61 Valid XML conformance documents rejected
+* RESOLVED 61 Valid XML conformance documents rejected
 :PROPERTIES:
 :CUSTOM_ID: issue-61
 :PLAN-REF: [[file:PLAN.org::#feature-preserve-valid-dtd-content-models-and-attributes][Preserve valid DTD content models and attributes]]

@@ -1856,14 +1856,14 @@ conversion rule. Preserve per-configuration stamps and copy-if-different.
 In a scratch build, verify that replacing only the generator triggers
 one regeneration and that the next unchanged build skips generation.
 
-* TODO DTD parsing and validation
+* DONE DTD parsing and validation
 :PROPERTIES:
 :CUSTOM_ID: epic-dtd-parsing-and-validation
 :END:
 Use XML conformance cases to distinguish DTD parsing, translation and
 validation failures. Cover each failure category with focused tests.
 
-** TODO Report DTD load failures and isolate their causes
+** DONE Report DTD load failures and isolate their causes
 :PROPERTIES:
 :CUSTOM_ID: feature-report-dtd-load-failures-and-isolate-their-causes
 :CLOSES: [[file:ISSUES.org::#issue-59][59 XML suite failures in =dtd_parser=]]
@@ -1873,7 +1873,7 @@ well-formedness fallback succeeds. Group failures by grammar production
 and reduce each to a minimal test case. Test parameter entity expansion
 separately from declaration parsing and duplicate types during translation.
 
-** TODO Enforce DTD validity constraints
+** DONE Enforce DTD validity constraints
 :PROPERTIES:
 :CUSTOM_ID: feature-enforce-dtd-validity-constraints
 :CLOSES: [[file:ISSUES.org::#issue-60][60 Missed DTD validity violations]]
@@ -1883,7 +1883,7 @@ Check declaration rules during DTD compilation and global constraints at
 end of input. Verify that namespace and syntax failures remain distinct
 and XSD validation is unchanged.
 
-** TODO Preserve valid DTD content models and attributes
+** DONE Preserve valid DTD content models and attributes
 :PROPERTIES:
 :CUSTOM_ID: feature-preserve-valid-dtd-content-models-and-attributes
 :CLOSES: [[file:ISSUES.org::#issue-61][61 Valid XML conformance documents rejected]]

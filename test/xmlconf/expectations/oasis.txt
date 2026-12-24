@@ -2,11 +2,4 @@
 # Each line: <test id> TAB <verdict of xb> TAB <reason>.
 # xb_xmlconf_suite --write-expectations writes this file.  Edit only
 # the reasons.
-o-p01pass2	invalid	the validator reports an unexpected element in a valid document
-o-p06pass1	invalid	the validator reports an unexpected element in a valid document
 o-p08pass1	valid	untriaged: xb accepted the document
-o-p54pass1	invalid	the validator reports incomplete content in a valid document
-o-p56pass1	invalid	the validator reports incomplete content in a valid document
-o-p57pass1	invalid	the validator reports incomplete content in a valid document
-o-p58pass1	invalid	the validator reports incomplete content in a valid document
-o-p60pass1	invalid	the validator reports an unexpected element in a valid document

@@ -187,6 +187,7 @@ TEST_CASE("a DTD that xb cannot read gets the well-formedness check of the "
       run_tests({test("u", test_type::valid, "unreadable-dtd.xml")}, proc);
   REQUIRE(results.size() == 1);
   CHECK(proc.validate_calls.size() == 1);
+  CHECK(results[0].detail == "cannot read the DTD: fake");
   CHECK(proc.well_formed_calls.size() == 1);
   CHECK(results[0].expected == verdict::valid);
   CHECK(results[0].actual == verdict::valid);
@@ -293,4 +294,47 @@ TEST_CASE(
       xb_processor().check_well_formed({many + "</doc>", doc.file, allowed});
   CHECK(limit.result == verdict::not_checked);
   CHECK(limit.detail == "external expansion limit");
+}
+
+TEST_CASE("Standalone is invalid only when an external declaration affects the "
+          "document") {
+  const fixtures allowed(data, data / "manifest.txt");
+  for (auto standalone : {"yes", "no"}) {
+    for (auto xml : {"<r/>", "<r a=' x '/>", "<r a='x'> </r>", "<r a='x'/>"}) {
+      auto dtd = allowed.load(data / "alpha/input.xml", "standalone.dtd").text;
+      const input doc{"<?xml version='1.0' standalone='" +
+                          std::string(standalone) +
+                          "'?><!DOCTYPE r SYSTEM 'standalone.dtd'>" + xml,
+                      data / "alpha/input.xml", allowed};
+      auto result = xb_processor{}.validate(dtd, doc);
+      CAPTURE(standalone, xml, result.detail);
+      CHECK(result.result == ((std::string_view(standalone) == "yes" &&
+                               std::string_view(xml) != "<r a='x'/>")
+                                  ? verdict::invalid
+                                  : verdict::valid));
+    }
+  }
+}
+
+TEST_CASE("Validation resolves external parameter entities only through the "
+          "manifest") {
+  const fixtures allowed(data, data / "manifest.txt");
+  auto file = data / "alpha/input.xml";
+  auto subset = allowed.load(file, "nested.dtd").text;
+  const input doc{"<!DOCTYPE doc SYSTEM 'nested.dtd'><doc><item/></doc>", file,
+                  allowed};
+  CHECK(xb_processor{}.validate(subset, doc).result == verdict::valid);
+  CHECK(xb_processor{}.validate(subset, {doc.text, file, {}}).result ==
+        verdict::not_checked);
+}
+
+TEST_CASE("PE paths are relative to the external subset that declared them") {
+  const fixtures allowed(data, data / "manifest.txt");
+  auto file = data / "input.xml";
+  auto subset = allowed.load(file, "alpha/nested.dtd").text;
+  const input doc{"<!DOCTYPE doc SYSTEM 'alpha/nested.dtd'><doc><item/></doc>",
+                  file, allowed};
+  auto result = xb_processor{}.validate(subset, doc);
+  INFO(result.detail);
+  CHECK(result.result == verdict::valid);
 }

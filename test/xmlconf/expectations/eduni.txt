@@ -11,8 +11,6 @@ hst-bh-006	not_checked	the catalog names a file that the suite does not have
 hst-lhs-007	not_checked	the catalog names a file that the suite does not have
 hst-lhs-008	not_checked	the catalog names a file that the suite does not have
 hst-lhs-009	not_checked	the catalog names a file that the suite does not have
-ht-ns10-047	invalid	untriaged: instance:4:1: /{http://www.w3.org/XML/1998/namespace}foo: The element is not declared.
-ht-ns10-048	invalid	untriaged: instance:5:1: /x/@{http://www.w3.org/XML/1998/namespace}foo: Undeclared attribute {http://www.w3.org/XML/1998/namespace}foo.
 ibm-invalid-P89-ibm89n06.xml	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 1: not well-formed (invalid token)
 ibm-invalid-P89-ibm89n07.xml	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 1: not well-formed (invalid token)
 ibm-invalid-P89-ibm89n08.xml	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 1: not well-formed (invalid token)
@@ -322,39 +320,8 @@ ibm-valid-P89-ibm89n04.xml	invalid	expat refuses a name character of XML 1.0 edi
 ibm-valid-P89-ibm89n05.xml	invalid	expat refuses a name character of XML 1.0 edition 5 (invalid token)
 invalid-sa-140	invalid	expat refuses a name character of XML 1.0 edition 5 (invalid token)
 invalid-sa-141	invalid	expat refuses a name character of XML 1.0 edition 5 (invalid token)
-rmt-e2e-15a	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15b	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15c	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15d	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15g	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15h	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-15k	invalid	the validator reports incomplete content in a valid document
-rmt-e2e-15l	invalid	the validator reports incomplete content in a valid document
-rmt-e2e-19	invalid	untriaged: instance:2:6: /foo: Text is not allowed here.
-rmt-e2e-20	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-24	invalid	the validator reports text that is not allowed in a valid document
-rmt-e2e-29	invalid	the validator reports xml:lang or xml:space as undeclared
-rmt-e2e-2a	valid	xb accepts a document that breaks a validity constraint
-rmt-e2e-2b	valid	xb accepts a document that breaks a validity constraint
 rmt-e2e-38	valid	Expat accepts an XML 1.1 external entity in an XML 1.0 document
-rmt-e2e-41	invalid	the validator reports xml:lang or xml:space as undeclared
-rmt-e2e-48	invalid	the validator reports text that is not allowed in a valid document
-rmt-e2e-9b	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-05b	invalid	the validator reports text that is not allowed in a valid document
-rmt-e3e-06a	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06b	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06c	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06d	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06e	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06f	valid	xb accepts a document that breaks a validity constraint
-rmt-e3e-06h	valid	xb accepts a document that breaks a validity constraint
-rmt-ns10-001	invalid	untriaged: instance:7:1: /{http://example.org/namespace}foo: The element is not declared.
-rmt-ns10-002	invalid	untriaged: instance:8:1: /{zarquon://example.org/namespace}foo: The element is not declared.
-rmt-ns10-003	invalid	untriaged: instance:7:1: /{http://example.org/namespace#apples}foo: The element is not declared.
-rmt-ns10-007	invalid	untriaged: instance:17:1: /foo/bar[1]: Unexpected element bar. No element is allowed here.
-rmt-ns10-008	invalid	untriaged: instance:17:1: /foo/bar[1]: Unexpected element bar. No element is allowed here.
-x-ibm-1-0.5-valid-P04-ibm04av01.xml	invalid	xb cannot read the DTD: dtd_parser: unexpected character '..'
-x-ibm-1-0.5-valid-P05-ibm05v04.xml	invalid	the validator reports text that is not allowed in a valid document
+x-ibm-1-0.5-valid-P04-ibm04av01.xml	invalid	Expat refuses a fifth-edition name in both the DTD and the XML input
 x-rmt5-014	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 2: not well-formed (invalid token)
 x-rmt5-016	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 3: not well-formed (invalid token)
 x-rmt5-019	invalid	untriaged: the document has no DOCTYPE; well-formedness check: XML parse error at line 2: not well-formed (invalid token)

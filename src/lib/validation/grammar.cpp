@@ -117,6 +117,9 @@ namespace xb::validation {
         // types are visible to xsi:type (XSD 1.1 Part 1, 3.3.4.1).
         out_.type_ids = std::move(type_ids_);
         for (const auto& schema : schemas_.schemas()) {
+          if (schema.dtd_rules())
+            for (const auto& element : schema.elements())
+              out_.dtd_elements.emplace(element.name(), schema.dtd_rules());
           for (const auto& type : schema.simple_types())
             if (type.anonymous()) out_.type_ids.erase(type.name());
           for (const auto& type : schema.complex_types())

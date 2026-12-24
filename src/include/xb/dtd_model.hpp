@@ -1,8 +1,15 @@
 #pragma once
 
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
+
+namespace xb {
+  struct dtd_validity_error : std::invalid_argument {
+    using std::invalid_argument::invalid_argument;
+  };
+} // namespace xb
 
 namespace xb::dtd {
 
@@ -72,6 +79,7 @@ namespace xb::dtd {
     std::string value;
     std::string system_id;
     std::string public_id;
+    std::string notation{};
   };
 
   // -- Document ---------------------------------------------------------------
@@ -80,6 +88,7 @@ namespace xb::dtd {
     std::vector<element_decl> elements;
     std::vector<attlist_decl> attlists;
     std::vector<entity_decl> entities;
+    std::vector<std::string> notations{};
   };
 
 } // namespace xb::dtd

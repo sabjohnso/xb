@@ -2,5 +2,3 @@
 # Each line: <test id> TAB <verdict of xb> TAB <reason>.
 # xb_xmlconf_suite --write-expectations writes this file.  Edit only
 # the reasons.
-valid-sa-090	invalid	the validator reports incomplete content in a valid document
-valid-sa-092	invalid	the validator reports an unexpected element in a valid document

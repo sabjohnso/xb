@@ -1,0 +1,1 @@
+<!ELEMENT r (r*)><!ATTLIST r a NMTOKEN 'x'>

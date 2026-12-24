@@ -249,3 +249,48 @@ TEST_CASE("dtd parser: processing instructions are skipped", "[dtd_parser]") {
   )");
   REQUIRE(doc.elements.size() == 1);
 }
+
+TEST_CASE(
+    "DTD names, Nmtokens and normalized defaults use their own productions") {
+  auto d = dtd_parser{}.parse("<!ELEMENT ID (ANY)*><!ELEMENT ANY EMPTY>"
+                              "<!ATTLIST ID xml:space (preserve|default) "
+                              "'default' n (1|.x) #FIXED '&#49;'>");
+  REQUIRE(d.elements.at(0).content.particle);
+  CHECK(d.elements.at(0).content.particle->quant == quantifier::zero_or_more);
+  CHECK(d.elements.at(0).content.particle->children.at(0).name == "ANY");
+  CHECK(d.attlists.at(0).attributes.at(0).name == "xml:space");
+  CHECK(d.attlists.at(0).attributes.at(1).default_value == "1");
+}
+
+TEST_CASE("parameter entities supply declarations, content, attributes and "
+          "conditional sections") {
+  auto d = dtd_parser{}.parse(
+      "<!ENTITY % child '<!ELEMENT a EMPTY>'>%child;"
+      "<!ENTITY % model '(a+)'><!ENTITY % spec '%model;'>"
+      "<!ENTITY % attrs 'n CDATA #IMPLIED'><!ENTITY % use 'INCLUDE'>"
+      "<![%use;[<!ELEMENT r %spec;><!ATTLIST r %attrs;>]]>"
+      "<![IGNORE[<!ELEMENT bad bogus>]]>");
+  REQUIRE(d.elements.size() == 2);
+  CHECK(d.elements[1].content.particle->children.at(0).quant ==
+        quantifier::one_or_more);
+  CHECK(d.attlists.at(0).attributes.at(0).name == "n");
+  CHECK_THROWS(dtd_parser{}.parse("<!ENTITY % x SYSTEM 'unavailable'>%x;"));
+  CHECK_THROWS(dtd_parser{}.parse("<!ELEMENT r (#PCDATA|a)>"));
+}
+
+TEST_CASE("PE replacement boundaries must nest with declarations, groups and "
+          "conditional sections") {
+  for (auto bad : {"<!ENTITY % e '(r'><!ELEMENT r %e;)>",
+                   "<!ENTITY % e '>'><!ELEMENT r EMPTY %e;",
+                   "<!ENTITY % e 'INCLUDE['><![%e;<!ELEMENT r EMPTY>]]>"}) {
+    CHECK_THROWS_AS(dtd_parser{}.parse(bad), xb::dtd_validity_error);
+  }
+  CHECK_NOTHROW(dtd_parser{}.parse("<!ENTITY % e '(r)'><!ELEMENT r %e;>"));
+  CHECK_NOTHROW(dtd_parser{}.parse("<!ENTITY % e '('><!ELEMENT r EMPTY>"));
+}
+
+TEST_CASE(
+    "unused PE fragments inside ignored sections do not affect validity") {
+  CHECK_NOTHROW(dtd_parser{}.parse(
+      "<!ENTITY % e '('><![IGNORE[%e;]]><!ELEMENT r EMPTY>"));
+}

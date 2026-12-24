@@ -118,3 +118,122 @@ TEST_CASE("a PI in the internal subset precedes notation declarations") {
                             false)
             .result == verdict::valid);
 }
+
+TEST_CASE(
+    "DTD validity pairs distinguish declaration and instance constraints") {
+  auto check = [](const std::string& declarations, const std::string& xml,
+                  verdict expected) {
+    auto outcome = xb_processor{}.validate(
+        declarations, document("<!DOCTYPE r [" + declarations + "]>" + xml));
+    INFO(declarations << xml << outcome.detail);
+    CHECK(outcome.result == expected);
+  };
+  const std::string any = "<!ELEMENT r ANY>";
+  for (auto bad :
+       {"<!ELEMENT r EMPTY>", "<!ATTLIST r a ID #IMPLIED b ID #IMPLIED>",
+        "<!ATTLIST r a ID 'x'>", "<!ATTLIST r a (x|x) #IMPLIED>",
+        "<!ATTLIST r a NOTATION (n) #IMPLIED>",
+        "<!NOTATION n SYSTEM 's'><!NOTATION n SYSTEM 't'>",
+        "<!ENTITY x SYSTEM 's' NDATA n>",
+        "<!ATTLIST r xml:space CDATA #IMPLIED>"}) {
+    check(any + bad, "<r/>", verdict::invalid);
+  }
+  check(any + "<!NOTATION n SYSTEM 's'><!ENTITY x SYSTEM 's' NDATA n>"
+              "<!ATTLIST r a NOTATION (n) #IMPLIED b ID #IMPLIED xml:space "
+              "(preserve|default) #IMPLIED>",
+        "<r a='n' b='x'/>", verdict::valid);
+  for (auto type : {"IDREF", "IDREFS", "NMTOKEN", "NMTOKENS", "ENTITY",
+                    "ENTITIES", "(x|y)"}) {
+    auto prefix = any +
+                  "<!NOTATION n SYSTEM 's'><!ENTITY x SYSTEM 's' NDATA "
+                  "n><!ATTLIST r id ID #IMPLIED a " +
+                  type;
+    check(prefix + " 'bad!'>", "<r id='x' a='x'/>", verdict::invalid);
+    check(prefix + " 'x'>", "<r id='x' a='x'/>", verdict::valid);
+  }
+  for (auto model : {"(a|b)*", "(#PCDATA|a|b)*", "ANY"}) {
+    auto decl = std::string("<!ELEMENT r ") + model +
+                "><!ELEMENT a EMPTY><!ELEMENT b EMPTY>";
+    check(decl, "<r/>", verdict::valid);
+    check(decl, "<r><b/><a/><b/></r>", verdict::valid);
+    check(decl, "<r><c/></r>", verdict::invalid);
+  }
+  auto mixed = std::string(
+      "<!ELEMENT r (#PCDATA|r)*><!ATTLIST r xml:lang CDATA #FIXED '&#97;'>");
+  check(mixed, "<r>hi<r/>there</r>", verdict::valid);
+  check(mixed, "<r xml:lang='b'/>", verdict::invalid);
+  check("<!ELEMENT r (#PCDATA|r|r)*>", "<r/>", verdict::invalid);
+  for (auto text : {" ", "<!--a-->", "<?x y?>", "&e;", "<![CDATA[]]>"}) {
+    check("<!ELEMENT r EMPTY><!ENTITY e ''>",
+          std::string("<r>") + text + "</r>", verdict::invalid);
+    check(any + "<!ENTITY e ''>", std::string("<r>") + text + "</r>",
+          verdict::valid);
+  }
+  auto ids = any + "<!ATTLIST r id ID #IMPLIED refs IDREFS #IMPLIED>";
+  check(ids, "<r refs='a b'><r id='a'/><r id='b'/></r>", verdict::valid);
+  check(ids, "<r refs='a b'><r id='a'/></r>", verdict::invalid);
+  check(ids, "<r id='a'><r id='a'/></r>", verdict::invalid);
+  check(any + "<!ELEMENT x EMPTY>", "<x/>", verdict::invalid);
+  check(any + "<!ATTLIST r n NMTOKENS #IMPLIED>", "<r n='x&#9;y'/>",
+        verdict::invalid);
+  check(any + "<!ATTLIST r n NMTOKENS #IMPLIED>", "<r n='x y'/>",
+        verdict::valid);
+}
+
+TEST_CASE("element content distinguishes literal spaces from character "
+          "references and CDATA") {
+  for (auto text : {" ", "&#32;", "<![CDATA[ ]]>", "<!--x-->", "<?x?>"}) {
+    const std::string subset = "<!ELEMENT r (r*)>";
+    auto result = xb_processor{}.validate(
+        subset, document("<!DOCTYPE r [" + subset + "]><r>" + text + "</r>"));
+    CAPTURE(text);
+    CHECK(result.result == ((std::string_view(text) == "&#32;" ||
+                             std::string_view(text) == "<![CDATA[ ]]>")
+                                ? verdict::invalid
+                                : verdict::valid));
+  }
+}
+
+TEST_CASE("Syntax and namespace errors cannot satisfy declaration validity "
+          "failures") {
+  for (auto text : {"<r>", "<r p:x='1'/>"}) {
+    CHECK(xb_processor{}
+              .validate("<!ELEMENT r EMPTY><!ELEMENT r ANY>", document(text))
+              .result == verdict::not_checked);
+  }
+}
+
+TEST_CASE("ENTITY, ENTITIES and NOTATION use the declared sets") {
+  const std::string base =
+      "<!ELEMENT r ANY><!NOTATION n SYSTEM 'n'><!NOTATION other SYSTEM 's'>"
+      "<!ENTITY x SYSTEM 'x' NDATA n><!ENTITY y SYSTEM 'y'>";
+  auto check = [&](std::string type, std::string value, verdict expected) {
+    const auto subset = base + "<!ATTLIST r a " + type + " #REQUIRED>";
+    const auto xml = "<!DOCTYPE r [" + subset + "]><r a='" + value + "'/>";
+    auto result = xb_processor{}.validate(subset, document(xml));
+    CAPTURE(type, value, result.detail);
+    CHECK(result.result == expected);
+  };
+  check("ENTITY", "x", verdict::valid);
+  check("ENTITY", "y", verdict::invalid);
+  check("ENTITIES", "x x", verdict::valid);
+  check("ENTITIES", "x missing", verdict::invalid);
+  check("NOTATION (n)", "n", verdict::valid);
+  check("NOTATION (n)", "other", verdict::invalid);
+  check("NOTATION (n|other)", "n", verdict::valid);
+  check("NOTATION (n|missing)", "n", verdict::invalid);
+  check("NOTATION (n|n)", "n", verdict::invalid);
+}
+
+TEST_CASE(
+    "NOTATION defaults must be legal even when the document overrides them") {
+  for (auto value : {"n", "other"}) {
+    const auto subset = std::string("<!ELEMENT r ANY><!NOTATION n SYSTEM 'n'>"
+                                    "<!ATTLIST r a NOTATION (n) '") +
+                        value + "'>";
+    auto result = xb_processor{}.validate(
+        subset, document("<!DOCTYPE r [" + subset + "]><r a='n'/>"));
+    CHECK(result.result ==
+          (std::string_view(value) == "n" ? verdict::valid : verdict::invalid));
+  }
+}

@@ -1,3 +1,4 @@
+#include "../dtd_instance.hpp"
 #include <xb/validation/document_check.hpp>
 
 #include <xb/expat_reader.hpp>
@@ -107,6 +108,22 @@ namespace xb::validation {
     std::string failure;
     auto reader = parse(xml, failure);
     if (reader) {
+      const auto& compiled = detail::grammar_access::compiled(g);
+      if (!compiled.dtd_elements.empty() &&
+          compiled.dtd_elements.size() == compiled.global_elements.size()) {
+        reader.reset();
+        try {
+          auto lexical =
+              xb::detail::expat::dtd_instance{}.parse_instance(xml, g);
+          return validate_events(lexical, g, max_errors);
+        } catch (const invalid_document& e) {
+          std::vector<validation_error> errors;
+          if (!max_errors || *max_errors) errors.push_back(e.error());
+          return validated(true, std::move(errors));
+        } catch (const schema_input_error& e) {
+          return not_well_formed(e.what());
+        }
+      }
       return validate_events(*reader, g, max_errors);
     } else {
       return not_well_formed(std::move(failure));

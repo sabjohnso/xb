@@ -82,6 +82,10 @@ namespace xb::detail::expat {
     explicit event_reader(std::vector<event> events)
         : events_(std::move(events)) {}
 
+    // A DTD matches lexical names, with a fixed binding for xml only.
+    void
+    qualify_xml_names();
+
     event_reader(const event_reader&) = delete;
     event_reader&
     operator=(const event_reader&) = delete;
@@ -178,6 +182,8 @@ namespace xb::detail::expat {
 
     static void XMLCALL
     on_start_ns_decl(void*, const char*, const char*);
+
+  protected:
     static void XMLCALL
     on_start_element(void*, const char*, const char**);
     static void XMLCALL

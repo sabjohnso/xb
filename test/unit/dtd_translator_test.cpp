@@ -1,4 +1,6 @@
+#include <xb/dtd_parser.hpp>
 #include <xb/dtd_translator.hpp>
+#include <xb/namespace_uri.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -41,7 +43,7 @@ TEST_CASE("dtd translate: EMPTY element", "[dtd_translator]") {
   CHECK(ct->content().kind == xb::content_kind::empty);
 }
 
-// -- ANY element -> complex_type (empty content, best approx) -----------------
+// -- ANY element -> mixed content with a strict wildcard -----------------
 
 TEST_CASE("dtd translate: ANY element", "[dtd_translator]") {
   dd::element_decl ed;
@@ -421,4 +423,49 @@ TEST_CASE("dtd translate: FIXED attribute has fixed_value",
   REQUIRE(!ct->attributes().empty());
   CHECK(ct->attributes()[0].fixed_value.has_value());
   CHECK(ct->attributes()[0].fixed_value.value() == "1.0");
+}
+
+TEST_CASE(
+    "DTD enumeration names cannot collide with element or sibling types") {
+  auto s = dtd_translate(dtd_parser{}.parse(
+      "<!ELEMENT a EMPTY><!ELEMENT b EMPTY>"
+      "<!ATTLIST a a (x|y) #IMPLIED><!ATTLIST b a (z) #IMPLIED>"));
+  CHECK(s.schemas().at(0).simple_types().size() == 2);
+}
+
+TEST_CASE("translation repeats the whole choice and qualifies XML attributes") {
+  for (auto model : {"(#PCDATA|a|b)*", "(a|b)*"}) {
+    auto s = dtd_translate(
+        dtd_parser{}.parse(std::string("<!ELEMENT r ") + model +
+                           "><!ATTLIST r xml:lang CDATA #IMPLIED>"));
+    auto t = s.find_complex_type({"", "rType"});
+    REQUIRE(t);
+    CHECK(t->attributes().at(0).name == qname(namespace_uri::xml, "lang"));
+    auto& group = *std::get<complex_content>(t->content().detail).content_model;
+    REQUIRE(group.particles().size() == 1);
+    auto& p = group.particles()[0];
+    CHECK(p.occurs.min_occurs == 0);
+    CHECK(p.occurs.is_unbounded());
+    auto& choice = *std::get<std::unique_ptr<model_group>>(p.term);
+    CHECK(choice.compositor() == compositor_kind::choice);
+    CHECK(choice.particles().at(0).occurs.max_occurs == 1);
+  }
+}
+
+TEST_CASE(
+    "ANY uses a strict repeated wildcard and fixed values are normalized") {
+  auto model = dtd_parser{}.parse(
+      "<!ELEMENT r ANY><!ATTLIST r xml:lang CDATA #FIXED '&#97;'>");
+  REQUIRE(model.elements.at(0).content.kind == dd::content_kind::any);
+  CHECK(model.attlists.at(0).attributes.at(0).default_value == "a");
+  auto s = dtd_translate(model);
+  auto t = s.find_complex_type({"", "rType"});
+  REQUIRE(t);
+  CHECK(t->mixed());
+  CHECK(t->attributes().at(0).fixed_value == "a");
+  auto& group = *std::get<complex_content>(t->content().detail).content_model;
+  auto& p = group.particles().at(0);
+  CHECK(std::get<wildcard>(p.term).process == process_contents::strict);
+  CHECK(p.occurs.min_occurs == 0);
+  CHECK(p.occurs.is_unbounded());
 }

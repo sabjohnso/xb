@@ -1,3 +1,7 @@
+#include "dtd_rules.hpp"
+#include "xml_names.hpp"
+#include <algorithm>
+#include <utility>
 #include <xb/dtd_translator.hpp>
 #include <xb/namespace_uri.hpp>
 
@@ -7,6 +11,80 @@
 namespace xb {
 
   namespace {
+
+    using at = dtd::attribute_type;
+
+    using dtd::xml_name;
+
+    bool
+    lexical(at type, std::string_view value,
+            const std::unordered_set<std::string>* unparsed = nullptr) {
+      if (type == at::cdata) return true;
+      const bool list =
+          type == at::idrefs || type == at::entities || type == at::nmtokens;
+      const bool token = type == at::nmtoken || type == at::nmtokens ||
+                         type == at::enumeration;
+      // XML 1.0 [6]-[8] use a literal space between normalized tokens.
+      for (;;) {
+        auto end = list ? value.find(' ') : value.npos;
+        auto word = value.substr(0, end);
+        if (!(token ? is_xml_nmtoken(word) : is_xml_name(word))) return false;
+        if (unparsed && (type == at::entity || type == at::entities) &&
+            !unparsed->contains(std::string(word)))
+          return false;
+        if (end == value.npos) return true;
+        value.remove_prefix(end + 1);
+      }
+    }
+
+    void
+    unique(const std::vector<std::string>& names, const std::string& where) {
+      std::unordered_set<std::string_view> seen;
+      for (const auto& name : names)
+        if (!seen.insert(name).second)
+          throw dtd_validity_error("Duplicate " + name + " in " + where);
+    }
+
+    // XML 1.0 §§3.3.1-2. A default must be syntactically legal even
+    // when overridden. Entity membership is checked only on actual use.
+    void
+    check_default(const dtd::attribute_def& a) {
+      if (a.dflt == dtd::default_kind::value ||
+          a.dflt == dtd::default_kind::fixed) {
+        if (a.type == at::id || !lexical(a.type, a.default_value) ||
+            (!a.enum_values.empty() &&
+             std::ranges::find(a.enum_values, a.default_value) ==
+                 a.enum_values.end()))
+          throw dtd_validity_error("Invalid default for " + a.name);
+      }
+    }
+
+    struct attribute_constraints {
+      bool id = false, notation = false;
+      std::unordered_set<std::string> seen;
+
+      void
+      check(const dtd::attribute_def& a, bool empty,
+            const std::unordered_set<std::string>& notations) {
+        unique(a.enum_values, a.name);
+        check_default(a);
+        if (a.name == "xml:space" &&
+            (a.type != at::enumeration ||
+             std::ranges::any_of(a.enum_values, [](auto& token) {
+               return token != "preserve" && token != "default";
+             })))
+          throw dtd_validity_error("Invalid xml:space declaration");
+        if (a.type == at::id && std::exchange(id, true))
+          throw dtd_validity_error("Multiple ID attributes");
+        if (a.type == at::notation) {
+          if (empty || std::exchange(notation, true))
+            throw dtd_validity_error("Invalid NOTATION attribute " + a.name);
+          for (auto& value : a.enum_values)
+            if (!notations.contains(value))
+              throw dtd_validity_error("Undeclared notation " + value);
+        }
+      }
+    };
 
     struct translator {
       schema result;
@@ -20,17 +98,42 @@ namespace xb {
       // Element index: name -> element_decl
       std::unordered_map<std::string, const dtd::element_decl*> elem_map;
 
+      std::shared_ptr<dtd::rules> rules = std::make_shared<dtd::rules>();
+      std::size_t next_enum = 0;
+
       explicit translator(const dtd::document& d) : doc(d) {
-        // Build attribute map (multiple ATTLISTs for same element are merged)
-        for (const auto& al : doc.attlists) {
-          for (const auto& ad : al.attributes) {
-            attr_map[al.element_name].push_back(&ad);
+        unique(doc.notations, "NOTATION declarations");
+        std::unordered_set<std::string> notations(doc.notations.begin(),
+                                                  doc.notations.end());
+        for (auto& e : doc.entities) {
+          if (!e.is_parameter && e.value.starts_with("&#"))
+            rules->references.insert("&" + e.name + ";");
+          if (!e.notation.empty()) {
+            if (!notations.contains(e.notation))
+              throw dtd_validity_error("Undeclared notation " + e.notation);
+            rules->unparsed.insert(e.name);
           }
         }
-        // Build element index
-        for (const auto& ed : doc.elements) {
-          elem_map[ed.name] = &ed;
+        for (auto& ed : doc.elements) {
+          if (!elem_map.emplace(ed.name, &ed).second)
+            throw dtd_validity_error("Duplicate element " + ed.name);
+          unique(ed.content.mixed_names, ed.name);
+          rules->kinds.emplace(xml_name(ed.name), ed.content.kind);
         }
+        std::unordered_map<std::string, attribute_constraints> constraints;
+        for (auto& al : doc.attlists) {
+          auto& state = constraints[al.element_name];
+          auto owner = xml_name(al.element_name);
+          for (auto& a : al.attributes) {
+            // XML 1.0 §3.3: the first binding of an attribute wins.
+            if (state.seen.insert(a.name).second) {
+              state.check(a, rules->empty(owner), notations);
+              attr_map[al.element_name].push_back(&a);
+              rules->attributes[owner].emplace(xml_name(a.name), a.type);
+            }
+          }
+        }
+        result.set_dtd_rules(rules);
       }
 
       // Map DTD attribute type to XSD type qname
@@ -54,10 +157,10 @@ namespace xb {
           case dtd::attribute_type::entities:
             return qname(namespace_uri::xsd, "ENTITIES");
           case dtd::attribute_type::notation:
-            return qname(namespace_uri::xsd, "NOTATION");
           case dtd::attribute_type::enumeration: {
             // Create a simple type with enumeration facets
-            std::string type_name = ad.name + "Type";
+            std::string type_name =
+                "DtdEnumeration" + std::to_string(++next_enum);
             qname tn("", type_name);
             facet_set facets;
             facets.enumeration = ad.enum_values;
@@ -79,7 +182,7 @@ namespace xb {
 
         for (const auto* ad : it->second) {
           attribute_use au;
-          au.name = qname("", ad->name);
+          au.name = xml_name(ad->name);
           au.type_name = attr_type_qname(*ad);
           au.required = (ad->dflt == dtd::default_kind::required);
 
@@ -134,7 +237,7 @@ namespace xb {
       translate_particle(const dtd::content_particle& cp,
                          std::vector<particle>& particles) {
         if (cp.kind == dtd::particle_kind::name) {
-          qname elem_name("", cp.name);
+          auto elem_name = xml_name(cp.name);
           qname type_name = resolve_child_type(cp.name);
           particles.emplace_back(element_decl(elem_name, type_name),
                                  quantifier_occurrence(cp.quant));
@@ -158,7 +261,7 @@ namespace xb {
       void
       translate_element(const dtd::element_decl& ed) {
         std::string type_name_str = ed.name + "Type";
-        qname elem_name("", ed.name);
+        auto elem_name = xml_name(ed.name);
         qname type_name("", type_name_str);
 
         if (translated_types.count(ed.name)) return;
@@ -176,10 +279,13 @@ namespace xb {
           }
 
           case dtd::content_kind::any: {
-            // ANY = complex type with empty content (best approximation)
-            content_type ct;
+            model_group model(compositor_kind::sequence);
+            model.add_particle(particle(wildcard{}, occurrence{0, unbounded}));
+            complex_content cc(qname{}, derivation_method::restriction,
+                               std::move(model));
+            content_type ct(content_kind::mixed, std::move(cc));
             result.add_complex_type(complex_type(
-                type_name, false, false, std::move(ct), std::move(attrs)));
+                type_name, false, true, std::move(ct), std::move(attrs)));
             result.add_element(element_decl(elem_name, type_name));
             break;
           }
@@ -199,12 +305,15 @@ namespace xb {
               // Mixed content with child elements
               std::vector<particle> particles;
               for (const auto& name : ed.content.mixed_names) {
-                qname child_name("", name);
+                auto child_name = xml_name(name);
                 qname child_type = resolve_child_type(name);
-                particles.emplace_back(element_decl(child_name, child_type),
-                                       occurrence{0, unbounded});
+                particles.emplace_back(element_decl(child_name, child_type));
               }
-              model_group mg(compositor_kind::choice, std::move(particles));
+              model_group mg(compositor_kind::sequence);
+              mg.add_particle(
+                  particle(std::make_unique<model_group>(
+                               compositor_kind::choice, std::move(particles)),
+                           occurrence{0, unbounded}));
               complex_content cc(qname{}, derivation_method::restriction,
                                  std::move(mg));
               content_type ct(content_kind::mixed, std::move(cc));
@@ -230,9 +339,14 @@ namespace xb {
                                        : compositor_kind::sequence;
 
             std::vector<particle> particles;
-            for (const auto& child : root_cp.children) {
-              translate_particle(child, particles);
-            }
+            if (root_cp.quant != dtd::quantifier::one ||
+                root_cp.kind == dtd::particle_kind::name) {
+              comp = compositor_kind::sequence;
+              translate_particle(root_cp, particles);
+            } else
+              for (const auto& child : root_cp.children) {
+                translate_particle(child, particles);
+              }
 
             model_group mg(comp, std::move(particles));
             complex_content cc(qname{}, derivation_method::restriction,
@@ -258,6 +372,16 @@ namespace xb {
     };
 
   } // namespace
+
+  bool
+  dtd::rules::accepts(const qname& element, const qname& attribute,
+                      std::string_view value) const {
+    auto owner = attributes.find(element);
+    if (owner == attributes.end()) return true;
+    auto found = owner->second.find(attribute);
+    return found == owner->second.end() ||
+           lexical(found->second, value, &unparsed);
+  }
 
   schema_set
   dtd_translate(const dtd::document& doc) {
