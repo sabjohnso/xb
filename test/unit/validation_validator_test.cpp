@@ -2537,9 +2537,10 @@ namespace {
     std::vector<std::size_t> indexes(alphabet.size());
     for (std::size_t i = 0; i < indexes.size(); ++i)
       indexes[i] = i;
-    std::stable_sort(
-        indexes.begin(), indexes.end(),
-        [&](std::size_t a, std::size_t b) { return keys[a] < keys[b]; });
+    std::sort(indexes.begin(), indexes.end(),
+              [&](std::size_t a, std::size_t b) {
+                return std::pair{keys[a], a} < std::pair{keys[b], b};
+              });
     std::string order;
     for (const std::size_t i : indexes)
       order += alphabet[i];

@@ -1970,10 +1970,11 @@ namespace {
                         [picks](const std::vector<std::size_t>& keys) {
                           std::vector<std::size_t> order(picks.size());
                           std::iota(order.begin(), order.end(), std::size_t{0});
-                          std::stable_sort(order.begin(), order.end(),
-                                           [&](std::size_t l, std::size_t r) {
-                                             return keys[l] < keys[r];
-                                           });
+                          std::sort(order.begin(), order.end(),
+                                    [&](std::size_t l, std::size_t r) {
+                                      return std::pair{keys[l], l} <
+                                             std::pair{keys[r], r};
+                                    });
                           std::vector<pick> out;
                           for (const auto i : order) {
                             out.push_back(picks[i]);
