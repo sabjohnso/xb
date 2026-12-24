@@ -17,6 +17,7 @@ namespace xb {
     const std::string wsdl_ns = "http://schemas.xmlsoap.org/wsdl/";
     const std::string soap11b_ns = "http://schemas.xmlsoap.org/wsdl/soap/";
     const std::string soap12b_ns = "http://schemas.xmlsoap.org/wsdl/soap12/";
+
     // -- Namespace predicates -------------------------------------------------
 
     bool
