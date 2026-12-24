@@ -16,6 +16,9 @@ namespace fs = std::filesystem;
 
 static const std::string xb_cli = STRINGIFY(XB_CLI);
 static const std::string schema_dir = STRINGIFY(XB_SCHEMA_DIR);
+static const std::string probe_compiler = "\"" XB_CXX_COMPILER
+                                          "\" -std=c++20 -I\"" +
+                                          schema_dir + "/../src/include\" ";
 
 // Portable exit code extraction: WEXITSTATUS on POSIX, raw value on Windows
 static int
@@ -928,8 +931,7 @@ static_assert(std::is_same_v<decltype(std::declval<Stream_owned>().element(0)), 
 static_assert(std::is_same_v<decltype(discriminate({})), std::variant<Item_view<level>>>);
 )";
     out.close();
-    CHECK(std::system(("c++ -std=c++20 -fsyntax-only -I" + schema_dir +
-                       "/../src/include " + dir + "/probe.cpp")
+    CHECK(std::system((probe_compiler + "-fsyntax-only " + dir + "/probe.cpp")
                           .c_str()) == 0);
   }
   CHECK(run_cli(command + " --validation-level=unknown") == 1);
@@ -1065,8 +1067,7 @@ int main() {
   }
 }
 )";
-  REQUIRE(std::system(("c++ -std=c++20 -I" + schema_dir + "/../src/include " +
-                       dir + "/probe.cpp -o " + dir + "/probe")
+  REQUIRE(std::system((probe_compiler + dir + "/probe.cpp -o " + dir + "/probe")
                           .c_str()) == 0);
   CHECK(std::system((dir + "/probe").c_str()) == 0);
   std::ofstream(dir + "/schema.xsd")
@@ -1201,8 +1202,7 @@ int main() {
 )probe";
   REQUIRE(run_cli("generate --header-only --encoding=" + dir + "/msg.xml -o " +
                   dir + " " + dir + "/schema.xsd") == 0);
-  REQUIRE(std::system(("c++ -std=c++20 -I" + schema_dir + "/../src/include " +
-                       dir + "/probe.cpp -o " + dir + "/probe")
+  REQUIRE(std::system((probe_compiler + dir + "/probe.cpp -o " + dir + "/probe")
                           .c_str()) == 0);
   CHECK(std::system((dir + "/probe").c_str()) == 0);
   cleanup_dir(dir);

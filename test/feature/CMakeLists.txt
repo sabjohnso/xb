@@ -39,6 +39,7 @@ target_link_libraries(xb_cli_test PRIVATE Catch2::Catch2WithMain)
 target_compile_features(xb_cli_test PRIVATE cxx_std_${xb_CXX_STANDARD})
 target_compile_definitions(xb_cli_test PRIVATE
   XB_CLI=$<TARGET_FILE:xb::cli>
+  XB_CXX_COMPILER="${CMAKE_CXX_COMPILER}"
   XB_SCHEMA_DIR=${PROJECT_SOURCE_DIR}/schema)
 # The test invokes the xb CLI at runtime — ensure it is built first.
 if(xb_HAVE_RE2)
