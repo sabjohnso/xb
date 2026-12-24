@@ -63,7 +63,8 @@ function(xb_generate_test_vectors)
       "xb_generate_test_vectors: neither xb nor xb::cli target found")
   endif()
 
-  set(output_dir "${CMAKE_CURRENT_BINARY_DIR}/xb_test_vectors/${XB_TV_TARGET}/$<CONFIG>")
+  set(output_root "${CMAKE_CURRENT_BINARY_DIR}/xb_test_vectors/${XB_TV_TARGET}")
+  set(output_dir "${output_root}/$<CONFIG>")
   set(stamp_dir "${CMAKE_BINARY_DIR}/_xb_tv_stamps/${XB_TV_TARGET}/$<CONFIG>")
   set(tmp_dir "${CMAKE_BINARY_DIR}/_xb_tv_tmp/${XB_TV_TARGET}/$<CONFIG>")
 
@@ -109,6 +110,10 @@ function(xb_generate_test_vectors)
       COMMENT "Generating test vectors for ${element}"
       VERBATIM)
 
+    # CTestDeps' TARGET_FILE dependency also checks sources with an empty
+    # CONFIG. BYPRODUCTS marks only the actual configuration paths as generated.
+    set_source_files_properties("${output_root}/${element}_test.cpp"
+      PROPERTIES GENERATED TRUE)
     list(APPEND gen_sources "${out_file}")
     list(APPEND gen_stamps "${stamp}")
   endforeach()

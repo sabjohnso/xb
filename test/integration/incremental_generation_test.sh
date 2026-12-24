@@ -31,6 +31,8 @@ xb_generate_cpp(TARGET heartbeat
 xb_generate_test_vectors(TARGET vectors
   SCHEMAS "${XB_SOURCE}/test/feature/test_vectors_schema.xsd"
   ELEMENTS measurement NAMESPACE "http://example.com/tvtest")
+# Exercise the TARGET_FILE dependency that CTestDeps evaluates at configure time.
+add_custom_target(check_vectors DEPENDS "$<TARGET_FILE:vectors>")
 add_custom_target(check_generation DEPENDS heartbeat_generate heartbeat_xsd vectors_generate)
 CMAKE
 
