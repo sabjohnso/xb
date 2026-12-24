@@ -320,12 +320,12 @@ Optional:
 ## Building
 
 ```sh
-cmake --preset <preset-name>
+cmake -S . -B build -G "Ninja Multi-Config"
 cmake --build build --config Release
 ```
 
-Available presets: `gcc-12`, `gcc-13`, `clang-16`, `clang-17`, `clang-18`,
-`clang-20` (defined in `CMakeUserPresets.json`).
+With CMake 3.25 or later, `cmake --preset ci` configures the CI build.
+Use `build-ci` in place of `build` in subsequent commands for that preset.
 
 ## Testing
 
@@ -346,7 +346,7 @@ The optional module `test/xsts` runs the
 through xb. It is off by default. To turn it on:
 
 ```sh
-cmake --preset <preset-name> -Dxb_BUILD_XSTS=ON
+cmake -S . -B build -G "Ninja Multi-Config" -Dxb_BUILD_XSTS=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release -L xsts --output-on-failure
 ```
@@ -457,7 +457,7 @@ and preview it locally:
 
 ```sh
 pip install mkdocs-material
-cmake --preset default -Dxb_BUILD_DOCS=ON
+cmake -S . -B build -G "Ninja Multi-Config" -Dxb_BUILD_DOCS=ON
 cmake --build build --config Release --target xb_docs
 ```
 

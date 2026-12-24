@@ -43,10 +43,11 @@ auto port = server.listening_port();  // actual assigned port
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `bind_address` | `string` | `"0.0.0.0"` | IP address to bind to |
+| `bind_address` | `string` | `"127.0.0.1"` | IP address to bind to |
 | `port` | `uint16_t` | `8080` | Port number (0 for OS-assigned) |
 | `path` | `string` | `"/"` | URL path to serve on |
 | `backlog` | `int` | `16` | TCP listen backlog |
+| `max_request_bytes` | `size_t` | 16 MiB | Larger request bodies receive HTTP 413 |
 
 ## Shutdown
 
@@ -82,55 +83,36 @@ The listener detects the SOAP version from the incoming Content-Type:
 | `text/xml` | SOAP 1.1 | `SOAPAction` HTTP header |
 | `application/soap+xml` | SOAP 1.2 | `action` parameter in Content-Type |
 
-## Complete Example
+## Local round trip
 
-A server and client communicating over HTTP on localhost:
+This example echoes a SOAP envelope on loopback. The default HTTP client
+blocks private destinations. Allow them only for this local client and
+disable redirects to keep the request on the selected endpoint.
 
 ```cpp
 #include <xb/http_listener.hpp>
 #include <xb/http_transport.hpp>
-#include <xb/soap_envelope.hpp>
-#include <xb/wsdl_support.hpp>
+#include <string>
 #include <thread>
 
-// Server handler
-xb::soap::envelope
-handle_request(const std::string& action,
-               const xb::soap::envelope& request) {
-    auto input = xb::service::parse_body_element<MyRequestType>(
-        request.body.front(), read_my_request_type);
-
-    MyResponseType output = process(input);
-
-    auto body = xb::service::make_body_element(
-        xb::qname{ns, "MyResponse"}, output, write_response);
-
-    xb::soap::envelope response;
-    response.version = request.version;
-    response.body.push_back(body);
-    return response;
-}
-
 int main() {
-    // Start server
-    xb::service::http_listener server(
-        {.bind_address = "127.0.0.1", .port = 0});
-    auto port = server.listening_port();
+    xb::service::http_listener server({.port = 0});
+    std::jthread worker([&](std::stop_token stop) {
+        std::stop_callback shutdown(stop, [&] { server.stop(); });
+        server.serve([](const std::string&, const xb::soap::envelope& request) {
+            return request;
+        });
+    });
 
-    std::thread server_thread([&] { server.serve(handle_request); });
-
-    // Make client call
-    xb::service::http_transport client;
-    std::string endpoint = "http://127.0.0.1:" + std::to_string(port);
-
+    xb::service::http_options opts;
+    opts.follow_redirects = false;
+    opts.block_private_destinations = false;
+    xb::service::http_transport client(opts);
+    auto endpoint = "http://127.0.0.1:" + std::to_string(server.listening_port());
     xb::soap::envelope request;
-    // ... build request ...
-    auto response = client.call(endpoint, "MyAction", request);
-    xb::service::check_fault(response);
-
-    // Shutdown
-    server.stop();
-    server_thread.join();
+    request.body.push_back({xb::qname{"urn:example", "Ping"}, {}, {}});
+    auto response = client.call(endpoint, "urn:example:ping", request);
+    return response.body == request.body ? 0 : 1;
 }
 ```
 

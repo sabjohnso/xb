@@ -17,7 +17,7 @@ xb_add_library(
 target_link_libraries(my_app PRIVATE my_types)
 ```
 
-The runtime library (`xb::library` or `xb::header`) is linked transitively — your
+The runtime library (`xb::library`) is linked transitively — your
 consuming target only needs to link `my_types`.
 
 ### Parameters
@@ -29,7 +29,7 @@ consuming target only needs to link `my_types`.
 | `ENCODING` | No* | BES file for binary encoding |
 | `WSDL` | No* | WSDL file for client/server code generation |
 | `WSDL_MODE` | No | `client`, `server`, or `both` (default) |
-| `MODE` | No | `HEADER_ONLY` (single .hpp), `FILE_PER_TYPE`, or `SPLIT` (default) |
+| `MODE` | No | `HEADER_ONLY` (default, single .hpp), `FILE_PER_TYPE`, or `SPLIT` |
 | `BINARY_ONLY` | No | Suppress XML type generation (BES-only mode) |
 | `TYPE_MAP` | No | Custom type mapping file |
 | `NAMESPACE_MAP` | No | Namespace URI-to-C++ mappings |
@@ -38,11 +38,11 @@ consuming target only needs to link `my_types`.
 | `FIELD_STYLE` | No | Naming style for fields |
 | `ENUM_STYLE` | No | Naming style for enum values |
 
-*At least one of `SCHEMAS`, `ENCODING`, or `WSDL` is required.
+\*Supply `SCHEMAS` or `WSDL`. For BES alone, supply both `ENCODING` and `BINARY_ONLY`.
 
 ### Output Modes
 
-=== "Header Only"
+=== "Header Only (Default)"
 
     Generates a single `.hpp` file with all types inline:
 
@@ -64,7 +64,7 @@ consuming target only needs to link `my_types`.
       MODE FILE_PER_TYPE)
     ```
 
-=== "Split (Default)"
+=== "Split"
 
     Generates separate `.hpp` and `.cpp` files:
 
@@ -197,6 +197,6 @@ various configurations:
 Build examples with:
 
 ```sh
-cmake -Dxb_BUILD_EXAMPLES=ON --preset default
+cmake -S . -B build -G "Ninja Multi-Config" -Dxb_BUILD_EXAMPLES=ON
 cmake --build build --config Release
 ```

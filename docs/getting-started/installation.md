@@ -22,30 +22,25 @@
 ### 1. Clone the repository
 
 ```sh
-git clone https://github.com/sbj/xb.git
+git clone https://github.com/sabjohnso/xb.git
 cd xb
 ```
 
 ### 2. Configure
 
-xb ships a default CMake preset using Ninja Multi-Config. To configure with
-the default preset:
+From the repository root, configure a multi-configuration build with
+CMake 3.21 or later. To select a compiler, append
+`-DCMAKE_CXX_COMPILER=clang++` on the first configure.
 
 ```sh
-cmake --preset default
+cmake -S . -B build -G "Ninja Multi-Config"
 ```
 
-Or configure manually to select a specific compiler:
-
-```sh
-cmake -G "Ninja Multi-Config" -B build \
-  -DCMAKE_CXX_COMPILER=clang++ \
-  -DCMAKE_CXX_FLAGS="-Wall -Wextra -pedantic -Werror" \
-  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-```
-
-You can also create your own `CMakeUserPresets.json` with compiler-specific
-presets that inherit from `default`.
+The repository also provides a `ci` preset. Its version 6 preset file
+requires CMake 3.25 or later. If you use `cmake --preset ci`, replace
+`build` with `build-ci` in steps 3 through 5. For local compiler presets,
+create a `CMakeUserPresets.json` that inherits from the hidden `multi`
+preset and sets a separate `binaryDir` for each compiler.
 
 !!! warning "Compiler restrictions"
     - Do not use GCC with `RelWithDebInfo` (sanitizers are broken).
@@ -98,7 +93,7 @@ Or using FetchContent:
 ```cmake
 include(FetchContent)
 FetchContent_Declare(xb
-  GIT_REPOSITORY https://github.com/sbj/xb.git
+  GIT_REPOSITORY https://github.com/sabjohnso/xb.git
   GIT_TAG        v0.18.0)
 FetchContent_MakeAvailable(xb)
 

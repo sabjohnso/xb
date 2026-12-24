@@ -37,14 +37,22 @@ xb_add_library(
 ### Generated Client
 
 The generated client class wraps SOAP envelope construction, transport
-calls, fault checking, and response parsing:
+calls, fault checking, and response parsing. The default transport blocks
+loopback. This local example uses a fixed endpoint and disables redirects
+so the exception applies only to the example server.
 
 ```cpp
 #include <weather.hpp>
 #include <weather_port_client.hpp>
 
-xb::service::http_transport transport;
-xb::client::weather_port_client client(transport, "http://localhost:8080/");
+#include <xb/http_transport.hpp>
+#include <iostream>
+
+xb::service::http_options opts;
+opts.follow_redirects = false;
+opts.block_private_destinations = false;
+xb::service::http_transport transport(opts);
+xb::client::weather_port_client client(transport, "http://127.0.0.1:8080/");
 
 weather::get_temperature req;
 req.city = "Springfield";
@@ -237,7 +245,9 @@ responses, and exception-to-fault conversion. See
 ## Complete Example
 
 See `examples/wsdl-client/` for a working example with separate client and
-server executables communicating over HTTP on localhost:
+server executables communicating over HTTP on localhost. Run these commands
+from `build/examples/wsdl-client/Release/` after a Ninja Multi-Config Release
+build. The client allows loopback only for the exact URL shown here.
 
 ```sh
 # Terminal 1: start the server

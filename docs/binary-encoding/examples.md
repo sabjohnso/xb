@@ -4,7 +4,7 @@ xb ships four progressive examples in the `examples/` directory. Build them
 with:
 
 ```sh
-cmake -Dxb_BUILD_EXAMPLES=ON --preset default
+cmake -S . -B build -G "Ninja Multi-Config" -Dxb_BUILD_EXAMPLES=ON
 cmake --build build --config Release
 ```
 

@@ -85,7 +85,7 @@ xb::wsa::addressing_headers wsa_headers;
 // Register — headers are extracted automatically during processing
 xb::wsa::register_wsa_handlers(pipeline, wsa_headers);
 
-pipeline.process(env.headers);
+pipeline.process(env);
 
 // wsa_headers is now populated
 ```

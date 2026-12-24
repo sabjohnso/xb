@@ -49,15 +49,20 @@ Create a file `addressbook.xsd`:
 xb generate --header-only -o gen/ addressbook.xsd
 ```
 
-This produces `gen/addressbook.hpp` containing C++ structs for `Address`,
-`Person`, and the root `addressbook` element, plus `read()` and `write()`
-functions for XML serialization.
+The generated `gen/addressbook.hpp` defines `address`, `person`, and
+`addressbook_type` in the `addressbook` namespace. The free functions
+`read_addressbook_type` and `write_addressbook_type` handle the root
+element's contents.
 
 ### Using CMake
 
-Add to your `CMakeLists.txt`:
+To generate the header as part of the build, save this as `CMakeLists.txt`
+beside the schema. This uses an installed copy of xb and runs the generator
+automatically.
 
 ```cmake
+cmake_minimum_required(VERSION 3.21)
+project(contacts LANGUAGES CXX)
 find_package(xb REQUIRED)
 
 xb_add_library(
@@ -66,10 +71,15 @@ xb_add_library(
   MODE HEADER_ONLY)
 
 add_executable(my_app main.cpp)
+target_compile_features(my_app PRIVATE cxx_std_20)
 target_link_libraries(my_app PRIVATE addressbook_types)
 ```
 
 ## 3. Use the Generated Types
+
+Save this as `main.cpp`. The reader takes XML text. Advance it to the root
+element before calling the generated function. When writing, supply the
+root element and its namespace around the generated content.
 
 ```cpp
 #include <addressbook.hpp>
@@ -77,17 +87,22 @@ target_link_libraries(my_app PRIVATE addressbook_types)
 #include <xb/ostream_writer.hpp>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 
 int main() {
     // Read an XML document
     std::ifstream input("contacts.xml");
-    auto reader = xb::expat_reader(input);
-    auto book = addressbook::addressbook::read(reader);
+    if (!input) return 1;
+    std::string xml{std::istreambuf_iterator<char>(input), {}};
+    xb::expat_reader reader(xml);
+    reader.read();
+    auto book = addressbook::read_addressbook_type(reader);
 
     // Access typed fields
-    for (const auto& person : book.person) {
+    for (const auto& person : book.person_) {
         std::cout << person.name << "\n";
-        std::cout << "  " << person.address.city << "\n";
+        std::cout << "  " << person.address_.city << "\n";
         if (person.email) {
             std::cout << "  " << *person.email << "\n";
         }
@@ -95,34 +110,31 @@ int main() {
 
     // Write back to XML
     std::ofstream output("output.xml");
-    auto writer = xb::ostream_writer(output);
-    addressbook::addressbook::write(writer, book);
+    if (!output) return 1;
+    xb::ostream_writer writer(output);
+    const std::string ns = "http://example.com/addressbook";
+    writer.start_element(xb::qname{ns, "addressbook"});
+    writer.namespace_declaration("", ns);
+    addressbook::write_addressbook_type(book, writer);
+    writer.end_element();
 }
 ```
 
-## 4. Generate a Sample Document
+## 4. Build and Run
 
-Don't have an XML file yet? Generate one from the schema:
+With the CMake project above, run these commands from the schema directory.
+The first command creates a sample input file.
 
 ```sh
-xb sample-doc --element addressbook addressbook.xsd
+xb sample-doc --element addressbook addressbook.xsd > contacts.xml
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/my_app
+xb validate --schema addressbook.xsd output.xml
 ```
 
-This produces a minimal conforming XML instance:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<ab:addressbook xmlns:ab="http://example.com/addressbook">
-  <ab:person>
-    <ab:name>string</ab:name>
-    <ab:address>
-      <ab:street>string</ab:street>
-      <ab:city>string</ab:city>
-      <ab:zip>string</ab:zip>
-    </ab:address>
-  </ab:person>
-</ab:addressbook>
-```
+The program prints the person's name and city and writes the address book
+to `output.xml`. The final command checks the output against the schema.
 
 ## What's Next?
 

@@ -15,14 +15,17 @@ namespace, with cryptographic operations in `xb::wss::crypto`.
 
 ### Username Token
 
+The token defaults to PasswordDigest. The following example explicitly
+selects PasswordText. Use it only over a protected connection. For a digest,
+compute the password field as shown [below](#password-digest-authentication).
+
 ```cpp
 #include <xb/wss.hpp>
 
 xb::wss::username_token token;
 token.username = "alice";
 token.password = "secret";
-token.password_type = xb::wss::password_type_text;
-// or: token.password_type = xb::wss::password_type_digest;
+token.password_type = xb::wss::password_text_type;
 ```
 
 ### X.509 Binary Security Token
@@ -31,7 +34,7 @@ For certificate-based authentication:
 
 ```cpp
 xb::wss::binary_security_token bst;
-bst.value_type = xb::wss::x509v3_value_type;
+bst.value_type = xb::wss::x509_token_type;
 bst.encoding_type = xb::wss::base64_encoding_type;
 bst.value = base64_encoded_cert;
 ```
@@ -53,8 +56,8 @@ xb::soap::envelope env;
 // ... build envelope ...
 
 xb::wss::security_header security;
-security.username_token = token;
-security.timestamp = ts;
+security.username = token;
+security.ts = ts;
 
 xb::wss::add_security_header(env, security);
 ```
@@ -64,11 +67,11 @@ xb::wss::add_security_header(env, security);
 ```cpp
 #include <xb/wss_headers.hpp>
 
-xb::wss::security_header security =
+auto received =
     xb::wss::extract_security_header(env);
 
-if (security.username_token) {
-    std::cout << "User: " << security.username_token->username << "\n";
+if (received.username) {
+    std::cout << "User: " << received.username->username << "\n";
 }
 ```
 
@@ -81,7 +84,7 @@ xb::soap::header_pipeline pipeline;
 xb::wss::security_header wss_headers;
 
 xb::wss::register_wss_handlers(pipeline, wss_headers);
-pipeline.process(env.headers);
+pipeline.process(env);
 ```
 
 ## Cryptographic Operations
@@ -112,22 +115,21 @@ auto nonce = crypto::random_bytes(16);
 
 ### Password Digest Authentication
 
-The WS-Security password digest is computed as:
+`compute_password_digest` defaults to SHA-256. It decodes the Base64 nonce
+before hashing and returns the digest in Base64. For a peer that requires
+the OASIS UsernameToken Profile 1.0 SHA-1 calculation, explicitly set
+`token.digest_algorithm` to `crypto::hash_algorithm::sha1` before the call.
 
-```
-Base64(SHA-1(Nonce + Created + Password))
-```
+Use the current UTC timestamp for `created_timestamp` and supply the
+password separately. The example uses the `crypto` alias above.
 
 ```cpp
-auto nonce = crypto::random_bytes(16);
-std::string nonce_b64 = base64_encode(nonce);
-std::string created = "2024-01-15T10:30:00Z";
+#include <xb/xml_value.hpp>
 
 xb::wss::username_token token;
 token.username = "alice";
+token.nonce = xb::format_base64_binary(crypto::random_bytes(16));
+token.created = created_timestamp;
 token.password = crypto::compute_password_digest(
-    nonce_b64, created, "secret");
-token.password_type = xb::wss::password_type_digest;
-token.nonce = nonce_b64;
-token.created = created;
+    *token.nonce, *token.created, password, token.digest_algorithm);
 ```

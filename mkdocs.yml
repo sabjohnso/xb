@@ -2,7 +2,7 @@ site_name: xb
 site_description: XML databinding & binary encoding for C++20
 site_url: https://xb.dev
 
-repo_url: https://github.com/sbj/xb
+repo_url: https://github.com/sabjohnso/xb
 repo_name: xb
 
 theme:

@@ -47,6 +47,13 @@ xb::service::http_transport client(opts);
 | `ca_bundle` | `string` | `""` | Path to CA certificate bundle |
 | `client_cert` | `string` | `""` | Path to client TLS certificate |
 | `client_key` | `string` | `""` | Path to client TLS private key |
+| `max_redirects` | `long` | `5` | Maximum redirects to follow |
+| `max_response_bytes` | `size_t` | 64 MiB | Maximum response body size |
+| `block_private_destinations` | `bool` | `true` | Block loopback and other private destinations |
+
+The [local weather client](wsdl.md#generated-client) makes an exception
+for its fixed loopback endpoint and disables redirects for that request.
+Keep the default destination checks for untrusted URLs.
 
 ## TLS / Mutual Authentication
 

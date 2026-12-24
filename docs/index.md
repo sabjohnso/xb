@@ -92,22 +92,20 @@ Any pair of XSD, RELAX NG, RNC, and DTD can be converted:
 
 ## Quick Example
 
-Given an XSD schema, xb generates C++ types you can use immediately:
+With the [quick start](getting-started/quick-start.md) schema and an XML
+string named `xml`, read the address book and print each person's city.
 
 ```cpp
-#include <generated_types.hpp>
+#include <addressbook.hpp>
+#include <xb/expat_reader.hpp>
+#include <iostream>
 
-// Deserialize from XML
-auto reader = xb::expat_reader(input_stream);
-auto order = purchase_order::read(reader);
-
-// Access typed fields
-std::cout << order.ship_to.name << "\n";
-std::cout << order.items.size() << " items\n";
-
-// Serialize back to XML
-auto writer = xb::ostream_writer(output_stream);
-purchase_order::write(writer, order);
+xb::expat_reader reader(xml);
+reader.read();
+auto book = addressbook::read_addressbook_type(reader);
+for (const auto& person : book.person_) {
+    std::cout << person.address_.city << "\n";
+}
 ```
 
 For binary protocols, BES generates zero-copy view types:

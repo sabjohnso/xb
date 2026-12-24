@@ -19,7 +19,8 @@
 
 int
 main(int argc, char* argv[]) {
-  std::string endpoint = "http://127.0.0.1:8080/";
+  constexpr auto local_endpoint = "http://127.0.0.1:8080/";
+  std::string endpoint = local_endpoint;
   if (argc > 1) endpoint = argv[1];
 
   std::vector<std::string> cities;
@@ -30,7 +31,13 @@ main(int argc, char* argv[]) {
     cities = {"Springfield", "Shelbyville", "Atlantis"};
   }
 
-  xb::service::http_transport transport;
+  xb::service::http_options options;
+  if (endpoint == local_endpoint) {
+    // Keep the loopback exception confined to the example server.
+    options.follow_redirects = false;
+    options.block_private_destinations = false;
+  }
+  xb::service::http_transport transport(options);
   xb::client::weather_port_client client(transport, endpoint);
 
   for (const auto& city : cities) {
