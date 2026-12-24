@@ -7699,3 +7699,53 @@ TEST_CASE("element_bindings: the whole write statements of a simple element "
         "b::write_anon_type(value, writer);\n"
         "writer.end_element();\n");
 }
+
+TEST_CASE("imported types and header dependencies follow the output mode",
+          "[codegen][binding]") {
+  const auto ss = parse_schemas({types_schema_a, R"(
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="urn:a"
+           xmlns="urn:b" targetNamespace="urn:b">
+  <xs:import namespace="urn:a"/>
+  <xs:complexType name="Entry"><xs:sequence>
+    <xs:element name="child" type="a:T"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="item" type="Entry"/>
+  <xs:element name="number" type="a:Num"/>
+</xs:schema>)"});
+  const auto types = default_types();
+  for (auto mode : {output_mode::header_only, output_mode::split,
+                    output_mode::file_per_type}) {
+    codegen_options options;
+    options.mode = mode;
+    options.header_suffix = ".hxx";
+    const codegen generator(ss, types, options);
+    const auto bindings = generator.element_bindings();
+    const auto number = binding_named(bindings, "number");
+    CHECK(number.cpp_type == "a::num");
+    CHECK(number.header == "b.hxx");
+
+    const auto files = generator.generate();
+    const auto* header = find_file_ending_with(
+        files, mode == output_mode::file_per_type ? "b_entry.hxx" : "b.hxx");
+    REQUIRE(header);
+    const auto* entry = find_struct(*header, "entry");
+    REQUIRE(entry);
+    REQUIRE(entry->fields.size() == 1);
+    CHECK(entry->fields.front().type == "a::t");
+
+    std::vector<std::string> paths;
+    for (const auto& include : header->includes)
+      paths.push_back(include.path);
+    std::vector<std::string> expected;
+    if (mode == output_mode::file_per_type) {
+      expected = {"\"xb/xml_reader.hpp\"", "\"xb/xml_writer.hpp\"",
+                  "\"a.hxx\""};
+    } else {
+      expected = {"\"a.hxx\"", "\"xb/xml_io.hpp\"", "\"xb/xml_reader.hpp\""};
+      if (mode == output_mode::header_only)
+        expected.push_back("\"xb/xml_value.hpp\"");
+      expected.push_back("\"xb/xml_writer.hpp\"");
+    }
+    CHECK(paths == expected);
+  }
+}

@@ -2414,7 +2414,7 @@ signature in a namespace across all contributing files. Keep distinct
 named parse functions where necessary. Compile one-file and two-file cases
 in both orders and exercise both aliases.
 
-* PLANNED 77 Duplicated resolver and include setup
+* RESOLVED 77 Duplicated resolver and include setup
 :PROPERTIES:
 :CUSTOM_ID: issue-77
 :PLAN-REF: [[file:PLAN.org::#feature-centralize-resolver-construction-and-name-include-options][Centralize resolver construction and name include options]]

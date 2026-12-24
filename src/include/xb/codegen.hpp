@@ -56,6 +56,8 @@ namespace xb {
   };
 
   class codegen {
+    struct resolver_factory;
+
     const schema_set& schemas_;
     const type_map& types_;
     codegen_options options_;

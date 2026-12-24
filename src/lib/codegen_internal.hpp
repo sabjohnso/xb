@@ -93,41 +93,31 @@ namespace xb {
 
   using field_plan = std::vector<field_plan_entry>;
 
-  struct type_resolver {
+  struct resolver_context {
     const schema_set& schemas;
     const type_map& types;
-    const codegen_options& options;
+    const std::map<qname, qname>& union_owners;
+    const std::map<qname, std::string>& type_rename_map;
+    const std::set<std::string>& all_namespaces;
+    const std::set<qname>* cycle_types;
     const std::string& current_ns;
     std::set<std::string>& referenced_namespaces;
-    const std::map<qname, qname>* union_owners = nullptr;
-    const std::set<qname>* cycle_types = nullptr;
-    const std::set<std::string>* all_namespaces = nullptr;
-    const std::set<std::string>* schema_type_names = nullptr;
-    const std::map<qname, std::string>* type_rename_map = nullptr;
+    const std::set<std::string>* schema_type_names;
+  };
 
-    // The same resolver with other options.  The caller keeps `other`
-    // alive.  This is the only place that lists all the members, so a new
-    // member cannot be lost in a copy.
+  struct type_resolver : resolver_context {
+    const codegen_options& options;
+
+    // Keep the context, including the file's dependency collector.
     type_resolver
     with_options(const codegen_options& other) const {
-      return {schemas,
-              types,
-              other,
-              current_ns,
-              referenced_namespaces,
-              union_owners,
-              cycle_types,
-              all_namespaces,
-              schema_type_names,
-              type_rename_map};
+      return {*this, other};
     }
 
     qname
     union_owner(const qname& name) const {
-      if (union_owners) {
-        auto it = union_owners->find(name);
-        if (it != union_owners->end()) return it->second;
-      }
+      auto it = union_owners.find(name);
+      if (it != union_owners.end()) return it->second;
       return name;
     }
 
@@ -143,10 +133,8 @@ namespace xb {
 
     std::string
     type_name(const qname& name) const {
-      if (type_rename_map) {
-        auto it = type_rename_map->find(name);
-        if (it != type_rename_map->end()) return it->second;
-      }
+      auto it = type_rename_map.find(name);
+      if (it != type_rename_map.end()) return it->second;
       return apply_naming(name.local_name(), naming_category::type_,
                           options.naming);
     }
@@ -314,8 +302,8 @@ namespace xb {
 
     std::string
     resolve_namespace(const std::string& ns_uri) const {
-      if (options.ns_style == namespace_style::short_name && all_namespaces)
-        return default_namespace_for(ns_uri, *all_namespaces, options);
+      if (options.ns_style == namespace_style::short_name)
+        return default_namespace_for(ns_uri, all_namespaces, options);
       return cpp_namespace_for(ns_uri, options);
     }
   };

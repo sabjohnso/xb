@@ -1893,14 +1893,14 @@ category of false rejection. Verify that mixed content and declared XML
 attributes pass in valid examples and that minimal invalid variants
 still fail.
 
-* TODO Code generator configuration
+* DONE Code generator configuration
 :PROPERTIES:
 :CUSTOM_ID: epic-code-generator-configuration
 :END:
 Separate shared generator settings from per-file inputs. Verify that
 each output mode produces the same files as before the refactoring.
 
-** TODO Centralize resolver construction and name include options
+** DONE Centralize resolver construction and name include options
 :PROPERTIES:
 :CUSTOM_ID: feature-centralize-resolver-construction-and-name-include-options
 :CLOSES: [[file:ISSUES.org::#issue-77][77 Duplicated resolver and include setup]]

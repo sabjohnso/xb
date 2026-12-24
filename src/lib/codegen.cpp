@@ -26,6 +26,27 @@ namespace xb {
     namespace_uris(const schema_set&);
   } // namespace
 
+  struct codegen::resolver_factory {
+    const codegen& generator;
+    const std::set<std::string>& namespaces;
+    const std::set<qname>* cycle_types;
+
+    type_resolver
+    make(const std::string& current_ns, std::set<std::string>& referenced,
+         const std::set<std::string>* names) const {
+      return {{.schemas = generator.schemas_,
+               .types = generator.types_,
+               .union_owners = generator.union_owners_,
+               .type_rename_map = generator.cpp_names_,
+               .all_namespaces = namespaces,
+               .cycle_types = cycle_types,
+               .current_ns = current_ns,
+               .referenced_namespaces = referenced,
+               .schema_type_names = names},
+              generator.options_};
+    }
+  };
+
   codegen::codegen(const schema_set& schemas, const type_map& types,
                    codegen_options options)
       : schemas_(schemas), types_(types), options_(std::move(options)) {
@@ -62,9 +83,8 @@ namespace xb {
     const auto namespaces = namespace_uris(schemas);
     std::set<std::string> referenced;
     const std::string outside;
-    const type_resolver resolver{
-        schemas_,       types_,  options_,    outside, referenced,
-        &union_owners_, nullptr, &namespaces, nullptr, &cpp_names_};
+    const resolver_factory resolvers{*this, namespaces, nullptr};
+    const auto resolver = resolvers.make(outside, referenced, nullptr);
     std::set<std::tuple<std::string, std::string, bool>> signatures;
     std::map<std::vector<qname>, qname> owners;
     for (const auto& schema : schemas.schemas())
@@ -1678,21 +1698,6 @@ namespace xb {
       return to_snake_case(cleaned);
     }
 
-    void
-    add_cross_namespace_includes(std::set<std::string>& includes,
-                                 const std::set<std::string>& referenced_ns,
-                                 const std::vector<schema>& schemas,
-                                 const std::string& header_suffix = ".hpp") {
-      for (const auto& ref_ns : referenced_ns) {
-        for (const auto& s : schemas) {
-          if (s.target_namespace() == ref_ns) {
-            std::string filename = ns_stem(ref_ns) + header_suffix;
-            includes.insert("\"" + filename + "\"");
-          }
-        }
-      }
-    }
-
     bool
     has_enum_decl(const std::vector<cpp_decl>& declarations) {
       return std::any_of(declarations.begin(), declarations.end(),
@@ -1760,6 +1765,43 @@ namespace xb {
       return std::any_of(elements.begin(), elements.end(), is_bound_element);
     }
 
+    struct include_request {
+      // References make both choices mandatory in a designated initializer.
+      const output_mode& mode;
+      const file_kind& kind;
+      const std::set<std::string>& referenced_namespaces;
+      const std::vector<cpp_decl>& declarations;
+      std::string self_header = {};
+      bool has_bindings = false;
+    };
+
+    struct include_context {
+      const std::vector<schema>& schemas;
+      const std::string& header_suffix;
+
+      std::vector<cpp_include>
+      compute_includes(const include_request& request) const;
+
+      void
+      add_cross_namespace_includes(
+          std::set<std::string>& includes,
+          const std::set<std::string>& referenced_ns) const;
+    };
+
+    void
+    include_context::add_cross_namespace_includes(
+        std::set<std::string>& includes,
+        const std::set<std::string>& referenced_ns) const {
+      for (const auto& ref_ns : referenced_ns) {
+        for (const auto& s : schemas) {
+          if (s.target_namespace() == ref_ns) {
+            std::string filename = ns_stem(ref_ns) + header_suffix;
+            includes.insert("\"" + filename + "\"");
+          }
+        }
+      }
+    }
+
     // The includes of one file. `has_bindings` is true for the main header
     // of a schema that has a bound element (has_bound_element), and false
     // for any other file. The bindings of the global elements
@@ -1767,13 +1809,8 @@ namespace xb {
     // functions, so such a header includes xb/xml_io.hpp. This is the one
     // place of that rule.
     std::vector<cpp_include>
-    compute_includes(const std::set<std::string>& referenced_namespaces,
-                     const std::vector<schema>& schemas,
-                     const std::vector<cpp_decl>& declarations,
-                     file_kind kind = file_kind::header,
-                     const std::string& self_header = "",
-                     const std::string& hdr_suffix = ".hpp",
-                     bool has_bindings = false) {
+    include_context::compute_includes(const include_request& request) const {
+      const auto& declarations = request.declarations;
       std::set<std::string> includes;
 
       if (std::ranges::any_of(declarations, [](const cpp_decl& d) {
@@ -1789,9 +1826,10 @@ namespace xb {
           }))
         includes.insert("<xb/decimal_digits.hpp>");
 
-      if (kind == file_kind::source) {
+      if (request.kind == file_kind::source) {
         // Source file: include self header + runtime
-        if (!self_header.empty()) includes.insert("\"" + self_header + "\"");
+        if (!request.self_header.empty())
+          includes.insert("\"" + request.self_header + "\"");
         if (has_function_decl(declarations)) {
           includes.insert("\"xb/xml_value.hpp\"");
           includes.insert("\"xb/xml_io.hpp\"");
@@ -1830,22 +1868,12 @@ namespace xb {
           includes.insert("<string_view>");
         }
 
-        // Check if functions are inline or just declarations
-        bool has_non_inline_fn = false;
-        for (const auto& decl : declarations) {
-          if (auto* fn = std::get_if<cpp_function>(&decl)) {
-            if (!fn->is_inline) {
-              has_non_inline_fn = true;
-              break;
-            }
-          }
-        }
         if (has_function_decl(declarations)) {
           // Always include reader/writer headers — needed for function
           // parameter types in both declarations and definitions
           includes.insert("\"xb/xml_reader.hpp\"");
           includes.insert("\"xb/xml_writer.hpp\"");
-          if (!has_non_inline_fn) {
+          if (request.mode == output_mode::header_only) {
             // All functions inline (header_only mode): also include
             // value/io headers needed for function bodies
             includes.insert("\"xb/xml_value.hpp\"");
@@ -1863,10 +1891,9 @@ namespace xb {
           includes.insert("\"xb/json_value.hpp\"");
         }
 
-        add_cross_namespace_includes(includes, referenced_namespaces, schemas,
-                                     hdr_suffix);
+        add_cross_namespace_includes(includes, request.referenced_namespaces);
 
-        if (has_bindings) includes.insert("\"xb/xml_io.hpp\"");
+        if (request.has_bindings) includes.insert("\"xb/xml_io.hpp\"");
       }
 
       std::vector<cpp_include> result;
@@ -4599,23 +4626,16 @@ namespace xb {
 
     // Collect all namespace URIs for default_namespace_for() disambiguation
     const std::set<std::string> all_namespaces = namespace_uris(schemas_);
+    const resolver_factory resolvers{*this, all_namespaces, &cycle_types};
+    const include_context context{schemas_.schemas(), options_.header_suffix};
 
     for (const auto& s : schemas_.schemas()) {
       std::set<std::string> referenced_namespaces;
 
       const auto& names = names_by_namespace_.at(s.target_namespace());
 
-      const type_resolver resolver{.schemas = schemas_,
-                                   .types = types_,
-                                   .options = options_,
-                                   .current_ns = s.target_namespace(),
-                                   .referenced_namespaces =
-                                       referenced_namespaces,
-                                   .union_owners = &union_owners_,
-                                   .cycle_types = &cycle_types,
-                                   .all_namespaces = &all_namespaces,
-                                   .schema_type_names = &names,
-                                   .type_rename_map = &cpp_names_};
+      const auto resolver =
+          resolvers.make(s.target_namespace(), referenced_namespaces, &names);
       check_mappings(s, resolver);
 
       // Convert cycle qnames to C++ names using the rename map
@@ -4792,10 +4812,12 @@ namespace xb {
         ns.name = ns_name;
         ns.declarations = std::move(ordered_types);
 
-        auto includes =
-            compute_includes(referenced_namespaces, schemas_.schemas(),
-                             ns.declarations, file_kind::header, "",
-                             options_.header_suffix, has_bound_element(s));
+        auto includes = context.compute_includes(
+            {.mode = options_.mode,
+             .kind = file_kind::header,
+             .referenced_namespaces = referenced_namespaces,
+             .declarations = ns.declarations,
+             .has_bindings = has_bound_element(s)});
 
         cpp_file file;
         file.filename = header_filename;
@@ -4824,10 +4846,12 @@ namespace xb {
         ns.name = ns_name;
         ns.declarations = std::move(ordered_types);
 
-        auto header_includes =
-            compute_includes(referenced_namespaces, schemas_.schemas(),
-                             ns.declarations, file_kind::header, "",
-                             options_.header_suffix, has_bound_element(s));
+        auto header_includes = context.compute_includes(
+            {.mode = options_.mode,
+             .kind = file_kind::header,
+             .referenced_namespaces = referenced_namespaces,
+             .declarations = ns.declarations,
+             .has_bindings = has_bound_element(s)});
 
         // If we extracted forward declarations, emit a _fwd header
         if (!fwd_decls.empty()) {
@@ -4849,9 +4873,12 @@ namespace xb {
                                  cpp_include{"\"" + fwd_filename + "\""});
         }
 
-        auto source_includes = compute_includes(
-            referenced_namespaces, schemas_.schemas(), ns.declarations,
-            file_kind::source, header_filename, options_.header_suffix);
+        auto source_includes = context.compute_includes(
+            {.mode = options_.mode,
+             .kind = file_kind::source,
+             .referenced_namespaces = referenced_namespaces,
+             .declarations = ns.declarations,
+             .self_header = header_filename});
 
         cpp_file header;
         header.filename = header_filename;
@@ -4954,8 +4981,10 @@ namespace xb {
           // Compute includes for this type's declarations
           std::set<std::string> empty_ns_refs;
           auto type_includes =
-              compute_includes(empty_ns_refs, schemas_.schemas(), group.decls,
-                               file_kind::header, "", options_.header_suffix);
+              context.compute_includes({.mode = options_.mode,
+                                        .kind = file_kind::header,
+                                        .referenced_namespaces = empty_ns_refs,
+                                        .declarations = group.decls});
 
           // Add includes for cross-type dependencies within the namespace
           std::set<std::string> deps;
@@ -5018,9 +5047,8 @@ namespace xb {
             if (file.kind == file_kind::header &&
                 file.filename != header_filename) {
               std::set<std::string> inc_set;
-              add_cross_namespace_includes(inc_set, referenced_namespaces,
-                                           schemas_.schemas(),
-                                           options_.header_suffix);
+              context.add_cross_namespace_includes(inc_set,
+                                                   referenced_namespaces);
               for (auto& inc : inc_set)
                 file.includes.push_back({inc});
             }
@@ -5035,9 +5063,12 @@ namespace xb {
         for (const auto& pf : per_type_filenames)
           per_type_includes.push_back({"\"" + pf + "\""});
         const std::set<std::string> no_namespaces;
-        for (auto& include : compute_includes(
-                 no_namespaces, schemas_.schemas(), {}, file_kind::header, "",
-                 options_.header_suffix, has_bound_element(s)))
+        for (auto& include :
+             context.compute_includes({.mode = options_.mode,
+                                       .kind = file_kind::header,
+                                       .referenced_namespaces = no_namespaces,
+                                       .declarations = {},
+                                       .has_bindings = has_bound_element(s)}))
           per_type_includes.push_back(std::move(include));
         umbrella.includes = std::move(per_type_includes);
         files.push_back(std::move(umbrella));
@@ -5095,9 +5126,12 @@ namespace xb {
 
             // Include the umbrella header so all type definitions and
             // sibling read_/write_ declarations are visible.
-            auto src_includes = compute_includes(
-                referenced_namespaces, schemas_.schemas(), src_ns.declarations,
-                file_kind::source, header_filename, options_.header_suffix);
+            auto src_includes = context.compute_includes(
+                {.mode = options_.mode,
+                 .kind = file_kind::source,
+                 .referenced_namespaces = referenced_namespaces,
+                 .declarations = src_ns.declarations,
+                 .self_header = header_filename});
 
             cpp_file src_file;
             src_file.filename = type_src_filename;
@@ -5114,9 +5148,12 @@ namespace xb {
             fn_ns.name = ns_name;
             fn_ns.declarations = std::move(unassigned_fns);
 
-            auto source_includes = compute_includes(
-                referenced_namespaces, schemas_.schemas(), fn_ns.declarations,
-                file_kind::source, header_filename, options_.header_suffix);
+            auto source_includes = context.compute_includes(
+                {.mode = options_.mode,
+                 .kind = file_kind::source,
+                 .referenced_namespaces = referenced_namespaces,
+                 .declarations = fn_ns.declarations,
+                 .self_header = header_filename});
 
             cpp_file source;
             source.filename = stem + options_.source_suffix;
@@ -5132,9 +5169,12 @@ namespace xb {
           fn_ns.name = ns_name;
           fn_ns.declarations = std::move(function_decls);
 
-          auto source_includes = compute_includes(
-              referenced_namespaces, schemas_.schemas(), fn_ns.declarations,
-              file_kind::source, header_filename, options_.header_suffix);
+          auto source_includes = context.compute_includes(
+              {.mode = options_.mode,
+               .kind = file_kind::source,
+               .referenced_namespaces = referenced_namespaces,
+               .declarations = fn_ns.declarations,
+               .self_header = header_filename});
 
           cpp_file source;
           source.filename = stem + options_.source_suffix;
@@ -5170,6 +5210,7 @@ namespace xb {
   std::vector<element_binding>
   codegen::element_bindings(const std::string& writer) const {
     const std::set<std::string> all_namespaces = namespace_uris(schemas_);
+    const resolver_factory resolvers{*this, all_namespaces, nullptr};
     // The code of the bindings is outside of every namespace, so the
     // resolver gives complete names.
     const std::string outside;
@@ -5180,17 +5221,8 @@ namespace xb {
       // not need them.
       std::set<std::string> referenced_namespaces;
       const std::string header = header_name_for(s, options_);
-      const type_resolver resolver{.schemas = schemas_,
-                                   .types = types_,
-                                   .options = options_,
-                                   .current_ns = outside,
-                                   .referenced_namespaces =
-                                       referenced_namespaces,
-                                   .union_owners = &union_owners_,
-                                   .cycle_types = nullptr,
-                                   .all_namespaces = &all_namespaces,
-                                   .schema_type_names = &names,
-                                   .type_rename_map = &cpp_names_};
+      const auto resolver =
+          resolvers.make(outside, referenced_namespaces, &names);
       check_mappings(s, resolver);
       for (const auto& element : s.elements()) {
         if (!is_bound_element(element)) continue;
